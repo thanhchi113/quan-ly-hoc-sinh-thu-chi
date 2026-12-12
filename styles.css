@@ -260,6 +260,21 @@ input, button, textarea, select {
   color: var(--brand-on-primary) !important;
 }
 
+.admin-tab-btn.bg-blue-600 svg,
+.admin-tab-btn.bg-blue-600 i {
+  color: currentColor !important;
+}
+
+#stu-stat-time-mode-pills button.bg-blue-600 {
+  background-color: #2563eb !important;
+  border-color: #2563eb !important;
+  color: #ffffff !important;
+}
+
+#stu-stat-time-mode-pills button.bg-blue-600 * {
+  color: #ffffff !important;
+}
+
 .bg-\[\#141414\] {
   background-color: var(--brand-primary) !important;
   color: var(--brand-on-primary) !important;
@@ -763,6 +778,12 @@ a.rounded-xl {
   }
 }
 
+@media (min-width: 1024px) {
+  .mobile-safe-bottom {
+    padding-bottom: 3.5rem;
+  }
+}
+
 /* Chống tràn nút bấm, thẻ lọc & dropdown ra ngoài màn hình điện thoại (< 640px) */
 @media (max-width: 639px) {
   html,
@@ -1155,7 +1176,7 @@ html.dark-mode .modern-kpi-card:hover {
 
 /* Tầng 2: Các hộp con / ô thống kê bên trong Card (.bg-slate-50, .bg-slate-100, .bg-slate-200) */
 html.dark-mode .bg-slate-50,
-html.dark-mode [class*="bg-slate-50"] {
+html.dark-mode [class*="bg-slate-50/"] {
   background-color: #1e293b !important;
   color: #f1f5f9 !important;
   border-color: #334155 !important;
@@ -1218,7 +1239,7 @@ html.dark-mode .bg-\[\#eeeeee\] {
 html.dark-mode .bg-\[\#FFF3EE\],
 html.dark-mode [class*="bg-\[\#FFF3EE\]"],
 html.dark-mode .bg-orange-50,
-html.dark-mode [class*="bg-orange-50"] {
+html.dark-mode [class*="bg-orange-50/"] {
   background-color: rgba(255, 75, 22, 0.16) !important;
   border-color: rgba(251, 146, 60, 0.45) !important;
   color: #ffedd5 !important;
@@ -1231,7 +1252,7 @@ html.dark-mode .from-\[\#eeeeee\]\/70 {
 }
 
 html.dark-mode .bg-blue-50,
-html.dark-mode [class*="bg-blue-50"],
+html.dark-mode [class*="bg-blue-50/"],
 html.dark-mode .bg-blue-100,
 html.dark-mode [class*="bg-blue-100"] {
   background-color: rgba(37, 99, 235, 0.2) !important;
@@ -1240,7 +1261,7 @@ html.dark-mode [class*="bg-blue-100"] {
 }
 
 html.dark-mode .bg-indigo-50,
-html.dark-mode [class*="bg-indigo-50"],
+html.dark-mode [class*="bg-indigo-50/"],
 html.dark-mode .bg-indigo-100,
 html.dark-mode [class*="bg-indigo-100"] {
   background-color: rgba(99, 102, 241, 0.2) !important;
@@ -1249,18 +1270,18 @@ html.dark-mode [class*="bg-indigo-100"] {
 }
 
 html.dark-mode .bg-emerald-50,
-html.dark-mode [class*="bg-emerald-50"],
+html.dark-mode [class*="bg-emerald-50/"],
 html.dark-mode .bg-emerald-100,
 html.dark-mode [class*="bg-emerald-100"],
 html.dark-mode .bg-teal-50,
-html.dark-mode [class*="bg-teal-50"] {
+html.dark-mode [class*="bg-teal-50/"] {
   background-color: rgba(16, 185, 129, 0.18) !important;
   border-color: rgba(52, 211, 153, 0.45) !important;
   color: #d1fae5 !important;
 }
 
 html.dark-mode .bg-amber-50,
-html.dark-mode [class*="bg-amber-50"],
+html.dark-mode [class*="bg-amber-50/"],
 html.dark-mode .bg-amber-100,
 html.dark-mode [class*="bg-amber-100"],
 html.dark-mode .bg-amber-200,
@@ -1271,20 +1292,20 @@ html.dark-mode [class*="bg-amber-200"] {
 }
 
 html.dark-mode .bg-rose-50,
-html.dark-mode [class*="bg-rose-50"],
+html.dark-mode [class*="bg-rose-50/"],
 html.dark-mode .bg-rose-100,
 html.dark-mode [class*="bg-rose-100"],
 html.dark-mode .bg-rose-200,
 html.dark-mode [class*="bg-rose-200"],
 html.dark-mode .bg-red-50,
-html.dark-mode [class*="bg-red-50"] {
+html.dark-mode [class*="bg-red-50/"] {
   background-color: rgba(244, 63, 94, 0.18) !important;
   border-color: rgba(251, 113, 133, 0.45) !important;
   color: #ffe4e6 !important;
 }
 
 html.dark-mode .bg-purple-50,
-html.dark-mode [class*="bg-purple-50"],
+html.dark-mode [class*="bg-purple-50/"],
 html.dark-mode .bg-purple-100,
 html.dark-mode [class*="bg-purple-100"] {
   background-color: rgba(168, 85, 247, 0.18) !important;
@@ -1762,26 +1783,27 @@ html.dark-mode div:has(> #pay-modal-qr-img) {
 }
 
 .att-cell-state-1 {
-  background-color: var(--surface-primary);
+  background-color: #059669;
   color: #ffffff;
-  border: 1px solid #059669;
+  border: 1px solid #047857;
 }
 
 .att-cell-state-1.is-auto-att {
-  background-color: var(--surface-primary);
+  background-color: #0d9488;
+  color: #ffffff;
   border: 1px dashed #a7f3d0;
 }
 
 .att-cell-state-2 {
-  background-color: var(--surface-primary);
+  background-color: #e11d48;
   color: #ffffff;
-  border: 1px solid #e11d48;
+  border: 1px solid #be123c;
 }
 
 .att-cell-state-3 {
-  background-color: var(--surface-primary);
+  background-color: #d97706;
   color: #ffffff;
-  border: 1px solid #d97706;
+  border: 1px solid #b45309;
 }
 
 .att-sticky-col-left {
@@ -1803,14 +1825,28 @@ html.dark-mode .att-cell-state-0 {
 
 html.dark-mode .session-state-1,
 html.dark-mode .att-cell-state-1 {
-  background-color: var(--surface-primary);
+  background-color: #059669 !important;
   color: #ffffff !important;
+  border-color: #10b981 !important;
+}
+
+html.dark-mode .att-cell-state-1.is-auto-att {
+  background-color: #0f766e !important;
+  color: #ffffff !important;
+  border-color: #5eead4 !important;
+}
+
+html.dark-mode .att-cell-state-2 {
+  background-color: #e11d48 !important;
+  color: #ffffff !important;
+  border-color: #fb7185 !important;
 }
 
 html.dark-mode .session-state-2,
 html.dark-mode .att-cell-state-3 {
-  background-color: var(--surface-primary);
-  color: #0f172a !important;
+  background-color: #d97706 !important;
+  color: #ffffff !important;
+  border-color: #fbbf24 !important;
 }
 
 /* ========================================================================== */

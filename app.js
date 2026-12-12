@@ -51,30 +51,47 @@ if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function' &&
 }
 
 // Ảnh biên lai mẫu dạng SVG Data URI để người dùng xem thử ngay lập tức
-const SAMPLE_RECEIPT_SVG = 'data:image/svg+xml;utf8,' + encodeURIComponent(`
+function buildSampleReceiptSvg({
+  amount = '800.000 VND',
+  time = '23/10/2026 - 08:45:12',
+  receiver = 'HKD TRUNG TAM HUYNH THANH CHI',
+  bank = 'BIDV - 5801434567',
+  payer = 'PHỤ HUYNH HỌC SINH',
+  content = 'HP T10 NV002 TRAN NGOC BAO CHAU',
+  ref = 'FT262958891203'
+} = {}) {
+  const esc = v =>
+    String(v || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(`
 <svg xmlns="http://www.w3.org/2000/svg" width="420" height="580" viewBox="0 0 420 580">
   <rect width="420" height="580" rx="24" fill="#f8fafc"/>
   <rect x="20" y="20" width="380" height="540" rx="18" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
   <circle cx="210" cy="80" r="30" fill="#d1fae5"/>
   <path d="M196 80 L206 90 L226 70" stroke="#059669" stroke-width="5" fill="none" stroke-linecap="round"/>
   <text x="210" y="135" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#0f172a">CHUYỂN KHOẢN THÀNH CÔNG</text>
-  <text x="210" y="172" text-anchor="middle" font-family="Arial, sans-serif" font-size="28" font-weight="bold" fill="#059669">1.500.000 VND</text>
-  <text x="210" y="198" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" fill="#64748b">22/10/2026 - 15:42:18</text>
+  <text x="210" y="172" text-anchor="middle" font-family="Arial, sans-serif" font-size="28" font-weight="bold" fill="#059669">${esc(amount)}</text>
+  <text x="210" y="198" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" fill="#64748b">${esc(time)}</text>
   <line x1="45" y1="225" x2="375" y2="225" stroke="#e2e8f0" stroke-dasharray="4 4"/>
   <text x="50" y="260" font-family="Arial, sans-serif" font-size="13" fill="#64748b">Người nhận:</text>
-  <text x="370" y="260" text-anchor="end" font-family="Arial, sans-serif" font-size="13" font-weight="bold" fill="#0f172a">NGUYEN VAN A</text>
+  <text x="370" y="260" text-anchor="end" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a">${esc(receiver)}</text>
   <text x="50" y="295" font-family="Arial, sans-serif" font-size="13" fill="#64748b">Ngân hàng nhận:</text>
-  <text x="370" y="295" text-anchor="end" font-family="Arial, sans-serif" font-size="13" font-weight="bold" fill="#0f172a">MB Bank - 090123456789</text>
+  <text x="370" y="295" text-anchor="end" font-family="Arial, sans-serif" font-size="13" font-weight="bold" fill="#0f172a">${esc(bank)}</text>
   <text x="50" y="330" font-family="Arial, sans-serif" font-size="13" fill="#64748b">Người chuyển:</text>
-  <text x="370" y="330" text-anchor="end" font-family="Arial, sans-serif" font-size="13" font-weight="bold" fill="#0f172a">TRAN VAN HUNG (PH HS002)</text>
+  <text x="370" y="330" text-anchor="end" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a">${esc(payer)}</text>
   <text x="50" y="365" font-family="Arial, sans-serif" font-size="13" fill="#64748b">Nội dung CK:</text>
-  <text x="370" y="365" text-anchor="end" font-family="Arial, sans-serif" font-size="13" font-weight="bold" fill="#1d5fbf">HP T10 HS002 TRAN GIA HUY</text>
+  <text x="370" y="365" text-anchor="end" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#1d5fbf">${esc(content)}</text>
   <text x="50" y="400" font-family="Arial, sans-serif" font-size="13" fill="#64748b">Mã giao dịch:</text>
-  <text x="370" y="400" text-anchor="end" font-family="Arial, sans-serif" font-size="13" fill="#334155">FT262958891203</text>
+  <text x="370" y="400" text-anchor="end" font-family="Arial, sans-serif" font-size="13" fill="#334155">${esc(ref)}</text>
   <rect x="45" y="445" width="330" height="75" rx="12" fill="#eff6ff"/>
   <text x="210" y="478" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#1e40af">BIÊN LAI ĐIỆN TỬ ĐÍNH KÈM TRÊN WEB APP</text>
   <text x="210" y="500" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#1d5fbf">Đã đồng bộ Google Sheets &amp; Google Drive</text>
 </svg>`);
+}
+
+const SAMPLE_RECEIPT_SVG = buildSampleReceiptSvg();
 
 // Danh sách các lớp nháp / học sinh nháp cần tự động loại bỏ khỏi hệ thống
 const DRAFT_CLASS_NAMES = new Set([
@@ -3033,7 +3050,15 @@ function getInitialSandboxDraftState() {
       parentPhone: '0901234502',
       payerName: 'Trần Văn Hùng (PH em Bảo Châu)',
       note: 'Chuyển khoản học phí Đợt 5 cho cháu Bảo Châu lớp 12A1',
-      receiptUrl: SAMPLE_RECEIPT_SVG,
+      receiptUrl: buildSampleReceiptSvg({
+        amount: '800.000 VND',
+        time: '23/10/2026 - 08:45:12',
+        receiver: 'TRUNG TAM GIAO DUC ALPHA',
+        bank: 'BIDV - 5801434567',
+        payer: 'TRAN VAN HUNG (PH NV002)',
+        content: 'HP DOT 5 NV002 TRAN NGOC BAO CHAU',
+        ref: 'FT262960845120'
+      }),
       status: 'Chờ duyệt'
     },
     {
@@ -3048,7 +3073,15 @@ function getInitialSandboxDraftState() {
       parentPhone: '0901234511',
       payerName: 'Mẹ bé Quỳnh Hương',
       note: 'Gửi thầy học phí tháng 10-11 của em Hương ạ',
-      receiptUrl: SAMPLE_RECEIPT_SVG,
+      receiptUrl: buildSampleReceiptSvg({
+        amount: '800.000 VND',
+        time: '23/10/2026 - 10:15:30',
+        receiver: 'TRUNG TAM GIAO DUC ALPHA',
+        bank: 'BIDV - 5801434567',
+        payer: 'ME BE QUYNH HUONG (PH NV011)',
+        content: 'HP T10-11 NV011 HO NGOC QUYNH HUONG',
+        ref: 'FT262961015308'
+      }),
       status: 'Chờ duyệt'
     }
   ];
@@ -3307,7 +3340,7 @@ function updateSandboxModeButtonsUI() {
     if (headerBrandBadge) {
       headerBrandBadge.textContent = 'ALPHA EDU • NHÁP';
       headerBrandBadge.className =
-        'hidden sm:inline-block px-2 py-0.5 rounded-full bg-[#FFF3EE] text-[#FF4B16] border border-[#FFD9CC] text-xs font-extrabold tracking-normal uppercase shrink-0';
+        'hidden lg:inline-block px-2 py-0.5 rounded-full bg-[#FFF3EE] text-[#FF4B16] border border-[#FFD9CC] text-xs font-extrabold tracking-normal uppercase shrink-0';
     }
     if (sidebarBrandTitle) sidebarBrandTitle.textContent = 'ALPHA EDU (NHÁP)';
     if (sidebarBrandSub) sidebarBrandSub.textContent = 'Bản Dùng Thử Mẫu';
@@ -3324,7 +3357,7 @@ function updateSandboxModeButtonsUI() {
     if (headerBrandBadge) {
       headerBrandBadge.textContent = 'THANH CHÍ EDU';
       headerBrandBadge.className =
-        'hidden sm:inline-block px-2 py-0.5 rounded-full bg-[#eeeeee] text-[#141414] text-xs font-extrabold tracking-normal uppercase shrink-0';
+        'hidden lg:inline-block px-2 py-0.5 rounded-full bg-[#eeeeee] text-[#141414] text-xs font-extrabold tracking-normal uppercase shrink-0';
     }
     if (sidebarBrandTitle) sidebarBrandTitle.textContent = 'THANH CHÍ EDU';
     if (sidebarBrandSub) sidebarBrandSub.textContent = 'Hệ thống Quản trị';
@@ -3341,11 +3374,11 @@ function updateSandboxModeButtonsUI() {
   if (topBtn) {
     if (isSandboxDraftMode) {
       topBtn.className =
-        'hidden md:flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-extrabold bg-[#141414] from-[#FF4B16] to-[#141414] text-white  transition cursor-pointer whitespace-nowrap';
+        'hidden lg:flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-extrabold bg-[#141414] from-[#FF4B16] to-[#141414] text-white  transition cursor-pointer whitespace-nowrap';
       topBtn.innerHTML = `<i data-lucide="flask-conical" class="w-3.5 h-3.5 shrink-0"></i><span>Tab Nháp</span>`;
     } else {
       topBtn.className =
-        'mode-pill-inactive hidden md:flex relative items-center gap-1 px-2.5 py-1.5 rounded-full text-xs transition cursor-pointer whitespace-nowrap';
+        'mode-pill-inactive hidden lg:flex relative items-center gap-1 px-2.5 py-1.5 rounded-full text-xs transition cursor-pointer whitespace-nowrap';
       topBtn.innerHTML = `<i data-lucide="flask-conical" class="w-3.5 h-3.5 text-[#FF4B16] shrink-0"></i><span>Tab Nháp</span>`;
     }
   }
@@ -5233,13 +5266,13 @@ function renderTcNotificationPopover() {
   if (pillEl) {
     if (model.pendingReqs.length > 0) {
       pillEl.textContent = `${model.pendingReqs.length} chờ duyệt`;
-      pillEl.className = 'px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold tabular-nums';
+      pillEl.className = 'px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold tabular-nums whitespace-nowrap shrink-0';
     } else if (model.hasUnreadActivity) {
       pillEl.textContent = 'Mới';
-      pillEl.className = 'px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold tabular-nums';
+      pillEl.className = 'px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold tabular-nums whitespace-nowrap shrink-0';
     } else {
       pillEl.textContent = 'Đã cập nhật';
-      pillEl.className = 'px-1.5 py-0.5 rounded-full bg-white/15 text-slate-200 text-[10px] font-bold tabular-nums';
+      pillEl.className = 'px-2 py-0.5 rounded-full bg-white/15 text-slate-200 text-[10px] font-bold tabular-nums whitespace-nowrap shrink-0';
     }
   }
 
@@ -5641,25 +5674,32 @@ function handleParentSearch(showNotification = true) {
   if (!rawQuery) {
     container.innerHTML = '';
     if (showNotification) {
-      showToast('Vui lòng nhập chính xác Mã học sinh (VD: HS001) để tra cứu!', 'warning');
+      showToast('Vui lòng nhập chính xác Mã học sinh (VD: HS001) hoặc SĐT phụ huynh để tra cứu!', 'warning');
     }
     return;
   }
 
   const q = removeVietnameseTones(rawQuery.toLowerCase()).replace(/\s+/g, ' ').trim();
+  const qDigits = rawQuery.replace(/\D/g, '');
+  const isExactPhoneQuery = qDigits.length >= 9 && qDigits.length <= 12 && /^[\d\s.+()-]+$/.test(rawQuery);
 
-  // Quy tắc bảo mật: Mục Phụ huynh & Học sinh chỉ hiển thị khi gõ chính xác Mã học sinh
+  // Quy tắc bảo mật: Mục Phụ huynh & Học sinh chỉ hiển thị khi gõ chính xác Mã học sinh hoặc đủ SĐT phụ huynh
   if (q === 'tat ca' || q === 'all' || q === 'hs' || q.length < 2) {
     container.innerHTML = '';
     if (showNotification) {
-      showToast('Vui lòng nhập chính xác Mã học sinh (VD: HS001) để tra cứu!', 'warning');
+      showToast('Vui lòng nhập chính xác Mã học sinh (VD: HS001) hoặc SĐT phụ huynh để tra cứu!', 'warning');
     }
     return;
   }
 
   const matched = (appState.students || []).filter(s => {
     const code = removeVietnameseTones((s.studentCode || '').toLowerCase()).trim();
-    return Boolean(code && code === q);
+    if (code && code === q) return true;
+    if (isExactPhoneQuery) {
+      const stuDigits = String(s.parentPhone || '').replace(/\D/g, '');
+      if (stuDigits && stuDigits === qDigits) return true;
+    }
+    return false;
   });
 
   if (matched.length === 0) {
@@ -5668,8 +5708,8 @@ function handleParentSearch(showNotification = true) {
         <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
           <i data-lucide="search-x" class="w-6 h-6"></i>
         </div>
-        <h3 class="font-bold text-slate-800">Không tìm thấy học sinh có mã "${escapeHtml(rawQuery)}"</h3>
-        <p class="text-xs text-slate-500">Vui lòng nhập chính xác <strong>Mã học sinh</strong> (VD: HS001) để hiển thị thông tin.</p>
+        <h3 class="font-bold text-slate-800">Không tìm thấy học sinh khớp với "${escapeHtml(rawQuery)}"</h3>
+        <p class="text-xs text-slate-500">Vui lòng nhập chính xác <strong>Mã học sinh</strong> (VD: HS001) hoặc <strong>SĐT phụ huynh</strong> đã đăng ký để hiển thị thông tin.</p>
       </div>
     `;
     lucide.createIcons();
@@ -6978,12 +7018,13 @@ async function handleReviewPaymentRequest(requestId, decision) {
   const req = (appState.paymentRequests || []).find(r => r.id === requestId);
   if (!req) return;
 
+  const isTestReq = isSimulatedBankTestItem(req);
+
   if (typeof selectedFinanceItemIds !== 'undefined' && selectedFinanceItemIds instanceof Set) {
     selectedFinanceItemIds.delete('REQ::' + requestId);
     selectedFinanceItemIds.delete(requestId);
   }
 
-  const isTestReq = isSimulatedBankTestItem(req);
   const nowStr = getCurrentDateTimeString();
   const approvalTime = getCurrentDateTimeSecondsString();
   const todayDate = new Date().toISOString().slice(0, 10);
@@ -7066,7 +7107,7 @@ async function handleReviewPaymentRequest(requestId, decision) {
 
     createdTransaction = {
       id: txId,
-      date: isSepayVerifiedReq ? sepayReceivedTime : nowStr,
+      date: isSepayVerifiedReq ? sepayReceivedTime : (req.submittedAt || nowStr),
       type: 'Thu',
       category: 'Thu học phí',
       amount: finalAmt,
@@ -7088,10 +7129,11 @@ async function handleReviewPaymentRequest(requestId, decision) {
         : 'Chuyển khoản',
       receiptUrl: req.receiptUrl || '',
       createdBy: 'Quản lý (Duyệt CK)',
+      submittedAt: req.submittedAt || '',
+      approvedAt: approvalTime,
       ...(isSepayVerifiedReq
         ? {
             sepayReceivedAt: sepayReceivedTime,
-            approvedAt: approvalTime,
             approvalMode: 'manual',
             sourceRequestId: req.id,
             sepayRefKey: reqSuffix
@@ -8793,14 +8835,14 @@ function renderAdminStudents() {
             } px-3.5 py-2.5 rounded-xl text-left transition cursor-pointer flex flex-col justify-between gap-1"
             title="Bấm để lọc riêng học sinh thuộc kỳ ${escapeAttr(g.period)}"
           >
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-extrabold text-xs truncate inline-flex items-center gap-1.5 ${
+            <div class="flex items-center justify-between gap-2 w-full min-w-0">
+              <span class="font-extrabold text-xs min-w-0 flex-1 overflow-hidden inline-flex items-center gap-1.5 ${
                 isSelected ? 'text-white' : 'text-slate-900'
               }">
                 <i data-lucide="calendar-days" class="w-3.5 h-3.5 shrink-0"></i>
-                <span>${escapeHtml(g.period)}</span>
+                <span class="truncate">${escapeHtml(g.period)}</span>
               </span>
-              <span class="px-2 py-0.2 rounded-full text-[11px] font-extrabold whitespace-nowrap ${
+              <span class="px-2 py-0.2 rounded-full text-[11px] font-extrabold whitespace-nowrap shrink-0 ${
                 isSelected ? 'bg-amber-300 text-slate-950' : 'bg-slate-100 text-slate-700 border border-slate-300'
               }">
                 ${g.total} HS
@@ -12810,8 +12852,9 @@ function openTransactionDetailModal(itemKey) {
     const dispReqClass = reqBatchInfo.className || linkedStu?.className || req.className || '---';
     const dispReqPeriod = normalizePeriodValue(reqBatchInfo.periodLabel || req.period || linkedStu?.period || '');
 
+    const detailBrandPrefix = isSandboxDraftMode ? 'ALPHA EDU (NHÁP)' : 'THANH CHÍ EDU';
     if (headerEl) headerEl.className = 'tc-dialog-header-indigo px-5 py-3 text-white flex items-center justify-between gap-3 shrink-0';
-    if (badgeEl) badgeEl.textContent = 'THANH CHÍ EDU • YÊU CẦU CHỜ DUYỆT (CÓ THỂ SỬA TRỰC TIẾP)';
+    if (badgeEl) badgeEl.textContent = `${detailBrandPrefix} • YÊU CẦU CHỜ DUYỆT (CÓ THỂ SỬA TRỰC TIẾP)`;
     if (titleEl) {
       titleEl.textContent = [
         hasLinkedReqStu ? `${dispReqStuName} (${dispReqStuCode})` : 'Chưa gán học sinh',
@@ -12838,7 +12881,7 @@ function openTransactionDetailModal(itemKey) {
           <div class="grid grid-cols-2 gap-2 text-xs">
             <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
               <span class="tc-detail-label">Mã yêu cầu</span>
-              <span class="tabular-nums font-bold text-slate-800 break-all">${escapeHtml(req.id)}</span>
+              <span class="tabular-nums font-bold text-slate-800 break-words">${escapeHtml(req.id)}</span>
             </div>
             <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
               <span class="tc-detail-label">${isSepayPaymentRequest(req) ? 'Ngày giờ nhận CK (SePay)' : 'Thời gian gửi'}</span>
@@ -13057,7 +13100,8 @@ function openTransactionDetailModal(itemKey) {
     } px-5 py-3 text-white flex items-center justify-between gap-3 shrink-0`;
   }
   if (badgeEl) {
-    badgeEl.textContent = `THANH CHÍ EDU • CHI TIẾT PHIẾU ${isIncome ? 'THU (+)' : 'CHI (-)'}${
+    const detailBrandPrefix = isSandboxDraftMode ? 'ALPHA EDU (NHÁP)' : 'THANH CHÍ EDU';
+    badgeEl.textContent = `${detailBrandPrefix} • CHI TIẾT PHIẾU ${isIncome ? 'THU (+)' : 'CHI (-)'}${
       isExcludedTx ? ' • KHÔNG GHI NHẬN HỆ THỐNG' : ''
     }`;
   }
@@ -13113,7 +13157,7 @@ function openTransactionDetailModal(itemKey) {
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
           <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
             <span class="tc-detail-label">Mã giao dịch</span>
-            <span class="tabular-nums font-bold text-slate-800 break-all">${escapeHtml(tx.id)}</span>
+            <span class="tabular-nums font-bold text-slate-800 break-words">${escapeHtml(tx.id)}</span>
           </div>
           <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
             <span class="tc-detail-label">${tsInfo.isSepayAutoApproved ? 'Phương thức' : 'Ngày &amp; Phương thức'}</span>
@@ -13490,6 +13534,7 @@ function handleQuickAssignSearchInput(txId, typedVal) {
         ${unpaidList.map(s => `
           <div
             onmousedown="event.preventDefault(); event.stopPropagation(); selectAndAssignStudent('${escapeAttr(txId)}', '${escapeAttr(s.id)}');"
+            onclick="event.stopPropagation(); selectAndAssignStudent('${escapeAttr(txId)}', '${escapeAttr(s.id)}');"
             class="p-2.5 hover:bg-emerald-50/80 cursor-pointer flex items-center justify-between gap-2 transition select-none group"
             title="Bấm để gán học sinh ${escapeAttr(s.fullName)} (${escapeAttr(s.studentCode || 'HS')}) và duyệt hoàn thành học phí"
           >
@@ -13557,6 +13602,7 @@ function handleQuickAssignSearchInput(txId, typedVal) {
     suggestBox.innerHTML = `
       <div
         onmousedown="event.preventDefault(); event.stopPropagation(); selectAndAssignStudent('${escapeAttr(txId)}', '${escapeAttr(exactCodeMatch.id)}');"
+        onclick="event.stopPropagation(); selectAndAssignStudent('${escapeAttr(txId)}', '${escapeAttr(exactCodeMatch.id)}');"
         class="p-2.5 bg-emerald-50/90 hover:bg-emerald-100 cursor-pointer flex items-center justify-between gap-2 transition select-none group"
         title="Bấm để gán ngay cho ${escapeAttr(exactCodeMatch.fullName)}"
       >
@@ -13634,6 +13680,7 @@ function handleQuickAssignSearchInput(txId, typedVal) {
     ${sliced.map(s => `
       <div
         onmousedown="event.preventDefault(); event.stopPropagation(); selectAndAssignStudent('${escapeAttr(txId)}', '${escapeAttr(s.id)}');"
+        onclick="event.stopPropagation(); selectAndAssignStudent('${escapeAttr(txId)}', '${escapeAttr(s.id)}');"
         class="p-2.5 hover:bg-emerald-50/80 cursor-pointer flex items-center justify-between gap-2 transition select-none group"
         title="Bấm để gán học sinh ${escapeAttr(s.fullName)} (${escapeAttr(s.studentCode || 'HS')}) và duyệt hoàn thành học phí"
       >
@@ -13763,6 +13810,7 @@ function applyStudentAssignmentToClassbook(student, amountVnd, dateStr, receiptU
 
 function refreshAllViewsAfterStudentLinkChange() {
   saveStateToLocal();
+  if (typeof updateUndoRedoButtonsUI === 'function') updateUndoRedoButtonsUI();
   renderAdminTransactions();
   if (typeof renderAdminClassbook === 'function') renderAdminClassbook();
   if (typeof renderAdminHistory === 'function') renderAdminHistory();
@@ -15072,6 +15120,7 @@ function handleTransModalStudentSearch(typedVal) {
       s => `
       <div
         onmousedown="event.preventDefault(); event.stopPropagation(); selectTransModalStudent('${escapeAttr(s.id)}');"
+        onclick="event.stopPropagation(); selectTransModalStudent('${escapeAttr(s.id)}');"
         class="p-2 hover:bg-emerald-50 cursor-pointer flex items-center justify-between gap-2 text-xs transition"
       >
         <div class="min-w-0 truncate">
@@ -18573,6 +18622,8 @@ function toggleClassbookPaidCheckbox(studentId, isChecked) {
   const newStatus = isChecked ? 'Đã hoàn thành' : 'Chưa đóng';
   if (isChecked && !s.note) {
     s.note = 'Đã chuyển khoản';
+  } else if (!isChecked && String(s.note || '').trim() === 'Đã chuyển khoản') {
+    s.note = '';
   }
   quickChangeStudentStatus(studentId, newStatus);
 }
@@ -20094,7 +20145,7 @@ function renderAdminAttendance() {
       tabAutoBadge.className = 'px-2 py-0.5 text-xs rounded-full bg-emerald-100 text-emerald-800 font-extrabold whitespace-nowrap';
     }
     if (bannerEl) {
-      bannerEl.className = 'p-3.5 rounded-2xl border border-emerald-200 bg-[#141414]  via-white  flex flex-col lg:flex-row lg:items-center justify-between gap-3 ';
+      bannerEl.className = 'p-3.5 rounded-2xl border border-emerald-200 bg-emerald-50/80 flex flex-col lg:flex-row lg:items-center justify-between gap-3';
     }
     if (iconBoxEl) {
       iconBoxEl.className = 'w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 ';
@@ -21469,9 +21520,10 @@ function openStudentModalForCurrentClass() {
 
 function formatShortDateVN(isoDate) {
   if (!isoDate) return '';
-  const parts = String(isoDate).split('-');
-  if (parts.length !== 3) return isoDate;
-  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  const str = String(isoDate).trim();
+  const match = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return str;
+  return `${match[3]}/${match[2]}/${match[1]}`;
 }
 
 // ============================================================================
@@ -21536,9 +21588,14 @@ function openRolloverBatchModal() {
     nextBatch = String(cfg.batchLabel).replace(/\d+/, String(nextNum));
   }
 
-  // Tự động gợi ý ngày bắt đầu và kết thúc cho đợt tiếp theo
-  let nextStartStr = new Date().toISOString().slice(0, 10);
-  let nextEndStr = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+  // Tự động gợi ý ngày bắt đầu và kết thúc cho đợt tiếp theo (theo múi giờ địa phương, tránh lệch -1 ngày UTC)
+  const formatLocalIsoDate = d =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const todayLocal = new Date();
+  let nextStartStr = formatLocalIsoDate(todayLocal);
+  const plus30 = new Date(todayLocal);
+  plus30.setDate(todayLocal.getDate() + 30);
+  let nextEndStr = formatLocalIsoDate(plus30);
   if (cfg.endDate) {
     const oldEnd = new Date(cfg.endDate + 'T00:00:00');
     if (!isNaN(oldEnd.getTime())) {
@@ -21546,15 +21603,37 @@ function openRolloverBatchModal() {
       nStart.setDate(oldEnd.getDate() + 1);
       const nEnd = new Date(nStart);
       nEnd.setDate(nStart.getDate() + 35); // Khoảng 5 tuần (~12-15 buổi)
-      nextStartStr = nStart.toISOString().slice(0, 10);
-      nextEndStr = nEnd.toISOString().slice(0, 10);
+      nextStartStr = formatLocalIsoDate(nStart);
+      nextEndStr = formatLocalIsoDate(nEnd);
     }
   }
 
   const nextStartDateObj = new Date(nextStartStr + 'T00:00:00');
-  const suggestedPeriod = !isNaN(nextStartDateObj.getTime())
-    ? `Tháng ${nextStartDateObj.getMonth() + 1}/${nextStartDateObj.getFullYear()}`
-    : `Đợt mới`;
+  const nextEndDateObj = new Date(nextEndStr + 'T00:00:00');
+  let suggestedPeriod = 'Đợt mới';
+  if (!isNaN(nextStartDateObj.getTime())) {
+    const effStart =
+      nextStartDateObj.getDate() >= 25
+        ? new Date(nextStartDateObj.getFullYear(), nextStartDateObj.getMonth() + 1, 1)
+        : nextStartDateObj;
+    const effEnd =
+      !isNaN(nextEndDateObj.getTime()) && nextEndDateObj >= effStart
+        ? nextEndDateObj.getDate() <= 5
+          ? new Date(nextEndDateObj.getFullYear(), nextEndDateObj.getMonth(), 0)
+          : nextEndDateObj
+        : effStart;
+    const m1 = effStart.getMonth() + 1;
+    const y1 = effStart.getFullYear();
+    const m2 = effEnd >= effStart ? effEnd.getMonth() + 1 : m1;
+    const y2 = effEnd >= effStart ? effEnd.getFullYear() : y1;
+    if (y1 === y2 && m1 === m2) {
+      suggestedPeriod = `Tháng ${m1}/${y1}`;
+    } else if (y1 === y2) {
+      suggestedPeriod = `Tháng ${m1}-${m2}/${y1}`;
+    } else {
+      suggestedPeriod = `Tháng ${m1}/${y1} - ${m2}/${y2}`;
+    }
+  }
 
   document.getElementById('rollover-new-period').value = suggestedPeriod;
   document.getElementById('rollover-new-batch').value = nextBatch;
@@ -24585,19 +24664,11 @@ function syncFloatingStickyTableHeader(forceRebuild = false) {
     measuredColWidths = Array.from(origFirstRowCells, cell => cell.getBoundingClientRect().width);
   }
 
-  targetThead.style.visibility = 'hidden';
-  bar.classList.remove('hidden');
-  const nextTop = `${stickyTopOffset}px`;
-  const nextLeft = `${Math.round(wrapRect.left)}px`;
-  const nextWidth = `${Math.round(wrapRect.width)}px`;
-  if (bar.style.top !== nextTop) bar.style.top = nextTop;
-  if (bar.style.left !== nextLeft) bar.style.left = nextLeft;
-  if (bar.style.width !== nextWidth) bar.style.width = nextWidth;
-
   if (needRebuild) {
     activeStickySourceTable = targetTable;
     floatingStickyTableEl.className = targetTable.className.replace('js-sticky-header-table', '');
     const clonedThead = targetThead.cloneNode(true);
+    clonedThead.style.visibility = 'visible';
     clonedThead.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
     floatingStickyTableEl.innerHTML = '';
     floatingStickyTableEl.appendChild(clonedThead);
@@ -24615,6 +24686,15 @@ function syncFloatingStickyTableHeader(forceRebuild = false) {
       cloneFirstRowCells[c].style.boxSizing = 'border-box';
     }
   }
+
+  targetThead.style.visibility = 'hidden';
+  bar.classList.remove('hidden');
+  const nextTop = `${stickyTopOffset}px`;
+  const nextLeft = `${Math.round(wrapRect.left)}px`;
+  const nextWidth = `${Math.round(wrapRect.width)}px`;
+  if (bar.style.top !== nextTop) bar.style.top = nextTop;
+  if (bar.style.left !== nextLeft) bar.style.left = nextLeft;
+  if (bar.style.width !== nextWidth) bar.style.width = nextWidth;
 
   const scrollLeft = wrap ? wrap.scrollLeft : 0;
   floatingStickyTableEl.style.transform = `translate3d(${-scrollLeft}px, 0, 0)`;
