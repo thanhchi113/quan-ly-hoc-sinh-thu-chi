@@ -6712,11 +6712,7 @@ function renderAdminDashboard() {
                 <span class="px-2 py-0.5 rounded-full bg-[#eeeeee] text-[#141414] tabular-nums font-extrabold">${escapeHtml(reqBatchInfo.studentCode || req.studentCode || 'Chưa gán HS')}</span>
                 <span class="font-extrabold text-[#0a0a0a] text-sm">${escapeHtml(reqBatchInfo.studentName || req.studentName || 'Chưa gán học sinh')}</span>
                 <span class="text-[#595c5f] font-semibold">• Lớp ${escapeHtml(reqBatchInfo.className || req.className || '---')}</span>
-                ${
-                  reqBatchInfo.batchLabel
-                    ? `<span class="tc-batch-badge ${reqBatchClass}">${escapeHtml(reqBatchInfo.batchLabel)}</span>`
-                    : ''
-                }
+                ${renderClickableBatchBadgeHtml(reqBatchInfo)}
                 <span class="px-2 py-0.5 rounded-full bg-[#FFF3EE] text-[#FF4B16] font-bold">${escapeHtml(reqBatchInfo.periodLabel || req.period || 'Kỳ hiện tại')}</span>
                 ${bankStatusBadge}
               </div>
@@ -6818,29 +6814,36 @@ async function deletePaymentRequestDirectly(requestId) {
     selectedFinanceItemIds.delete('REQ::' + cleanId);
     selectedFinanceItemIds.delete(cleanId);
   }
+  const reqBatchInfo = req ? resolveTransactionBatchInfo(req, appState) : null;
   blockPaymentRequestIdsFromSync(req || cleanId, appState);
   addDismissedNotifIds([cleanId, 'REQ::' + cleanId], appState);
   appState.paymentRequests = (appState.paymentRequests || []).filter(r => r && r.id !== cleanId);
 
   if (req) {
-    const linkedStu = (appState.students || []).find(
-      s => s && (s.id === req.studentRecordId || (s.studentCode && s.studentCode === req.studentCode))
-    );
-    if (linkedStu) {
-      if (typeof revertStudentTuitionStatusIfUnlinked === 'function') {
-        revertStudentTuitionStatusIfUnlinked(linkedStu, cleanId);
-      } else if (linkedStu.status === 'Chờ duyệt') {
-        linkedStu.status = 'Chưa đóng';
-        if (String(linkedStu.note || '').includes('Chờ Quản lý duyệt')) {
-          linkedStu.note = '';
-        }
+    const linkedStu =
+      reqBatchInfo?.matchedStu ||
+      (appState.students || []).find(
+        s => s && (s.id === req.studentRecordId || (s.studentCode && s.studentCode === req.studentCode))
+      );
+    if (reqBatchInfo && typeof syncPaymentLinkAcrossBatches === 'function') {
+      syncPaymentLinkAcrossBatches({
+        oldStu: linkedStu,
+        oldBatchInfo: reqBatchInfo,
+        newStu: null,
+        newBatchInfo: null,
+        isActiveIncome: false,
+        itemId: cleanId,
+        stateObj: appState
+      });
+    } else if (linkedStu && linkedStu.status === 'Chờ duyệt') {
+      linkedStu.status = 'Chưa đóng';
+      if (String(linkedStu.note || '').includes('Chờ Quản lý duyệt')) {
+        linkedStu.note = '';
       }
     }
   }
 
-  saveStateToLocal();
-  renderHeaderNotificationState();
-  renderActiveAdminTab();
+  refreshAllViewsAfterStudentLinkChange();
   await triggerAutoSyncIfNeeded(
     `Đã xóa trực tiếp yêu cầu chuyển khoản${req?.studentName ? ` của ${req.studentName}` : ''}!`
   );
@@ -6923,25 +6926,23 @@ async function handleReviewPaymentRequest(requestId, decision) {
     return;
   }
 
-  // Tìm bản ghi học sinh tương ứng
+  // Tìm bản ghi học sinh & thông tin đợt tương ứng (Lớp học hiện tại hoặc Lịch sử cũ)
+  const reqBatchInfo = resolveTransactionBatchInfo(req, appState);
   const reqNameClean = removeVietnameseTones((req.studentName || '').toLowerCase()).trim();
-  const student = (appState.students || []).find(
-    s =>
-      s.id === req.studentRecordId ||
-      (s.studentCode && req.studentCode && s.studentCode === req.studentCode) ||
-      (reqNameClean && removeVietnameseTones((s.fullName || '').toLowerCase()).trim() === reqNameClean)
-  );
+  const student =
+    reqBatchInfo.matchedStu ||
+    (appState.students || []).find(
+      s =>
+        s.id === req.studentRecordId ||
+        (s.studentCode && req.studentCode && s.studentCode === req.studentCode) ||
+        (reqNameClean && removeVietnameseTones((s.fullName || '').toLowerCase()).trim() === reqNameClean)
+    );
 
   let createdTransaction = null;
 
   if (decision === 'Đã duyệt') {
     const finalAmt =
       normalizeStoredVnd(req.amount) || (student ? normalizeStoredVnd(student.tuitionFee) : 600000);
-    if (student) {
-      student.status = 'Đã hoàn thành';
-      if (req.receiptUrl) student.receiptUrl = req.receiptUrl;
-      student.updatedAt = nowStr;
-    }
 
     const txId = 'GD_' + Date.now();
     if (finalAmt > 0 && finalAmt < 20000) {
@@ -6953,14 +6954,15 @@ async function handleReviewPaymentRequest(requestId, decision) {
       markDraftBankTx(appState, txId);
     }
 
-    // Tự động ghi 1 phiếu Thu vào Sổ Thu - Chi (lấy đúng Tên HS, Tên Lớp & Tên Đợt từ mục Lớp học)
-    const reqBatchInfo = resolveTransactionBatchInfo(req, appState);
+    // Tự động ghi 1 phiếu Thu vào Sổ Thu - Chi (giữ nguyên đúng Đợt hiện tại hoặc Lịch sử cũ đã gắn trên card)
     const resolvedStuCode = reqBatchInfo.studentCode || req.studentCode || (student ? student.studentCode : '');
     const resolvedStuName = reqBatchInfo.studentName || (student ? student.fullName : '') || req.studentName || '';
     const resolvedClsName = reqBatchInfo.className || (student ? student.className : '') || req.className || '';
     const resolvedBatch =
       reqBatchInfo.batchLabel || getCurrentBatchLabelForClass(resolvedClsName, appState);
     const resolvedPeriod = normalizePeriodValue(reqBatchInfo.periodLabel || req.period || student?.period || '');
+    const resolvedTargetType = reqBatchInfo.targetType || 'current';
+    const resolvedHistId = resolvedTargetType === 'history' ? (reqBatchInfo.historyId || '') : '';
     const periodDescPart = resolvedBatch
       ? `${resolvedBatch}${resolvedPeriod ? ` (${resolvedPeriod})` : ''}`
       : resolvedPeriod || 'kỳ này';
@@ -6981,6 +6983,8 @@ async function handleReviewPaymentRequest(requestId, decision) {
       studentName: resolvedStuName,
       className: resolvedClsName,
       batchLabel: resolvedBatch,
+      historyBatchId: resolvedHistId,
+      batchTargetType: resolvedTargetType,
       period: resolvedPeriod,
       bankAccountNo: isDraftReq ? '5801434567' : '8601774789',
       isDraftBank: isDraftReq,
@@ -6993,20 +6997,38 @@ async function handleReviewPaymentRequest(requestId, decision) {
       createdBy: 'Quản lý (Duyệt CK)'
     };
     appState.transactions.unshift(createdTransaction);
-  } else {
-    if (student) {
-      if (typeof revertStudentTuitionStatusIfUnlinked === 'function') {
-        revertStudentTuitionStatusIfUnlinked(student, requestId);
-      } else {
-        student.status = 'Chưa đóng';
-        student.updatedAt = nowStr;
-      }
+    if (resolvedTargetType === 'history' || resolvedTargetType === 'custom') {
+      recordEditedTransactionOverride(appState, createdTransaction, createdTransaction);
     }
+
+    if (resolvedTargetType === 'history' && resolvedHistId) {
+      applyStudentAssignmentToHistoryBatch(
+        resolvedHistId,
+        student || reqBatchInfo,
+        finalAmt,
+        nowStr,
+        req.receiptUrl || '',
+        txId,
+        appState
+      );
+    } else if (student && resolvedTargetType === 'current') {
+      student.status = 'Đã hoàn thành';
+      if (req.receiptUrl) student.receiptUrl = req.receiptUrl;
+      student.updatedAt = nowStr;
+    }
+  } else {
+    syncPaymentLinkAcrossBatches({
+      oldStu: student,
+      oldBatchInfo: reqBatchInfo,
+      newStu: null,
+      newBatchInfo: null,
+      isActiveIncome: false,
+      itemId: requestId,
+      stateObj: appState
+    });
   }
 
-  saveStateToLocal();
-  renderHeaderNotificationState();
-  renderActiveAdminTab();
+  refreshAllViewsAfterStudentLinkChange();
 
   // Đồng bộ toàn bộ (bao gồm danh sách chặn deletedTxIdsJson) lên Google Sheet để không bao giờ bị tự động tạo lại
   await triggerAutoSyncIfNeeded(
@@ -7830,6 +7852,7 @@ function openStudentDetailModal(studentId) {
         className: clsName,
         batchLabel: hist.batchLabel || 'ĐỢT CŨ',
         periodLabel: hist.periodLabel || '',
+        historyId: hist.id || '',
         dateRange:
           hist.startDate && hist.endDate
             ? `${formatShortDateVN(hist.startDate)} → ${formatShortDateVN(hist.endDate)}`
@@ -7892,9 +7915,16 @@ function openStudentDetailModal(studentId) {
             <td class="py-3 px-4 text-center font-bold text-slate-500 whitespace-nowrap">${idx + 1}</td>
             <td class="py-3 px-4 whitespace-nowrap">
               <div class="flex flex-wrap items-center gap-1.5">
-                <span class="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-900 font-extrabold text-xs uppercase whitespace-nowrap">${escapeHtml(
-                  b.batchLabel
-                )}</span>
+                <button
+                  type="button"
+                  onclick="jumpToLinkedBatchTarget('${escapeAttr(b.className || s.className)}', '${escapeAttr(b.batchLabel)}', '${escapeAttr(b.historyId || '')}', '${escapeAttr(s.id)}')"
+                  title="Bấm để mở đúng đợt này trong ${b.isCurrent ? 'Lớp học hiện tại' : 'Lịch sử cũ'}"
+                  class="px-2.5 py-0.5 rounded-md ${
+                    b.isCurrent
+                      ? 'bg-blue-100 hover:bg-blue-600 text-blue-900 hover:text-white border border-blue-300'
+                      : 'bg-amber-100 hover:bg-amber-500 text-amber-900 hover:text-white border border-amber-300'
+                  } font-extrabold text-xs uppercase whitespace-nowrap transition cursor-pointer"
+                >${escapeHtml(b.batchLabel)} ↗</button>
                 <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-800 border border-indigo-200 font-extrabold text-xs whitespace-nowrap">Lớp ${escapeHtml(
                   b.className || s.className
                 )}</span>
@@ -7952,7 +7982,10 @@ function openStudentDetailModal(studentId) {
             ? stripRedundantTestPrefix(tx.description)
             : compactTx.tableDescLine || tx.description;
           return `
-          <div class="p-3 rounded-xl ${
+          <div
+            onclick="closeStudentDetailModal(); openTransactionDetailModal('${escapeAttr(tx.id)}')"
+            title="Bấm để xem chi tiết & đổi đợt học phí của giao dịch này"
+            class="p-3 rounded-xl cursor-pointer hover:shadow-sm transition ${
             isTestTx
               ? 'bg-amber-50/70 border border-amber-300'
               : isExcludedTx
@@ -7964,13 +7997,7 @@ function openStudentDetailModal(studentId) {
                 <span class="px-2 py-0.2 rounded ${
                   isTestTx ? 'bg-amber-600' : isExcludedTx ? 'bg-slate-600' : 'bg-emerald-600'
                 } text-white tabular-nums text-xs">${escapeHtml(tx.id)}</span>
-                ${
-                  txBatchInfo?.batchLabel
-                    ? `<span class="tc-batch-badge ${getBatchBadgeColorClass(txBatchInfo.batchLabel)}">${escapeHtml(
-                        txBatchInfo.batchLabel
-                      )}</span>`
-                    : ''
-                }
+                ${renderClickableBatchBadgeHtml(txBatchInfo)}
                 ${
                   isExcludedTx
                     ? `<span class="px-2 py-0.2 rounded bg-rose-100 text-rose-800 border border-rose-300 font-extrabold text-[11px]">${escapeHtml(
@@ -8934,7 +8961,7 @@ function quickChangeStudentStatus(studentId, newStatus) {
         (t.studentCode && student.studentCode && t.studentCode === student.studentCode);
       if (!sameStu) return false;
       const bInfo = resolveTransactionBatchInfo(t, appState);
-      if (bInfo.isHistorical) return false;
+      if (bInfo.targetType !== 'current') return false;
       if (curBatch && bInfo.batchLabel) {
         return normalizeBatchCompareKey(bInfo.batchLabel) === normalizeBatchCompareKey(curBatch);
       }
@@ -8957,6 +8984,8 @@ function quickChangeStudentStatus(studentId, newStatus) {
         studentName: student.fullName,
         className: student.className,
         batchLabel: curBatch,
+        batchTargetType: 'current',
+        historyBatchId: '',
         period: curPeriod,
         method: 'Chuyển khoản',
         receiptUrl: student.receiptUrl || '',
@@ -8964,11 +8993,12 @@ function quickChangeStudentStatus(studentId, newStatus) {
       });
     }
 
-    // Đồng thời đánh dấu yêu cầu chờ duyệt (nếu có) thành Đã duyệt
+    // Đồng thời đánh dấu yêu cầu chờ duyệt đợt hiện tại (nếu có) thành Đã duyệt
     (appState.paymentRequests || []).forEach(r => {
       if (
         (r.studentRecordId === student.id || r.studentCode === student.studentCode) &&
-        r.status === 'Chờ duyệt'
+        r.status === 'Chờ duyệt' &&
+        resolveTransactionBatchInfo(r, appState).targetType === 'current'
       ) {
         r.status = 'Đã duyệt';
         r.reviewedAt = student.updatedAt;
@@ -8984,7 +9014,7 @@ function quickChangeStudentStatus(studentId, newStatus) {
         (t.studentCode && student.studentCode && t.studentCode === student.studentCode);
       if (!sameStu) return false;
       const bInfo = resolveTransactionBatchInfo(t, appState);
-      return !bInfo.isHistorical;
+      return bInfo.targetType === 'current';
     });
     if (toRemove.length > 0) {
       markTransactionsAsDeletedInState(toRemove, appState);
@@ -9509,12 +9539,161 @@ function formatBatchDisplayLabel(rawBatch) {
   return s;
 }
 
+function parseBatchNumber(rawBatch) {
+  const m = String(rawBatch || '').match(/(\d+)/);
+  return m ? Number(m[1]) : 0;
+}
+
 function normalizeBatchCompareKey(rawBatch) {
   const s = removeVietnameseTones(String(rawBatch || '').toUpperCase()).trim();
   if (!s) return '';
   const m = s.match(/^(?:DOT\s*(?:SO\s*)?)?(\d+)$/);
   if (m) return `DOT_${Number(m[1])}`;
   return s.replace(/\s+/g, ' ');
+}
+
+function isBatchNumberLower(batchA, batchB) {
+  const a = parseBatchNumber(batchA);
+  const b = parseBatchNumber(batchB);
+  return a > 0 && b > 0 && a < b;
+}
+
+function getAvailableBatchesForClass(className, stateObj = appState) {
+  const cls = String(className || '').trim();
+  if (!cls) return [];
+  const scheduleMap = readCachedJsonSetting(stateObj, 'classSchedulesJson', {});
+  const historyList = readCachedJsonSetting(stateObj, 'classHistoryJson', []);
+  const curCfg = findClassScheduleConfig(cls, scheduleMap, stateObj);
+  const items = [];
+  if (curCfg) {
+    const label = formatBatchDisplayLabel(curCfg.batchLabel || 'ĐỢT 1');
+    items.push({
+      value: `CURRENT::${curCfg.className || cls}`,
+      targetType: 'current',
+      historyId: '',
+      className: curCfg.className || cls,
+      batchLabel: label,
+      batchKey: normalizeBatchCompareKey(label),
+      periodLabel: normalizePeriodValue(curCfg.periodLabel || ''),
+      isHistorical: false
+    });
+  }
+  const classHistories = (Array.isArray(historyList) ? historyList : [])
+    .filter(h => h && String(h.className || '').trim().toLowerCase() === cls.toLowerCase());
+  classHistories.forEach(h => {
+    const label = formatBatchDisplayLabel(h.batchLabel || 'ĐỢT CŨ');
+    items.push({
+      value: `HIST::${h.id}`,
+      targetType: 'history',
+      historyId: h.id,
+      className: h.className || cls,
+      batchLabel: label,
+      batchKey: normalizeBatchCompareKey(label),
+      periodLabel: normalizePeriodValue(h.periodLabel || ''),
+      isHistorical: true
+    });
+  });
+  return items;
+}
+
+function resolveTargetBatchForClass(className, batchSpec, stateObj = appState) {
+  const cls = String(className || '').trim();
+  const options = getAvailableBatchesForClass(cls, stateObj);
+  const curOpt = options.find(o => o.targetType === 'current') || null;
+  const histOpts = options.filter(o => o.targetType === 'history');
+
+  if (!batchSpec) {
+    if (curOpt) return { ...curOpt };
+    return {
+      value: '',
+      targetType: 'none',
+      historyId: '',
+      className: cls,
+      batchLabel: '',
+      batchKey: '',
+      periodLabel: '',
+      isHistorical: false
+    };
+  }
+
+  let rawStr = '';
+  let explicitHistId = '';
+  let explicitType = '';
+  if (typeof batchSpec === 'object') {
+    rawStr = String(batchSpec.batchLabel || '').trim();
+    explicitHistId = String(batchSpec.historyBatchId || batchSpec.historyId || '').trim();
+    explicitType = String(batchSpec.batchTargetType || batchSpec.targetType || '').trim();
+  } else {
+    rawStr = String(batchSpec).trim();
+  }
+
+  if (rawStr.startsWith('HIST::')) {
+    explicitHistId = rawStr.slice(6).trim();
+    explicitType = 'history';
+  } else if (rawStr.startsWith('CURRENT::') || rawStr === 'CURRENT') {
+    explicitType = 'current';
+  } else if (rawStr.startsWith('CUSTOM::')) {
+    rawStr = rawStr.slice(8).trim();
+  }
+
+  if (explicitHistId) {
+    const byId = histOpts.find(o => o.historyId === explicitHistId);
+    if (byId) return { ...byId };
+    const allHist = readCachedJsonSetting(stateObj, 'classHistoryJson', []);
+    const globalHist = (Array.isArray(allHist) ? allHist : []).find(h => h && h.id === explicitHistId);
+    if (globalHist) {
+      const lbl = formatBatchDisplayLabel(globalHist.batchLabel || 'ĐỢT CŨ');
+      return {
+        value: `HIST::${globalHist.id}`,
+        targetType: 'history',
+        historyId: globalHist.id,
+        className: globalHist.className || cls,
+        batchLabel: lbl,
+        batchKey: normalizeBatchCompareKey(lbl),
+        periodLabel: normalizePeriodValue(globalHist.periodLabel || ''),
+        isHistorical: true
+      };
+    }
+  }
+
+  if (explicitType === 'current' && curOpt) {
+    return { ...curOpt };
+  }
+
+  const formatted = formatBatchDisplayLabel(rawStr);
+  const key = normalizeBatchCompareKey(formatted);
+  if (!key) {
+    return curOpt
+      ? { ...curOpt }
+      : {
+          value: '',
+          targetType: 'none',
+          historyId: '',
+          className: cls,
+          batchLabel: '',
+          batchKey: '',
+          periodLabel: '',
+          isHistorical: false
+        };
+  }
+
+  if (curOpt && curOpt.batchKey === key) {
+    return { ...curOpt };
+  }
+  const byHistKey = histOpts.find(o => o.batchKey === key);
+  if (byHistKey) {
+    return { ...byHistKey };
+  }
+  return {
+    value: `CUSTOM::${formatted}`,
+    targetType: 'custom',
+    historyId: '',
+    className: cls,
+    batchLabel: formatted,
+    batchKey: key,
+    periodLabel: '',
+    isHistorical: curOpt ? isBatchNumberLower(formatted, curOpt.batchLabel) : false
+  };
 }
 
 function findClassScheduleConfig(className, scheduleMap = {}, stateObj = appState) {
@@ -9620,8 +9799,15 @@ function syncClassCurrentBatchOnTransactions(
         return;
       }
     }
-    const curKey = normalizeBatchCompareKey(editedMap[t.id]?.batchLabel || t.batchLabel);
+    const ov = editedMap[t.id];
+    if (t.historyBatchId || ov?.historyBatchId || t.batchTargetType === 'history' || t.batchTargetType === 'custom' || ov?.batchTargetType === 'history' || ov?.batchTargetType === 'custom') {
+      return;
+    }
+    const curKey = normalizeBatchCompareKey(ov?.batchLabel || t.batchLabel);
     if (curKey && archivedBatchKeys.has(curKey) && curKey !== oldKey) {
+      return;
+    }
+    if (oldKey && curKey && curKey !== oldKey) {
       return;
     }
 
@@ -9665,10 +9851,14 @@ function syncClassCurrentBatchOnTransactions(
 
   (stateObj.paymentRequests || []).forEach(r => {
     if (!r || r.status !== 'Chờ duyệt') return;
+    if (r.historyBatchId || r.batchTargetType === 'history' || r.batchTargetType === 'custom') return;
     const rawCode = extractCleanStudentCodeToken(r.studentCode) || String(r.studentCode || '').trim().toUpperCase();
     const matchedStu =
       (r.studentRecordId && stuById.get(r.studentRecordId)) || (rawCode && stuByCode.get(rawCode)) || null;
     if (!matchedStu && String(r.className || '').trim().toLowerCase() !== cls.toLowerCase()) return;
+    const rKey = normalizeBatchCompareKey(r.batchLabel);
+    if (rKey && archivedBatchKeys.has(rKey) && rKey !== oldKey) return;
+    if (oldKey && rKey && rKey !== oldKey) return;
     r.className = matchedStu?.className || cls;
     if (matchedStu) {
       r.studentRecordId = matchedStu.id || r.studentRecordId || '';
@@ -9765,7 +9955,18 @@ function syncAllTransactionsBatchWithClassbook(stateObj = appState) {
       t.className = cls;
       anyChanged = true;
     }
-    if (!isHistorical) {
+    const ovEntry = editedMap[t.id];
+    const hasExplicitBatchPin = Boolean(
+      t.historyBatchId ||
+        ovEntry?.historyBatchId ||
+        t.batchTargetType === 'history' ||
+        t.batchTargetType === 'custom' ||
+        ovEntry?.batchTargetType === 'history' ||
+        ovEntry?.batchTargetType === 'custom' ||
+        (ovEntry?.batchLabel && normalizeBatchCompareKey(ovEntry.batchLabel) !== normalizeBatchCompareKey(classBatch)) ||
+        (t.batchLabel && t.batchTargetType !== 'current' && normalizeBatchCompareKey(t.batchLabel) !== normalizeBatchCompareKey(classBatch))
+    );
+    if (!isHistorical && !hasExplicitBatchPin) {
       if (classBatch && t.batchLabel !== classBatch) {
         t.batchLabel = classBatch;
         anyChanged = true;
@@ -9797,6 +9998,16 @@ function syncAllTransactionsBatchWithClassbook(stateObj = appState) {
     const curCfg = findClassScheduleConfig(cls, scheduleMap, stateObj);
     const classBatch = curCfg?.batchLabel ? formatBatchDisplayLabel(curCfg.batchLabel) : '';
     const classPeriod = normalizePeriodValue(curCfg?.periodLabel || stu.period || r.period || '');
+    const rHistList = cls && Array.isArray(historyList)
+      ? historyList.filter(h => h && String(h.className || '').trim().toLowerCase() === cls.toLowerCase())
+      : [];
+    const rBatchKey = normalizeBatchCompareKey(r.batchLabel);
+    const hasExplicitReqPin = Boolean(
+      r.historyBatchId ||
+        r.batchTargetType === 'history' ||
+        r.batchTargetType === 'custom' ||
+        (rBatchKey && rBatchKey !== normalizeBatchCompareKey(classBatch) && (r.batchTargetType !== 'current' || rHistList.some(h => normalizeBatchCompareKey(h.batchLabel) === rBatchKey)))
+    );
 
     if (r.studentRecordId !== stu.id) {
       r.studentRecordId = stu.id;
@@ -9814,13 +10025,15 @@ function syncAllTransactionsBatchWithClassbook(stateObj = appState) {
       r.className = cls;
       anyChanged = true;
     }
-    if (classBatch && r.batchLabel !== classBatch) {
-      r.batchLabel = classBatch;
-      anyChanged = true;
-    }
-    if (classPeriod && r.period !== classPeriod) {
-      r.period = classPeriod;
-      anyChanged = true;
+    if (!hasExplicitReqPin) {
+      if (classBatch && r.batchLabel !== classBatch) {
+        r.batchLabel = classBatch;
+        anyChanged = true;
+      }
+      if (classPeriod && r.period !== classPeriod) {
+        r.period = classPeriod;
+        anyChanged = true;
+      }
     }
   });
 
@@ -9830,30 +10043,67 @@ function syncAllTransactionsBatchWithClassbook(stateObj = appState) {
   return anyChanged;
 }
 
-function freezeCompletedBatchOnTransactions(className, completedBatchLabel, completedPeriodLabel = '', stateObj = appState) {
+function freezeCompletedBatchOnTransactions(
+  className,
+  completedBatchLabel,
+  completedPeriodLabel = '',
+  stateObj = appState,
+  archiveRecordId = ''
+) {
   const cls = String(className || '').trim();
   const frozenBatch = formatBatchDisplayLabel(completedBatchLabel);
   if (!cls || !frozenBatch || !stateObj) return;
-  const targetCodes = new Set(
-    (stateObj.students || [])
-      .filter(s => s && String(s.className || '').trim().toLowerCase() === cls.toLowerCase())
-      .map(s => String(s.studentCode || '').trim().toUpperCase())
-      .filter(Boolean)
+  const classStudents = (stateObj.students || []).filter(
+    s => s && String(s.className || '').trim().toLowerCase() === cls.toLowerCase()
   );
-  if (targetCodes.size === 0) return;
+  const targetCodes = new Set(
+    classStudents.map(s => String(s.studentCode || '').trim().toUpperCase()).filter(Boolean)
+  );
+  const targetIds = new Set(classStudents.map(s => String(s.id || '').trim()).filter(Boolean));
   const frozenPeriod = completedPeriodLabel ? normalizePeriodValue(completedPeriodLabel) : '';
+  const frozenKey = normalizeBatchCompareKey(frozenBatch);
+  const editedMap = { ...getEditedTxOverridesMap(stateObj) };
+  let editedChanged = false;
 
   (stateObj.transactions || []).forEach(t => {
-    if (!t) return;
+    if (!t || t.type === 'Chi') return;
     const tCode = String(t.studentCode || '').trim().toUpperCase();
-    if (!targetCodes.has(tCode)) return;
-    if (!t.batchLabel) {
-      t.batchLabel = frozenBatch;
-    }
+    const tRecId = String(t.studentRecordId || '').trim();
+    const tCls = String(t.className || '').trim().toLowerCase();
+    const belongsToClass =
+      (tRecId && targetIds.has(tRecId)) ||
+      (tCode && targetCodes.has(tCode)) ||
+      (tCls && tCls === cls.toLowerCase());
+    if (!belongsToClass) return;
+
+    // Không ghi đè giao dịch đã chốt vào một đợt lịch sử cũ hơn trước đó
+    if (t.historyBatchId && t.historyBatchId !== archiveRecordId) return;
+    const existingKey = normalizeBatchCompareKey(editedMap[t.id]?.batchLabel || t.batchLabel);
+    if (existingKey && existingKey !== frozenKey && t.batchTargetType !== 'current') return;
+
+    t.batchLabel = frozenBatch;
     if (!t.period && frozenPeriod) {
       t.period = frozenPeriod;
     }
+    if (archiveRecordId) {
+      t.historyBatchId = archiveRecordId;
+      t.batchTargetType = 'history';
+    }
+    if (editedMap[t.id]) {
+      editedMap[t.id] = {
+        ...editedMap[t.id],
+        batchLabel: frozenBatch,
+        period: editedMap[t.id].period || frozenPeriod,
+        historyBatchId: archiveRecordId || editedMap[t.id].historyBatchId || '',
+        batchTargetType: archiveRecordId ? 'history' : editedMap[t.id].batchTargetType || ''
+      };
+      editedChanged = true;
+    }
   });
+
+  if (editedChanged) {
+    saveEditedTxOverridesMap(editedMap, stateObj);
+  }
 }
 
 function getBatchBadgeColorClass(batchLabel) {
@@ -9893,7 +10143,9 @@ function resolveTransactionBatchInfo(item, stateObj = appState) {
     matchedStu: null,
     studentCode: '',
     studentName: '',
-    isHistorical: false
+    isHistorical: false,
+    targetType: 'none',
+    historyId: ''
   };
   if (!item) return empty;
 
@@ -9943,7 +10195,6 @@ function resolveTransactionBatchInfo(item, stateObj = appState) {
   }
 
   const resolvedStuCode = stuCode || String(matchedStu?.studentCode || histMatchedStu?.studentCode || '').trim().toUpperCase();
-  // Luôn ưu tiên đúng Họ tên & Lớp hiện đặt trong mục Lớp học (appState.students)
   const studentName = String(matchedStu?.fullName || histMatchedStu?.fullName || item.studentName || '').trim();
   const className = String(matchedStu?.className || item.className || histMatchedStu?.className || '').trim();
 
@@ -9971,7 +10222,45 @@ function resolveTransactionBatchInfo(item, stateObj = appState) {
   const curPeriodClean = cleanPeriod(curCfg?.periodLabel || matchedStu?.period || '');
 
   const editedMap = getEditedTxOverridesMap(stateObj);
-  const overrideBatch = item.id && editedMap[item.id]?.batchLabel ? editedMap[item.id].batchLabel : '';
+  const editedEntry = item.id ? editedMap[item.id] : null;
+  const explicitHistId = String(editedEntry?.historyBatchId || item.historyBatchId || '').trim();
+  const explicitTargetType = String(editedEntry?.batchTargetType || item.batchTargetType || '').trim();
+  const overrideBatch = editedEntry?.batchLabel ? String(editedEntry.batchLabel).trim() : '';
+
+  // 1A. Ưu tiên tuyệt đối đợt Lịch sử cũ đã gắn ID rõ ràng
+  if (explicitHistId && Array.isArray(historyList)) {
+    const exactHist = historyList.find(h => h && h.id === explicitHistId);
+    if (exactHist) {
+      return {
+        batchLabel: formatBatchDisplayLabel(exactHist.batchLabel),
+        periodLabel: cleanPeriod(exactHist.periodLabel) || descPeriod || curPeriodClean,
+        className: exactHist.className || className,
+        matchedStu,
+        studentCode: resolvedStuCode,
+        studentName,
+        isHistorical: true,
+        targetType: 'history',
+        historyId: exactHist.id
+      };
+    }
+  }
+
+  // 1B. Ưu tiên tuyệt đối đợt Hiện tại khi người dùng đã trỏ trực tiếp về Lớp học
+  if (explicitTargetType === 'current' && curCfg?.batchLabel) {
+    return {
+      batchLabel: formatBatchDisplayLabel(curCfg.batchLabel),
+      periodLabel: curPeriodClean || descPeriod,
+      className: curCfg.className || className,
+      matchedStu,
+      studentCode: resolvedStuCode,
+      studentName,
+      isHistorical: false,
+      targetType: 'current',
+      historyId: ''
+    };
+  }
+
+  // 1C. Ưu tiên nhãn đợt người dùng tự chỉnh sửa (không bao giờ tự ý ép ngược về đợt hiện tại)
   if (overrideBatch) {
     const overKey = normalizeBatchCompareKey(overrideBatch);
     const curKey = normalizeBatchCompareKey(curCfg?.batchLabel);
@@ -9983,7 +10272,9 @@ function resolveTransactionBatchInfo(item, stateObj = appState) {
         matchedStu,
         studentCode: resolvedStuCode,
         studentName,
-        isHistorical: false
+        isHistorical: false,
+        targetType: 'current',
+        historyId: ''
       };
     }
     const matchedHist = classHistories.find(h => normalizeBatchCompareKey(h.batchLabel) === overKey);
@@ -9995,23 +10286,57 @@ function resolveTransactionBatchInfo(item, stateObj = appState) {
         matchedStu,
         studentCode: resolvedStuCode,
         studentName,
-        isHistorical: true
+        isHistorical: true,
+        targetType: 'history',
+        historyId: matchedHist.id
       };
     }
+    const formattedOverride = formatBatchDisplayLabel(overrideBatch);
     return {
-      batchLabel: curCfg?.batchLabel
-        ? formatBatchDisplayLabel(curCfg.batchLabel)
-        : formatBatchDisplayLabel(overrideBatch),
-      periodLabel: curPeriodClean || descPeriod,
+      batchLabel: formattedOverride,
+      periodLabel: cleanPeriod(editedEntry?.period || '') || descPeriod || curPeriodClean,
       className: curCfg?.className || className,
       matchedStu,
       studentCode: resolvedStuCode,
       studentName,
-      isHistorical: false
+      isHistorical: curCfg?.batchLabel ? isBatchNumberLower(formattedOverride, curCfg.batchLabel) : false,
+      targetType: 'custom',
+      historyId: ''
     };
   }
 
-  // Kiểm tra giao dịch diễn ra trước thời điểm chuyển sang đợt mới (rolledOverAt)
+  // 1D. Giao dịch/yêu cầu có item.batchLabel được gắn rõ ràng sang custom/history
+  if (item.batchLabel && (explicitTargetType === 'history' || explicitTargetType === 'custom')) {
+    const bKey = normalizeBatchCompareKey(item.batchLabel);
+    const matchedHist = classHistories.find(h => normalizeBatchCompareKey(h.batchLabel) === bKey);
+    if (matchedHist) {
+      return {
+        batchLabel: formatBatchDisplayLabel(matchedHist.batchLabel),
+        periodLabel: cleanPeriod(matchedHist.periodLabel) || descPeriod || curPeriodClean,
+        className: matchedHist.className || className,
+        matchedStu,
+        studentCode: resolvedStuCode,
+        studentName,
+        isHistorical: true,
+        targetType: 'history',
+        historyId: matchedHist.id
+      };
+    }
+    const formattedExplicit = formatBatchDisplayLabel(item.batchLabel);
+    return {
+      batchLabel: formattedExplicit,
+      periodLabel: descPeriod || curPeriodClean,
+      className: curCfg?.className || className,
+      matchedStu,
+      studentCode: resolvedStuCode,
+      studentName,
+      isHistorical: curCfg?.batchLabel ? isBatchNumberLower(formattedExplicit, curCfg.batchLabel) : false,
+      targetType: 'custom',
+      historyId: ''
+    };
+  }
+
+  // 2. Kiểm tra giao dịch diễn ra trước thời điểm chuyển sang đợt mới (rolledOverAt)
   const txTimeStr = String(item.date || item.submittedAt || '').trim();
   if (curCfg?.rolledOverAt && classHistories.length > 0 && txTimeStr) {
     const extractIsoDate = s => {
@@ -10062,11 +10387,15 @@ function resolveTransactionBatchInfo(item, stateObj = appState) {
         matchedStu,
         studentCode: resolvedStuCode,
         studentName,
-        isHistorical: true
+        isHistorical: true,
+        targetType: 'history',
+        historyId: histMatch.id
       };
     }
   }
 
+  // 3. Đối chiếu nhãn đợt đã lưu trên bản ghi hoặc trong nội dung
+  const hasStoredBatch = Boolean(String(item.batchLabel || '').trim());
   const storedOrTextBatch =
     item.batchLabel ||
     (() => {
@@ -10085,7 +10414,9 @@ function resolveTransactionBatchInfo(item, stateObj = appState) {
         matchedStu,
         studentCode: resolvedStuCode,
         studentName,
-        isHistorical: false
+        isHistorical: false,
+        targetType: 'current',
+        historyId: ''
       };
     }
     const matchedHist = classHistories.find(h => normalizeBatchCompareKey(h.batchLabel) === bKey);
@@ -10097,7 +10428,23 @@ function resolveTransactionBatchInfo(item, stateObj = appState) {
         matchedStu,
         studentCode: resolvedStuCode,
         studentName,
-        isHistorical: true
+        isHistorical: true,
+        targetType: 'history',
+        historyId: matchedHist.id
+      };
+    }
+    if (hasStoredBatch) {
+      const formattedStored = formatBatchDisplayLabel(storedOrTextBatch);
+      return {
+        batchLabel: formattedStored,
+        periodLabel: descPeriod || curPeriodClean,
+        className: curCfg?.className || className,
+        matchedStu,
+        studentCode: resolvedStuCode,
+        studentName,
+        isHistorical: curCfg?.batchLabel ? isBatchNumberLower(formattedStored, curCfg.batchLabel) : false,
+        targetType: 'custom',
+        historyId: ''
       };
     }
     return {
@@ -10109,10 +10456,13 @@ function resolveTransactionBatchInfo(item, stateObj = appState) {
       matchedStu,
       studentCode: resolvedStuCode,
       studentName,
-      isHistorical: false
+      isHistorical: false,
+      targetType: curCfg?.batchLabel ? 'current' : 'custom',
+      historyId: ''
     };
   }
 
+  // 4. Đối chiếu theo kỳ học (Tháng ...)
   if (descPeriod) {
     const nDesc = normPeriod(descPeriod);
     if (curPeriodClean && normPeriod(curPeriodClean) === nDesc && curCfg?.batchLabel) {
@@ -10123,7 +10473,9 @@ function resolveTransactionBatchInfo(item, stateObj = appState) {
         matchedStu,
         studentCode: resolvedStuCode,
         studentName,
-        isHistorical: false
+        isHistorical: false,
+        targetType: 'current',
+        historyId: ''
       };
     }
     const histByPeriod = classHistories.find(h => h.periodLabel && normPeriod(h.periodLabel) === nDesc);
@@ -10135,11 +10487,14 @@ function resolveTransactionBatchInfo(item, stateObj = appState) {
         matchedStu,
         studentCode: resolvedStuCode,
         studentName,
-        isHistorical: true
+        isHistorical: true,
+        targetType: 'history',
+        historyId: histByPeriod.id
       };
     }
   }
 
+  // 5. Mặc định về đợt hiện tại của lớp
   if (curCfg?.batchLabel && (matchedStu || resolvedStuCode || className)) {
     return {
       batchLabel: formatBatchDisplayLabel(curCfg.batchLabel),
@@ -10148,7 +10503,9 @@ function resolveTransactionBatchInfo(item, stateObj = appState) {
       matchedStu,
       studentCode: resolvedStuCode,
       studentName,
-      isHistorical: false
+      isHistorical: false,
+      targetType: 'current',
+      historyId: ''
     };
   }
 
@@ -10159,8 +10516,31 @@ function resolveTransactionBatchInfo(item, stateObj = appState) {
     matchedStu,
     studentCode: resolvedStuCode,
     studentName,
-    isHistorical: false
+    isHistorical: false,
+    targetType: 'none',
+    historyId: ''
   };
+}
+
+function renderClickableBatchBadgeHtml(batchInfo, extraClass = '') {
+  const batch = batchInfo?.batchLabel;
+  if (!batch) return '';
+  const batchColor = getBatchBadgeColorClass(batch);
+  const cls = batchInfo.className || batchInfo.matchedStu?.className || '';
+  const histId = batchInfo.historyId || '';
+  const stuKey = batchInfo.matchedStu?.id || batchInfo.studentCode || '';
+  const period = batchInfo.periodLabel || '';
+  const canJump = Boolean(cls && (batchInfo.targetType === 'current' || batchInfo.targetType === 'history'));
+  if (!canJump) {
+    return `<span class="tc-batch-badge ${batchColor} ${extraClass}" title="${escapeAttr(batch)}${period ? ' (' + escapeAttr(period) + ')' : ''}">${escapeHtml(batch)}</span>`;
+  }
+  const destLabel = batchInfo.targetType === 'history' ? 'Lịch sử cũ' : 'Lớp học';
+  return `<button
+    type="button"
+    onclick="event.stopPropagation(); jumpToLinkedBatchTarget('${escapeAttr(cls)}', '${escapeAttr(batch)}', '${escapeAttr(histId)}', '${escapeAttr(stuKey)}')"
+    class="tc-batch-badge tc-batch-badge-btn ${batchColor} ${extraClass}"
+    title="Bấm để mở đúng ${escapeAttr(batch)}${period ? ' (' + escapeAttr(period) + ')' : ''} trong ${destLabel} (Lớp ${escapeAttr(cls)})"
+  >${escapeHtml(batch)} <span class="text-[9px] opacity-80">↗</span></button>`;
 }
 
 function renderLinkedStudentBatchCellHtml(batchInfo, isIncome, isTestTx) {
@@ -10171,22 +10551,22 @@ function renderLinkedStudentBatchCellHtml(batchInfo, isIncome, isTestTx) {
     const code = batchInfo.studentCode || batchInfo.matchedStu?.studentCode || 'HS';
     const name = batchInfo.studentName || batchInfo.matchedStu?.fullName || 'Học sinh';
     const cls = batchInfo.className || batchInfo.matchedStu?.className || '';
-    const batch = batchInfo.batchLabel;
     const period = batchInfo.periodLabel;
-    const batchColor = getBatchBadgeColorClass(batch);
+    const targetTag =
+      batchInfo.targetType === 'history'
+        ? ' (Lịch sử)'
+        : batchInfo.targetType === 'custom'
+        ? ' (Ngoài DS)'
+        : '';
     return `
-      <div class="tc-linked-stu-box ${batchInfo.isHistorical ? 'is-old-batch' : 'is-current-batch'} max-w-[156px]">
+      <div class="tc-linked-stu-box ${batchInfo.isHistorical ? 'is-old-batch' : 'is-current-batch'} max-w-[164px]">
         <div class="flex items-center gap-1 flex-wrap">
           <span class="px-1 py-0.2 rounded bg-blue-600 text-white tabular-nums font-extrabold text-[10px] leading-none shrink-0">${escapeHtml(code)}</span>
           <span class="font-extrabold text-[11px] text-slate-900 dark:text-slate-100 truncate max-w-[96px]" title="${escapeAttr(name)}">${escapeHtml(name)}</span>
-          ${
-            batch
-              ? `<span class="tc-batch-badge ${batchColor}" title="Khoản thu này thuộc ${escapeAttr(batch)}${period ? ' (' + escapeAttr(period) + ')' : ''}">${escapeHtml(batch)}</span>`
-              : ''
-          }
+          ${renderClickableBatchBadgeHtml(batchInfo)}
         </div>
-        <div class="text-[10px] text-slate-600 dark:text-slate-300 font-semibold truncate mt-0.5" title="${escapeAttr((cls ? 'Lớp ' + cls : '') + (period ? ' • ' + period : ''))}">
-          ${cls ? `Lớp ${escapeHtml(formatShortClassLabel(cls))}` : 'Đã gán HS'}${period ? ` • ${escapeHtml(formatShortPeriodLabel(period))}` : ''}${batchInfo.isHistorical ? ' (Cũ)' : ''}
+        <div class="text-[10px] text-slate-600 dark:text-slate-300 font-semibold truncate mt-0.5" title="${escapeAttr((cls ? 'Lớp ' + cls : '') + (period ? ' • ' + period : '') + targetTag)}">
+          ${cls ? `Lớp ${escapeHtml(formatShortClassLabel(cls))}` : 'Đã gán HS'}${period ? ` • ${escapeHtml(formatShortPeriodLabel(period))}` : ''}${targetTag}
         </div>
       </div>
     `;
@@ -10207,15 +10587,440 @@ function renderLinkedStudentBatchCellHtml(batchInfo, isIncome, isTestTx) {
   `;
 }
 
+// ============================================================================
+// ĐỒNG BỘ LIÊN KẾT & ĐIỀU HƯỚNG GIỮA CÁC ĐỢT (THU-CHI ↔ LỚP HỌC ↔ LỊCH SỬ CŨ)
+// ============================================================================
+function syncActiveBatchSelectionContext(target) {
+  if (!target || typeof target !== 'object') return;
+  const cls = String(target.className || '').trim();
+  if (cls) {
+    const map = typeof getClassSchedulesMap === 'function' ? getClassSchedulesMap() : {};
+    if (map[cls]) {
+      selectedClassbookClass = cls;
+      if (
+        selectedClassbookGradeFilter &&
+        selectedClassbookGradeFilter !== 'ALL' &&
+        typeof getGradeCategoryForClassName === 'function' &&
+        getGradeCategoryForClassName(cls) !== selectedClassbookGradeFilter
+      ) {
+        selectedClassbookGradeFilter = 'ALL';
+      }
+    }
+    const histFilterEl = document.getElementById('history-filter-class');
+    const histList = typeof getClassHistoryList === 'function' ? getClassHistoryList() : [];
+    const hasClassHist = histList.some(h => h && String(h.className || '').trim().toLowerCase() === cls.toLowerCase());
+    if (histFilterEl) {
+      if (hasClassHist) {
+        const exactCls = histList.find(h => h && String(h.className || '').trim().toLowerCase() === cls.toLowerCase())?.className || cls;
+        if (!Array.from(histFilterEl.options || []).some(o => o.value === exactCls)) {
+          const opt = document.createElement('option');
+          opt.value = exactCls;
+          opt.textContent = `Lớp ${exactCls}`;
+          histFilterEl.appendChild(opt);
+        }
+        histFilterEl.value = exactCls;
+      } else {
+        histFilterEl.value = 'ALL';
+      }
+    }
+  }
+  if (target.targetType === 'history' && target.historyId && typeof expandedHistoryIds !== 'undefined') {
+    expandedHistoryIds.add(target.historyId);
+  }
+  if (typeof saveUiViewState === 'function') saveUiViewState();
+}
+
+function highlightTargetRowByStudent(containerEl, studentCodeOrId = '') {
+  if (!containerEl) return;
+  const raw = String(studentCodeOrId || '').trim();
+  let targetRow = null;
+  if (raw) {
+    const upper = raw.toUpperCase();
+    const rows = containerEl.querySelectorAll('tr[data-student-id], tr[data-student-code]');
+    for (const r of rows) {
+      if (
+        (r.dataset.studentId && r.dataset.studentId === raw) ||
+        (r.dataset.studentCode && r.dataset.studentCode.toUpperCase() === upper)
+      ) {
+        targetRow = r;
+        break;
+      }
+    }
+  }
+  const elToFocus = targetRow || containerEl;
+  elToFocus.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  elToFocus.classList.remove('tc-jump-highlight');
+  void elToFocus.offsetWidth;
+  elToFocus.classList.add('tc-jump-highlight');
+  setTimeout(() => elToFocus.classList.remove('tc-jump-highlight'), 2400);
+}
+
+function openClassbookForClass(className, studentCodeOrId = '') {
+  const cls = String(className || '').trim();
+  if (cls) {
+    const map = typeof getClassSchedulesMap === 'function' ? getClassSchedulesMap() : {};
+    const exactKey = Object.keys(map).find(k => k.toLowerCase() === cls.toLowerCase()) || cls;
+    if (map[exactKey]) {
+      selectedClassbookClass = exactKey;
+      if (
+        selectedClassbookGradeFilter &&
+        selectedClassbookGradeFilter !== 'ALL' &&
+        typeof getGradeCategoryForClassName === 'function' &&
+        getGradeCategoryForClassName(exactKey) !== selectedClassbookGradeFilter
+      ) {
+        selectedClassbookGradeFilter = 'ALL';
+      }
+    }
+  }
+  if (typeof closeTransactionDetailModal === 'function') closeTransactionDetailModal();
+  if (typeof closeStudentDetailModal === 'function') closeStudentDetailModal();
+  switchAdminTab('classbook');
+  setTimeout(() => {
+    const tbody = document.getElementById('cb-students-tbody');
+    if (tbody) highlightTargetRowByStudent(tbody, studentCodeOrId);
+  }, 80);
+}
+
+function openClassbookForHistoryFilter() {
+  const histFilter = document.getElementById('history-filter-class')?.value || 'ALL';
+  if (histFilter && histFilter !== 'ALL') {
+    openClassbookForClass(histFilter);
+  } else {
+    switchAdminTab('classbook');
+  }
+}
+
+function jumpToLinkedBatchTarget(className, batchLabel = '', historyId = '', studentCodeOrId = '') {
+  const cls = String(className || '').trim();
+  const resolved = resolveTargetBatchForClass(
+    cls,
+    historyId ? `HIST::${historyId}` : batchLabel,
+    appState
+  );
+  if (typeof closeTransactionDetailModal === 'function') closeTransactionDetailModal();
+  if (typeof closeStudentDetailModal === 'function') closeStudentDetailModal();
+
+  if (resolved.targetType === 'history' && resolved.historyId) {
+    syncActiveBatchSelectionContext(resolved);
+    switchAdminTab('history');
+    const filterEl = document.getElementById('history-filter-class');
+    if (filterEl && resolved.className) {
+      const hasOpt = Array.from(filterEl.options || []).some(o => o.value === resolved.className);
+      filterEl.value = hasOpt ? resolved.className : 'ALL';
+    }
+    expandedHistoryIds.add(resolved.historyId);
+    renderAdminHistory();
+    setTimeout(() => {
+      const cardEl = document.getElementById(`history-batch-card-${resolved.historyId}`);
+      if (cardEl) highlightTargetRowByStudent(cardEl, studentCodeOrId);
+    }, 80);
+    showToast(
+      `Đã mở Lịch sử cũ: Lớp ${resolved.className || cls} • ${resolved.batchLabel}${resolved.periodLabel ? ` (${resolved.periodLabel})` : ''}`,
+      'info'
+    );
+    return;
+  }
+
+  if (resolved.className || cls) {
+    openClassbookForClass(resolved.className || cls, studentCodeOrId);
+    showToast(
+      `Đã mở Lớp học: Lớp ${resolved.className || cls} • ${resolved.batchLabel || 'Đợt hiện tại'}`,
+      'info'
+    );
+  }
+}
+
+function openFinanceForBatch(className = '', batchLabel = '', historyId = '') {
+  if (typeof closeTransactionDetailModal === 'function') closeTransactionDetailModal();
+  if (typeof closeStudentDetailModal === 'function') closeStudentDetailModal();
+  const cls = String(className || '').trim();
+  let targetVal = 'ALL';
+  if (historyId) {
+    targetVal = `HIST::${historyId}`;
+  } else if (cls) {
+    const resolved = resolveTargetBatchForClass(cls, batchLabel, appState);
+    if (resolved.targetType === 'history' && resolved.historyId) {
+      targetVal = `HIST::${resolved.historyId}`;
+    } else if (resolved.targetType === 'current') {
+      targetVal = `CURRENT::${resolved.className || cls}`;
+    } else if (resolved.batchKey) {
+      targetVal = `NUM::${resolved.batchKey}`;
+    }
+  } else if (batchLabel) {
+    const k = normalizeBatchCompareKey(batchLabel);
+    if (k) targetVal = `NUM::${k}`;
+  }
+  switchAdminTab('finance');
+  populateFinanceBatchFilterDropdown(targetVal);
+  handleFinanceBatchFilterChange();
+}
+
+function populateFinanceBatchFilterDropdown(forceValue = null) {
+  const sel = document.getElementById('filter-trans-batch');
+  if (!sel) return;
+  const prevVal = forceValue !== null ? String(forceValue) : String(sel.value || 'ALL');
+  const scheduleMap = readCachedJsonSetting(appState, 'classSchedulesJson', {});
+  const historyList = readCachedJsonSetting(appState, 'classHistoryJson', []);
+  const deletedSet = typeof getDeletedClassesSet === 'function' ? getDeletedClassesSet(appState) : new Set();
+
+  const activeClasses = (typeof sortClassNamesStandard === 'function'
+    ? sortClassNamesStandard(Object.keys(scheduleMap))
+    : Object.keys(scheduleMap)
+  ).filter(c => c && !DRAFT_CLASS_NAMES.has(c) && !deletedSet.has(c));
+
+  const batchKeyToLabel = new Map();
+  const registerBatchKey = lbl => {
+    const clean = formatBatchDisplayLabel(lbl);
+    const k = normalizeBatchCompareKey(clean);
+    if (k && !batchKeyToLabel.has(k)) batchKeyToLabel.set(k, clean);
+  };
+  activeClasses.forEach(c => registerBatchKey(scheduleMap[c]?.batchLabel));
+  (Array.isArray(historyList) ? historyList : []).forEach(h => registerBatchKey(h?.batchLabel));
+  (appState.transactions || []).forEach(t => {
+    if (t?.batchLabel) registerBatchKey(t.batchLabel);
+  });
+
+  const sortedBatchNums = Array.from(batchKeyToLabel.entries()).sort(
+    (a, b) => parseBatchNumber(b[1]) - parseBatchNumber(a[1]) || a[1].localeCompare(b[1], 'vi')
+  );
+
+  const curClassOptions = activeClasses
+    .map(c => {
+      const cfg = scheduleMap[c] || {};
+      const bLbl = formatBatchDisplayLabel(cfg.batchLabel || 'ĐỢT 1');
+      const pLbl = normalizePeriodValue(cfg.periodLabel || '');
+      return `<option value="${escapeAttr(`CURRENT::${c}`)}">Lớp ${escapeHtml(c)} • ${escapeHtml(bLbl)}${pLbl ? ` (${escapeHtml(pLbl)})` : ''}</option>`;
+    })
+    .join('');
+
+  const histOptions = (Array.isArray(historyList) ? historyList : [])
+    .filter(h => h && h.id)
+    .map(h => {
+      const bLbl = formatBatchDisplayLabel(h.batchLabel || 'ĐỢT CŨ');
+      const pLbl = normalizePeriodValue(h.periodLabel || '');
+      return `<option value="${escapeAttr(`HIST::${h.id}`)}">Lớp ${escapeHtml(h.className || '---')} • ${escapeHtml(bLbl)}${pLbl ? ` (${escapeHtml(pLbl)})` : ''} [Lịch sử]</option>`;
+    })
+    .join('');
+
+  const numOptions = sortedBatchNums
+    .map(([k, lbl]) => `<option value="${escapeAttr(`NUM::${k}`)}">${escapeHtml(lbl)} (Tất cả các lớp)</option>`)
+    .join('');
+
+  sel.innerHTML = `
+    <option value="ALL">Tất cả các đợt học phí</option>
+    <option value="SCOPE::CURRENT">Chỉ Đợt hiện tại (Trong Lớp học)</option>
+    <option value="SCOPE::HISTORY">Chỉ Đợt cũ (Trong Lịch sử)</option>
+    ${curClassOptions ? `<optgroup label="── Đợt đang học (Lớp học) ──">${curClassOptions}</optgroup>` : ''}
+    ${histOptions ? `<optgroup label="── Đợt cũ (Lịch sử đã lưu) ──">${histOptions}</optgroup>` : ''}
+    ${numOptions ? `<optgroup label="── Lọc chung theo số Đợt ──">${numOptions}</optgroup>` : ''}
+  `;
+
+  const hasPrev = Array.from(sel.options).some(o => o.value === prevVal);
+  sel.value = hasPrev ? prevVal : 'ALL';
+}
+
+function matchesFinanceBatchFilter(item, batchFilterVal = '') {
+  const val = String(batchFilterVal || 'ALL').trim();
+  if (!val || val === 'ALL') return true;
+  const bInfo = resolveTransactionBatchInfo(item, appState);
+  if (val === 'SCOPE::CURRENT') return bInfo.targetType === 'current';
+  if (val === 'SCOPE::HISTORY') return bInfo.targetType === 'history' || bInfo.isHistorical;
+  if (val.startsWith('CURRENT::')) {
+    const cls = val.slice(9).trim().toLowerCase();
+    return bInfo.targetType === 'current' && String(bInfo.className || '').trim().toLowerCase() === cls;
+  }
+  if (val.startsWith('HIST::')) {
+    const histId = val.slice(6).trim();
+    if (bInfo.historyId === histId) return true;
+    const histList = readCachedJsonSetting(appState, 'classHistoryJson', []);
+    const hist = (Array.isArray(histList) ? histList : []).find(h => h && h.id === histId);
+    if (!hist) return false;
+    return (
+      String(bInfo.className || '').trim().toLowerCase() === String(hist.className || '').trim().toLowerCase() &&
+      normalizeBatchCompareKey(bInfo.batchLabel) === normalizeBatchCompareKey(hist.batchLabel)
+    );
+  }
+  if (val.startsWith('NUM::')) {
+    const key = val.slice(5).trim();
+    return normalizeBatchCompareKey(bInfo.batchLabel) === key;
+  }
+  return true;
+}
+
+function handleFinanceBatchFilterChange() {
+  const sel = document.getElementById('filter-trans-batch');
+  const val = String(sel?.value || 'ALL').trim();
+  // Tự động đồng bộ ngữ cảnh sang Lớp học & Lịch sử cũ khi chọn đợt ở Thu - Chi
+  if (val.startsWith('CURRENT::')) {
+    const cls = val.slice(9).trim();
+    const resolved = resolveTargetBatchForClass(cls, 'CURRENT', appState);
+    syncActiveBatchSelectionContext(resolved);
+  } else if (val.startsWith('HIST::')) {
+    const histId = val.slice(6).trim();
+    const resolved = resolveTargetBatchForClass('', `HIST::${histId}`, appState);
+    syncActiveBatchSelectionContext(resolved);
+  } else if (val.startsWith('NUM::')) {
+    const numKey = val.slice(5).trim();
+    const histList = readCachedJsonSetting(appState, 'classHistoryJson', []);
+    (Array.isArray(histList) ? histList : []).forEach(h => {
+      if (h && normalizeBatchCompareKey(h.batchLabel) === numKey) {
+        expandedHistoryIds.add(h.id);
+      }
+    });
+  }
+  renderAdminTransactions();
+}
+
+function clearFinanceBatchFilter() {
+  const sel = document.getElementById('filter-trans-batch');
+  if (sel) sel.value = 'ALL';
+  renderAdminTransactions();
+}
+
+function renderFinanceLinkedBatchBar() {
+  const bar = document.getElementById('finance-linked-batch-bar');
+  const sel = document.getElementById('filter-trans-batch');
+  if (!bar || !sel) return;
+  const val = String(sel.value || 'ALL').trim();
+  if (!val || val === 'ALL') {
+    bar.classList.add('hidden');
+    bar.innerHTML = '';
+    return;
+  }
+
+  let summaryHtml = '';
+  let actionButtonsHtml = '';
+
+  if (val.startsWith('CURRENT::') || val.startsWith('HIST::')) {
+    const isHist = val.startsWith('HIST::');
+    const resolved = isHist
+      ? resolveTargetBatchForClass('', val, appState)
+      : resolveTargetBatchForClass(val.slice(9).trim(), 'CURRENT', appState);
+    const cls = resolved.className;
+    const allBatches = getAvailableBatchesForClass(cls, appState);
+    const siblingPills = allBatches
+      .map(b => {
+        const isActive = b.value === val;
+        return `<button
+          type="button"
+          onclick="populateFinanceBatchFilterDropdown('${escapeAttr(b.value)}'); handleFinanceBatchFilterChange();"
+          class="px-2 py-0.5 rounded-lg text-[11px] font-extrabold border transition cursor-pointer ${
+            isActive
+              ? 'bg-indigo-600 text-white border-indigo-600'
+              : 'bg-white hover:bg-indigo-50 text-slate-700 border-slate-300'
+          }"
+        >${escapeHtml(b.batchLabel)}${b.targetType === 'history' ? ' (Cũ)' : ' (Hiện tại)'}</button>`;
+      })
+      .join('');
+
+    summaryHtml = `
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="font-extrabold text-indigo-900">Đang liên kết Lớp ${escapeHtml(cls)}:</span>
+        ${siblingPills}
+      </div>
+    `;
+    actionButtonsHtml = `
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onclick="jumpToLinkedBatchTarget('${escapeAttr(cls)}', '${escapeAttr(resolved.batchLabel)}', '${escapeAttr(resolved.historyId || '')}')"
+          class="px-2.5 py-1 rounded-lg ${
+            isHist ? 'bg-amber-500 hover:bg-amber-600 text-white' : 'bg-blue-600 hover:bg-blue-700 text-white'
+          } font-extrabold text-[11px] transition cursor-pointer inline-flex items-center gap-1"
+        >
+          <span>${isHist ? `Mở Lịch sử cũ (${escapeHtml(resolved.batchLabel)}) ↗` : `Mở Lớp học (${escapeHtml(resolved.batchLabel)}) ↗`}</span>
+        </button>
+        <button
+          type="button"
+          onclick="clearFinanceBatchFilter()"
+          class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] cursor-pointer"
+        >Bỏ lọc đợt</button>
+      </div>
+    `;
+  } else {
+    const labelText =
+      val === 'SCOPE::CURRENT'
+        ? 'Các đợt đang học (Trong Lớp học)'
+        : val === 'SCOPE::HISTORY'
+        ? 'Các đợt cũ (Trong Lịch sử)'
+        : `${val.replace(/^NUM::DOT_/, 'ĐỢT ')} (Tất cả các lớp)`;
+    summaryHtml = `<span class="font-extrabold text-indigo-900">Đang lọc Thu - Chi: ${escapeHtml(labelText)}</span>`;
+    actionButtonsHtml = `
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onclick="switchAdminTab('${val === 'SCOPE::HISTORY' ? 'history' : 'classbook'}')"
+          class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-[11px] transition cursor-pointer"
+        >${val === 'SCOPE::HISTORY' ? 'Mở tab Lịch sử cũ ↗' : 'Mở tab Lớp học ↗'}</button>
+        <button
+          type="button"
+          onclick="clearFinanceBatchFilter()"
+          class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] cursor-pointer"
+        >Bỏ lọc đợt</button>
+      </div>
+    `;
+  }
+
+  bar.innerHTML = `${summaryHtml}${actionButtonsHtml}`;
+  bar.classList.remove('hidden');
+}
+
+function renderClassbookBatchLinksBar(cfg) {
+  const bar = document.getElementById('classbook-batch-links-bar');
+  if (!bar) return;
+  const cls = String(cfg?.className || selectedClassbookClass || '').trim();
+  if (!cls) {
+    bar.classList.add('hidden');
+    bar.innerHTML = '';
+    return;
+  }
+  const allBatches = getAvailableBatchesForClass(cls, appState);
+  const curOpt = allBatches.find(b => b.targetType === 'current');
+  const histOpts = allBatches.filter(b => b.targetType === 'history');
+  const curLabel = curOpt?.batchLabel || formatBatchDisplayLabel(cfg?.batchLabel || 'ĐỢT 1');
+
+  const histPillsHtml = histOpts
+    .map(h => `
+      <button
+        type="button"
+        onclick="jumpToLinkedBatchTarget('${escapeAttr(cls)}', '${escapeAttr(h.batchLabel)}', '${escapeAttr(h.historyId)}')"
+        title="Mở đợt cũ ${escapeAttr(h.batchLabel)} (${escapeAttr(h.periodLabel || 'Lịch sử')}) của lớp ${escapeAttr(cls)}"
+        class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-500 text-amber-900 hover:text-white border border-amber-300 font-extrabold text-[11px] transition cursor-pointer inline-flex items-center gap-1"
+      >
+        <span>${escapeHtml(h.batchLabel)}${h.periodLabel ? ` • ${escapeHtml(formatShortPeriodLabel(h.periodLabel))}` : ''} (Lịch sử) ↗</span>
+      </button>
+    `)
+    .join('');
+
+  bar.innerHTML = `
+    <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wide mr-0.5">Liên kết các đợt lớp ${escapeHtml(cls)}:</span>
+    <span class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-extrabold text-[11px] inline-flex items-center gap-1">
+      <span>● ${escapeHtml(curLabel)} (Đang mở)</span>
+    </span>
+    ${histPillsHtml}
+    <button
+      type="button"
+      onclick="openFinanceForBatch('${escapeAttr(cls)}', '${escapeAttr(curLabel)}', '')"
+      title="Xem toàn bộ giao dịch Thu - Chi thuộc ${escapeAttr(curLabel)} của lớp ${escapeAttr(cls)}"
+      class="ml-auto px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-300 font-extrabold text-[11px] transition cursor-pointer inline-flex items-center gap-1"
+    >
+      <span>Giao dịch Thu - Chi ${escapeHtml(curLabel)} ↗</span>
+    </button>
+  `;
+  bar.classList.remove('hidden');
+}
+
 function getFilteredPendingRequestsForFinance() {
   const q = removeVietnameseTones((document.getElementById('filter-trans-search')?.value || '').trim().toLowerCase());
   const typeFilter = document.getElementById('filter-trans-type')?.value || 'ALL';
   const catFilter = document.getElementById('filter-trans-category')?.value || 'ALL';
+  const batchFilter = document.getElementById('filter-trans-batch')?.value || 'ALL';
 
   return (appState.paymentRequests || []).filter(req => {
     if (!req || req.status !== 'Chờ duyệt') return false;
     if (typeFilter === 'Chi') return false;
     if (catFilter !== 'ALL' && catFilter !== 'Thu học phí') return false;
+    if (!matchesFinanceBatchFilter(req, batchFilter)) return false;
     if (q) {
       const bInfo = resolveTransactionBatchInfo(req, appState);
       const hay = removeVietnameseTones(
@@ -10325,6 +11130,7 @@ function getFilteredTransactions() {
   const q = removeVietnameseTones((document.getElementById('filter-trans-search')?.value || '').trim().toLowerCase());
   const typeFilter = document.getElementById('filter-trans-type')?.value || 'ALL';
   const catFilter = document.getElementById('filter-trans-category')?.value || 'ALL';
+  const batchFilter = document.getElementById('filter-trans-batch')?.value || 'ALL';
 
   const filtered = (appState.transactions || []).filter(t => {
     if (typeFilter === 'PENDING') return false;
@@ -10336,6 +11142,7 @@ function getFilteredTransactions() {
       return false;
     }
     if (catFilter !== 'ALL' && t.category !== catFilter) return false;
+    if (!matchesFinanceBatchFilter(t, batchFilter)) return false;
     if (q) {
       const txTag = getTransactionTagLabel(t);
       const bInfo = resolveTransactionBatchInfo(t, appState);
@@ -10439,11 +11246,7 @@ function renderFinancePendingApprovalsCard() {
                 )}</span>
                 <span class="font-extrabold text-slate-900 text-sm">${escapeHtml(reqBatchInfo.studentName || req.studentName || 'Chưa gán học sinh')}</span>
                 <span class="text-slate-500 font-semibold">• Lớp ${escapeHtml(reqBatchInfo.className || req.className || '---')}</span>
-                ${
-                  reqBatchInfo.batchLabel
-                    ? `<span class="tc-batch-badge ${reqBatchClass}">${escapeHtml(reqBatchInfo.batchLabel)}</span>`
-                    : ''
-                }
+                ${renderClickableBatchBadgeHtml(reqBatchInfo)}
                 <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-[11px]">${escapeHtml(
                   reqBatchInfo.periodLabel || req.period || 'Kỳ hiện tại'
                 )}</span>
@@ -10531,6 +11334,8 @@ function renderAdminTransactions() {
   if (!tbody) return;
 
   syncAllTransactionsBatchWithClassbook(appState);
+  populateFinanceBatchFilterDropdown();
+  renderFinanceLinkedBatchBar();
   renderFinancePendingApprovalsCard();
 
   const pendingList = getFilteredPendingRequestsForFinance();
@@ -11108,8 +11913,13 @@ function recordEditedTransactionOverride(stateObj, oldTx, updatedTx) {
     category: updatedTx.category,
     amount: updatedTx.amount,
     description: updatedTx.description,
+    studentRecordId: updatedTx.studentRecordId || '',
     studentCode: updatedTx.studentCode || '',
+    className: updatedTx.className || '',
+    period: String(updatedTx.period || ''),
     batchLabel: String(updatedTx.batchLabel || ''),
+    historyBatchId: String(updatedTx.historyBatchId || ''),
+    batchTargetType: String(updatedTx.batchTargetType || ''),
     method: updatedTx.method || 'Chuyển khoản',
     isExcluded: Boolean(updatedTx.isExcluded),
     customTag: String(updatedTx.customTag || ''),
@@ -11234,6 +12044,421 @@ function buildCompactTransactionInfo(tx, stateObj = appState) {
 
 let _activeDetailTxKey = '';
 
+function findStudentInHistorySnapshot(hist, studentOrInfo) {
+  if (!hist || !Array.isArray(hist.studentsSnapshot) || !studentOrInfo) return null;
+  const targetId = String(studentOrInfo.id || studentOrInfo.studentRecordId || '').trim();
+  const targetCode = String(studentOrInfo.studentCode || '').trim().toUpperCase();
+  const targetName = removeVietnameseTones(String(studentOrInfo.fullName || studentOrInfo.studentName || '').toLowerCase()).trim();
+
+  if (targetId) {
+    const byId = hist.studentsSnapshot.find(hs => hs && hs.id === targetId);
+    if (byId) return byId;
+  }
+  if (targetCode) {
+    const byCode = hist.studentsSnapshot.find(
+      hs => hs && String(hs.studentCode || '').trim().toUpperCase() === targetCode
+    );
+    if (byCode) return byCode;
+  }
+  if (targetName) {
+    const byName = hist.studentsSnapshot.find(
+      hs => hs && removeVietnameseTones(String(hs.fullName || '').toLowerCase()).trim() === targetName
+    );
+    if (byName) return byName;
+  }
+  return null;
+}
+
+function recalcHistoryRecordTotals(hist) {
+  if (!hist || !Array.isArray(hist.studentsSnapshot)) return;
+  const students = hist.studentsSnapshot.filter(Boolean);
+  const paidStudents = students.filter(s => s.status === 'Đã hoàn thành');
+  const totalExpected = students.reduce((sum, s) => sum + (Number(s.tuitionFee) || 0), 0);
+  const totalCollected = paidStudents.reduce((sum, s) => sum + (Number(s.tuitionFee) || 0), 0);
+  hist.totalStudents = students.length;
+  hist.paidCount = paidStudents.length;
+  hist.totalExpected = totalExpected;
+  hist.totalCollected = totalCollected;
+  hist.totalMissing = Math.max(0, totalExpected - totalCollected);
+}
+
+function hasOtherActivePaymentForBatchTarget(studentOrInfo, targetInfo, excludedItemId = '', stateObj = appState) {
+  if (!studentOrInfo || !targetInfo) return false;
+  const cleanExId = String(excludedItemId || '').replace(/^REQ::/i, '').trim();
+  const targetId = String(studentOrInfo.id || studentOrInfo.studentRecordId || '').trim();
+  const targetCode = String(studentOrInfo.studentCode || '').trim().toUpperCase();
+  const targetType = targetInfo.targetType || (targetInfo.isHistorical ? 'history' : 'current');
+  const targetHistId = String(targetInfo.historyId || targetInfo.historyBatchId || '').trim();
+  const targetBatchKey = normalizeBatchCompareKey(targetInfo.batchLabel || '');
+
+  const sameStudent = item => {
+    const iRecId = String(item.studentRecordId || '').trim();
+    const iCode = String(item.studentCode || '').trim().toUpperCase();
+    return Boolean((targetId && iRecId && iRecId === targetId) || (targetCode && iCode && iCode === targetCode));
+  };
+  const sameTarget = item => {
+    const bInfo = resolveTransactionBatchInfo(item, stateObj);
+    if (targetType === 'current') return bInfo.targetType === 'current';
+    if (targetType === 'history') {
+      if (targetHistId && bInfo.historyId) return bInfo.historyId === targetHistId;
+      return Boolean(bInfo.targetType === 'history' && targetBatchKey && normalizeBatchCompareKey(bInfo.batchLabel) === targetBatchKey);
+    }
+    return false;
+  };
+
+  const hasTx = (stateObj?.transactions || []).some(t => {
+    if (!t || t.type !== 'Thu' || t.id === cleanExId || isTransactionExcludedFromSystem(t, stateObj)) return false;
+    return sameStudent(t) && sameTarget(t);
+  });
+  if (hasTx) return true;
+
+  return (stateObj?.paymentRequests || []).some(r => {
+    if (!r || r.status !== 'Chờ duyệt' || r.id === cleanExId) return false;
+    return sameStudent(r) && sameTarget(r);
+  });
+}
+
+function applyStudentAssignmentToHistoryBatch(
+  historyId,
+  studentOrInfo,
+  amountVnd,
+  dateStr,
+  receiptUrl = '',
+  excludedTxId = '',
+  stateObj = appState
+) {
+  const cleanHistId = String(historyId || '').trim();
+  if (!cleanHistId || !studentOrInfo || !stateObj) return false;
+  let historyList = [];
+  try {
+    historyList = JSON.parse(stateObj?.settings?.classHistoryJson || '[]');
+  } catch (e) {
+    historyList = [];
+  }
+  if (!Array.isArray(historyList)) return false;
+  const hist = historyList.find(h => h && h.id === cleanHistId);
+  if (!hist) return false;
+  if (!Array.isArray(hist.studentsSnapshot)) hist.studentsSnapshot = [];
+
+  const nowStr = getCurrentDateTimeString();
+  const dStr = String(dateStr || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
+  const feeVal = normalizeStoredVnd(amountVnd) || normalizeStoredVnd(studentOrInfo.tuitionFee) || 600000;
+  let hs = findStudentInHistorySnapshot(hist, studentOrInfo);
+
+  if (!hs) {
+    hs = {
+      id: studentOrInfo.id || studentOrInfo.studentRecordId || 'ST_HIST_' + Date.now(),
+      studentCode: studentOrInfo.studentCode || '',
+      fullName: studentOrInfo.fullName || studentOrInfo.studentName || 'Học sinh',
+      className: hist.className || studentOrInfo.className || '',
+      period: hist.periodLabel || studentOrInfo.period || '',
+      parentName: studentOrInfo.parentName || '',
+      parentPhone: studentOrInfo.parentPhone || '',
+      tuitionFee: normalizeStoredVnd(studentOrInfo.tuitionFee) || feeVal,
+      status: 'Chưa đóng',
+      receiptUrl: receiptUrl || '',
+      note: '',
+      _addedFromTxLink: true
+    };
+    hist.studentsSnapshot.push(hs);
+  } else {
+    // Bảo toàn trạng thái đóng thủ công trước đó nếu HS đã hoàn thành mà không có giao dịch nào khác trỏ vào đợt này
+    const hadOtherTx = hasOtherActivePaymentForBatchTarget(
+      hs,
+      { targetType: 'history', historyId: cleanHistId, batchLabel: hist.batchLabel },
+      excludedTxId,
+      stateObj
+    );
+    if (hs.status === 'Đã hoàn thành' && !hadOtherTx && !hs._prevManualPaid && !String(hs.note || '').includes('Đã nhận CK:')) {
+      hs._prevManualPaid = true;
+      hs._prevNote = hs.note || '';
+    }
+  }
+
+  hs.status = 'Đã hoàn thành';
+  hs.updatedAt = nowStr;
+  hs.completedAt = dStr;
+  hs.paidAt = dStr;
+  if (receiptUrl && !hs.receiptUrl) hs.receiptUrl = receiptUrl;
+
+  const cleanOldNote = String(hs.note || '')
+    .replace(/(?:\s*•\s*)?(?:Chờ Quản lý duyệt|Đã nhận CK:[^•]*)/gi, '')
+    .replace(/^[\s•]+|[\s•]+$/g, '')
+    .trim();
+  const payTag = `Đã nhận CK: +${formatCurrency(feeVal)} (${dStr})`;
+  hs.note = cleanOldNote ? `${cleanOldNote} • ${payTag}` : payTag;
+
+  recalcHistoryRecordTotals(hist);
+  if (!stateObj.settings) stateObj.settings = {};
+  stateObj.settings.classHistoryJson = JSON.stringify(historyList);
+  return true;
+}
+
+function revertStudentInHistoryBatchIfUnlinked(historyId, studentOrInfo, excludedItemId = '', stateObj = appState) {
+  const cleanHistId = String(historyId || '').trim();
+  if (!cleanHistId || !studentOrInfo || !stateObj) return false;
+  let historyList = [];
+  try {
+    historyList = JSON.parse(stateObj?.settings?.classHistoryJson || '[]');
+  } catch (e) {
+    historyList = [];
+  }
+  if (!Array.isArray(historyList)) return false;
+  const hist = historyList.find(h => h && h.id === cleanHistId);
+  if (!hist || !Array.isArray(hist.studentsSnapshot)) return false;
+
+  if (
+    hasOtherActivePaymentForBatchTarget(
+      studentOrInfo,
+      { targetType: 'history', historyId: cleanHistId, batchLabel: hist.batchLabel },
+      excludedItemId,
+      stateObj
+    )
+  ) {
+    return false;
+  }
+
+  const hs = findStudentInHistorySnapshot(hist, studentOrInfo);
+  if (!hs) return false;
+
+  if (hs._prevManualPaid) {
+    hs.note = hs._prevNote !== undefined ? hs._prevNote : hs.note;
+    delete hs._prevManualPaid;
+    delete hs._prevNote;
+  } else if (hs._addedFromTxLink) {
+    const idx = hist.studentsSnapshot.indexOf(hs);
+    if (idx !== -1) hist.studentsSnapshot.splice(idx, 1);
+  } else {
+    hs.status = 'Chưa đóng';
+    hs.updatedAt = getCurrentDateTimeString();
+    hs.completedAt = '';
+    hs.paidAt = '';
+    if (hs.note) {
+      hs.note = String(hs.note)
+        .replace(/(?:\s*•\s*)?(?:\[STK[^\]]*\]\s*)?(?:Đã nhận CK|Đã CK thành công|SePay đã ghi nhận|Chờ Quản lý duyệt|Đã đóng bù đợt cũ)[^•]*/gi, '')
+        .replace(/^[\s•]+|[\s•]+$/g, '')
+        .trim();
+    }
+  }
+
+  recalcHistoryRecordTotals(hist);
+  if (!stateObj.settings) stateObj.settings = {};
+  stateObj.settings.classHistoryJson = JSON.stringify(historyList);
+  return true;
+}
+
+function syncPaymentLinkAcrossBatches({
+  oldStu = null,
+  oldBatchInfo = null,
+  newStu = null,
+  newBatchInfo = null,
+  isActiveIncome = false,
+  amountVnd = 0,
+  dateStr = '',
+  receiptUrl = '',
+  itemId = '',
+  stateObj = appState
+}) {
+  const oldStuRef = oldStu || (oldBatchInfo && (oldBatchInfo.studentCode || oldBatchInfo.studentName) ? oldBatchInfo : null);
+  const newStuRef = newStu || (newBatchInfo && (newBatchInfo.studentCode || newBatchInfo.studentName) ? newBatchInfo : null);
+  const oldTargetKey = oldBatchInfo
+    ? `${oldBatchInfo.targetType || ''}::${oldBatchInfo.historyId || ''}::${normalizeBatchCompareKey(oldBatchInfo.batchLabel || '')}`
+    : '';
+  const newTargetKey = newBatchInfo
+    ? `${newBatchInfo.targetType || ''}::${newBatchInfo.historyId || ''}::${normalizeBatchCompareKey(newBatchInfo.batchLabel || '')}`
+    : '';
+  const oldStuKey = oldStuRef ? String(oldStuRef.id || oldStuRef.studentCode || '').trim().toUpperCase() : '';
+  const newStuKey = newStuRef ? String(newStuRef.id || newStuRef.studentCode || '').trim().toUpperCase() : '';
+  const changedLink = !isActiveIncome || oldStuKey !== newStuKey || oldTargetKey !== newTargetKey;
+
+  if (changedLink && oldStuRef && oldBatchInfo) {
+    if (oldBatchInfo.targetType === 'history' && oldBatchInfo.historyId) {
+      revertStudentInHistoryBatchIfUnlinked(oldBatchInfo.historyId, oldStuRef, itemId, stateObj);
+    } else if (oldBatchInfo.targetType === 'current' && oldStu) {
+      revertStudentTuitionStatusIfUnlinked(oldStu, itemId);
+    }
+  }
+
+  if (isActiveIncome && newStuRef && newBatchInfo) {
+    if (newBatchInfo.targetType === 'history' && newBatchInfo.historyId) {
+      applyStudentAssignmentToHistoryBatch(
+        newBatchInfo.historyId,
+        newStuRef,
+        amountVnd,
+        dateStr,
+        receiptUrl,
+        itemId,
+        stateObj
+      );
+    } else if (newBatchInfo.targetType === 'current' && newStu) {
+      applyStudentAssignmentToClassbook(newStu, amountVnd, dateStr, receiptUrl);
+    }
+  }
+}
+
+function renderDetailModalBatchControlHtml(itemKey, batchInfo) {
+  const cls = String(batchInfo?.className || batchInfo?.matchedStu?.className || '').trim();
+  const batches = cls ? getAvailableBatchesForClass(cls, appState) : [];
+  const curVal =
+    batchInfo?.targetType === 'history' && batchInfo?.historyId
+      ? `HIST::${batchInfo.historyId}`
+      : batchInfo?.targetType === 'current' && cls
+      ? `CURRENT::${cls}`
+      : batchInfo?.batchLabel
+      ? `CUSTOM::${batchInfo.batchLabel}`
+      : '';
+
+  const optionsHtml = [];
+  batches.forEach(b => {
+    const selected = b.value === curVal ? 'selected' : '';
+    const suffix = b.targetType === 'history' ? 'Lịch sử cũ' : 'Lớp học hiện tại';
+    const text = `${b.batchLabel}${b.periodLabel ? ` • ${formatShortPeriodLabel(b.periodLabel)}` : ''} (${suffix})`;
+    optionsHtml.push(`<option value="${escapeAttr(b.value)}" ${selected}>${escapeHtml(text)}</option>`);
+  });
+  if (curVal && curVal.startsWith('CUSTOM::')) {
+    optionsHtml.push(
+      `<option value="${escapeAttr(curVal)}" selected>${escapeHtml(batchInfo.batchLabel)} (Ngoài danh sách)</option>`
+    );
+  }
+  if (optionsHtml.length === 0) {
+    const fallbackLabel = batchInfo?.batchLabel || 'ĐỢT 1';
+    optionsHtml.push(`<option value="${escapeAttr(`CUSTOM::${fallbackLabel}`)}" selected>${escapeHtml(fallbackLabel)}</option>`);
+  }
+
+  const stuKey = batchInfo?.matchedStu?.id || batchInfo?.studentCode || '';
+  const jumpBtnHtml =
+    cls && (batchInfo?.targetType === 'current' || batchInfo?.targetType === 'history')
+      ? `<button
+           type="button"
+           onclick="jumpToLinkedBatchTarget('${escapeAttr(cls)}', '${escapeAttr(batchInfo.batchLabel || '')}', '${escapeAttr(batchInfo.historyId || '')}', '${escapeAttr(stuKey)}')"
+           title="Mở ngay đúng đợt này trong ${batchInfo.targetType === 'history' ? 'Lịch sử cũ' : 'Lớp học'}"
+           class="px-2 py-1 rounded-lg ${
+             batchInfo.targetType === 'history'
+               ? 'bg-amber-500 hover:bg-amber-600 text-white'
+               : 'bg-blue-600 hover:bg-blue-700 text-white'
+           } text-[11px] font-extrabold transition cursor-pointer shrink-0 whitespace-nowrap"
+         >${batchInfo.targetType === 'history' ? 'Mở Lịch sử cũ ↗' : 'Mở Lớp học ↗'}</button>`
+      : '';
+
+  return `
+    <div class="inline-flex flex-wrap items-center gap-1.5">
+      <div class="inline-flex items-center gap-1 bg-white/95 px-1.5 py-0.5 rounded-lg border border-slate-300">
+        <button
+          type="button"
+          onclick="adjustTransactionItemBatch('${escapeAttr(itemKey)}', -1)"
+          title="Chuyển về đợt trước của lớp (tự động đồng bộ Lớp học / Lịch sử cũ)"
+          class="w-5 h-5 rounded bg-slate-100 hover:bg-rose-100 text-rose-600 font-black text-xs flex items-center justify-center cursor-pointer shrink-0"
+        >−</button>
+        <select
+          onchange="setTransactionItemBatch('${escapeAttr(itemKey)}', this.value)"
+          title="Chọn đợt học phí cho giao dịch này — tự động đồng bộ vào đúng Lớp học hoặc Lịch sử cũ"
+          class="bg-transparent text-xs font-extrabold text-slate-900 focus:outline-none cursor-pointer max-w-[230px]"
+        >${optionsHtml.join('')}</select>
+        <button
+          type="button"
+          onclick="adjustTransactionItemBatch('${escapeAttr(itemKey)}', 1)"
+          title="Chuyển sang đợt sau của lớp (tự động đồng bộ Lớp học / Lịch sử cũ)"
+          class="w-5 h-5 rounded bg-slate-100 hover:bg-emerald-100 text-emerald-600 font-black text-xs flex items-center justify-center cursor-pointer shrink-0"
+        >+</button>
+      </div>
+      ${jumpBtnHtml}
+    </div>
+  `;
+}
+
+function setTransactionItemBatch(itemKey, batchSpec) {
+  const key = String(itemKey || '').trim();
+  if (!key) return;
+  const isReq = key.startsWith('REQ::');
+  const cleanId = key.replace(/^REQ::/i, '');
+  const item = isReq
+    ? (appState.paymentRequests || []).find(r => r && r.id === cleanId)
+    : (appState.transactions || []).find(t => t && t.id === cleanId);
+  if (!item) return;
+
+  const oldTxCopy = { ...item };
+  const oldBatchInfo = resolveTransactionBatchInfo(item, appState);
+  const stu =
+    oldBatchInfo.matchedStu ||
+    resolveStudentFromModalInput(
+      item.studentCode || item.studentName || oldBatchInfo.studentCode || oldBatchInfo.studentName,
+      item.studentRecordId,
+      appState
+    );
+  const cls = String(stu?.className || oldBatchInfo.className || item.className || '').trim();
+  const target = resolveTargetBatchForClass(cls, batchSpec, appState);
+  if (!target.batchLabel) return;
+
+  item.batchLabel = target.batchLabel;
+  item.historyBatchId = target.targetType === 'history' ? target.historyId : '';
+  item.batchTargetType = target.targetType;
+  if (target.periodLabel) {
+    item.period = target.periodLabel;
+  }
+  if (stu) {
+    item.studentRecordId = stu.id;
+    item.studentCode = stu.studentCode || item.studentCode;
+    item.studentName = stu.fullName || item.studentName;
+    item.className = stu.className || cls;
+  }
+
+  // Cập nhật câu mô tả mặc định nếu là phiếu Thu học phí tự động
+  if (!isReq && /^Thu học phí(?:\s|$)/i.test(String(item.description || '').trim()) && !String(item.description || '').includes('| ND:')) {
+    const stuName = stu?.fullName || item.studentName || '';
+    const stuCode = stu?.studentCode || item.studentCode || '';
+    const pPart = target.periodLabel ? `${target.batchLabel} (${target.periodLabel})` : target.batchLabel;
+    if (pPart && (stuCode || stuName)) {
+      item.description = `Thu học phí ${pPart} - ${stuCode ? `${stuCode} ` : ''}${stuName}`.trim();
+    }
+  }
+
+  // Luôn lưu override để giữ chặt liên kết đợt sau khi reload / đồng bộ SePay
+  if (!isReq && item.id) {
+    recordEditedTransactionOverride(appState, oldTxCopy, item);
+  }
+
+  const isActiveIncome = Boolean(
+    isReq
+      ? item.status === 'Chờ duyệt'
+      : item.type === 'Thu' && !isTransactionExcludedFromSystem(item, appState)
+  );
+  const amt = normalizeStoredVnd(item.amount) || normalizeStoredVnd(stu?.tuitionFee) || 600000;
+  syncPaymentLinkAcrossBatches({
+    oldStu: stu,
+    oldBatchInfo,
+    newStu: stu,
+    newBatchInfo: {
+      ...target,
+      className: target.className || cls,
+      studentCode: stu?.studentCode || oldBatchInfo.studentCode || '',
+      studentName: stu?.fullName || oldBatchInfo.studentName || ''
+    },
+    isActiveIncome,
+    amountVnd: amt,
+    dateStr: item.date || item.submittedAt || '',
+    receiptUrl: item.receiptUrl || '',
+    itemId: cleanId,
+    stateObj: appState
+  });
+
+  // Đồng bộ sẵn ngữ cảnh Lớp học / Lịch sử cũ để chuyển tab là trỏ đúng ngay
+  syncActiveBatchSelectionContext({ ...target, className: target.className || cls });
+  refreshAllViewsAfterStudentLinkChange();
+  if (_activeDetailTxKey === key) {
+    openTransactionDetailModal(key);
+  }
+
+  const destNote =
+    target.targetType === 'history'
+      ? `đồng bộ vào Lịch sử cũ (Lớp ${target.className || cls})`
+      : target.targetType === 'current'
+      ? `đồng bộ vào Lớp học hiện tại (Lớp ${target.className || cls})`
+      : 'đợt ngoài danh sách hiện tại/lịch sử';
+  triggerAutoSyncIfNeeded(
+    `Đã chọn ${target.batchLabel} — ${destNote}${stu ? ` • HS ${stu.fullName}` : ''}!`
+  );
+}
+
 function adjustTransactionItemBatch(itemKey, delta = 1) {
   const key = String(itemKey || '').trim();
   if (!key) return;
@@ -11246,59 +12471,9 @@ function adjustTransactionItemBatch(itemKey, delta = 1) {
 
   const bInfo = resolveTransactionBatchInfo(item, appState);
   const currentLabel = bInfo.batchLabel || item.batchLabel || 'ĐỢT 1';
-  const m = String(currentLabel).match(/(\d+)/);
-  const curNum = m ? Number(m[1]) : 1;
+  const curNum = parseBatchNumber(currentLabel) || 1;
   const nextNum = Math.max(1, curNum + Number(delta || 0));
-  const nextBatch = formatBatchDisplayLabel(`ĐỢT ${nextNum}`);
-
-  const stu =
-    bInfo.matchedStu ||
-    resolveStudentFromModalInput(
-      item.studentCode || item.studentName || bInfo.studentCode || bInfo.studentName,
-      item.studentRecordId,
-      appState
-    );
-  const cls = String(stu?.className || bInfo.className || item.className || '').trim();
-
-  item.batchLabel = nextBatch;
-  if (stu) {
-    item.studentRecordId = stu.id;
-    item.studentCode = stu.studentCode || item.studentCode;
-    item.studentName = stu.fullName || item.studentName;
-    item.className = stu.className || cls;
-  }
-
-  if (!isReq && item.id) {
-    const editedMap = getEditedTxOverridesMap(appState);
-    if (editedMap[item.id]) {
-      editedMap[item.id].batchLabel = nextBatch;
-      saveEditedTxOverridesMap(editedMap, appState);
-    }
-  }
-
-  if (cls) {
-    const map = getClassSchedulesMap();
-    const curCfg = findClassScheduleConfig(cls, map, appState) || getDefaultClassScheduleConfig(cls);
-    const oldBatch = curCfg.batchLabel || currentLabel;
-    curCfg.className = cls;
-    curCfg.batchLabel = nextBatch;
-    map[cls] = curCfg;
-    saveClassSchedulesMap(map);
-    syncClassCurrentBatchOnTransactions(cls, oldBatch, nextBatch, curCfg.periodLabel || '', curCfg.rolledOverAt || '', appState);
-  }
-
-  if (stu && (isReq || (item.type === 'Thu' && !isTransactionExcludedFromSystem(item)))) {
-    const amt = normalizeStoredVnd(item.amount) || normalizeStoredVnd(stu.tuitionFee) || 600000;
-    applyStudentAssignmentToClassbook(stu, amt, item.date || item.submittedAt || '', item.receiptUrl || '');
-  }
-
-  refreshAllViewsAfterStudentLinkChange();
-  if (_activeDetailTxKey === key) {
-    openTransactionDetailModal(key);
-  }
-  triggerAutoSyncIfNeeded(
-    `Đã cập nhật số đợt thành ${nextBatch}${cls ? ` (đồng bộ Lớp ${cls})` : ''}${stu ? ` • HS ${stu.fullName}` : ''}!`
-  );
+  setTransactionItemBatch(key, `ĐỢT ${nextNum}`);
 }
 
 function openTransactionDetailModal(itemKey) {
@@ -11434,25 +12609,19 @@ function openTransactionDetailModal(itemKey) {
                     <span class="px-2 py-0.5 rounded-md bg-blue-600 text-white tabular-nums font-extrabold text-xs">${escapeHtml(dispReqStuCode)}</span>
                     <span class="font-extrabold text-slate-900 dark:text-slate-100 text-sm">${escapeHtml(dispReqStuName)}</span>
                     <span class="px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs">Lớp ${escapeHtml(dispReqClass)}</span>
-                    <div class="inline-flex items-center gap-1 bg-white/90 px-1.5 py-0.5 rounded-lg border border-slate-200">
-                      <button
-                        type="button"
-                        onclick="adjustTransactionItemBatch('${escapeAttr(key)}', -1)"
-                        title="Giảm số đợt học phí (đồng bộ với Lớp học)"
-                        class="w-5 h-5 rounded bg-slate-100 hover:bg-rose-100 text-rose-600 font-black text-xs flex items-center justify-center cursor-pointer"
-                      >−</button>
-                      <span class="tc-batch-badge ${reqBatchClass}">${escapeHtml(reqBatchInfo.batchLabel || 'ĐỢT 1')}</span>
-                      <button
-                        type="button"
-                        onclick="adjustTransactionItemBatch('${escapeAttr(key)}', 1)"
-                        title="Tăng số đợt học phí (đồng bộ với Lớp học)"
-                        class="w-5 h-5 rounded bg-slate-100 hover:bg-emerald-100 text-emerald-600 font-black text-xs flex items-center justify-center cursor-pointer"
-                      >+</button>
-                    </div>
+                    ${renderDetailModalBatchControlHtml(key, reqBatchInfo)}
                     <span class="font-bold text-slate-600 dark:text-slate-300 text-xs">${escapeHtml(dispReqPeriod || '---')}</span>
                   </div>
-                  <div class="text-xs font-bold text-indigo-700 dark:text-indigo-300">
-                    Số tiền <strong>+${formatCurrency(amtVal)}</strong> của <strong>${escapeHtml(reqBatchInfo.batchLabel || 'Kỳ hiện tại')}</strong>${dispReqPeriod ? ` (${escapeHtml(dispReqPeriod)})` : ''} • Người gửi: ${escapeHtml(req.payerName || 'Phụ huynh')}
+                  <div class="text-xs font-bold ${
+                    reqBatchInfo.targetType === 'history' ? 'text-amber-800 dark:text-amber-300' : 'text-indigo-700 dark:text-indigo-300'
+                  }">
+                    Số tiền <strong>+${formatCurrency(amtVal)}</strong> của <strong>${escapeHtml(reqBatchInfo.batchLabel || 'Kỳ hiện tại')}</strong>${dispReqPeriod ? ` (${escapeHtml(dispReqPeriod)})` : ''} • ${
+                      reqBatchInfo.targetType === 'history'
+                        ? 'Liên kết Lịch sử cũ'
+                        : reqBatchInfo.targetType === 'current'
+                        ? 'Liên kết Lớp học hiện tại'
+                        : 'Đợt ngoài danh sách'
+                    } • Người gửi: ${escapeHtml(req.payerName || 'Phụ huynh')}
                   </div>
                 </div>`
               : `<div class="p-3 rounded-2xl bg-amber-50/90 border-2 border-amber-300 shadow-sm flex flex-col gap-2">
@@ -11719,25 +12888,11 @@ function openTransactionDetailModal(itemKey) {
                          )}</span>`
                        : ''
                    }
-                   <div class="inline-flex items-center gap-1 bg-white/90 px-1.5 py-0.5 rounded-lg border border-slate-200">
-                     <button
-                       type="button"
-                       onclick="adjustTransactionItemBatch('${escapeAttr(tx.id)}', -1)"
-                       title="Giảm số đợt học phí (đồng bộ với Lớp học)"
-                       class="w-5 h-5 rounded bg-slate-100 hover:bg-rose-100 text-rose-600 font-black text-xs flex items-center justify-center cursor-pointer"
-                     >−</button>
-                     <span class="tc-batch-badge ${bColor}">${escapeHtml(bInfo.batchLabel || 'ĐỢT 1')}</span>
-                     <button
-                       type="button"
-                       onclick="adjustTransactionItemBatch('${escapeAttr(tx.id)}', 1)"
-                       title="Tăng số đợt học phí (đồng bộ với Lớp học)"
-                       class="w-5 h-5 rounded bg-slate-100 hover:bg-emerald-100 text-emerald-600 font-black text-xs flex items-center justify-center cursor-pointer"
-                     >+</button>
-                   </div>
+                   ${renderDetailModalBatchControlHtml(tx.id, bInfo)}
                    ${
                      dispPeriod
                        ? `<span class="text-xs font-bold text-slate-600 dark:text-slate-300">• ${escapeHtml(dispPeriod)}${
-                           bInfo.isHistorical ? ' (Đợt trước)' : ''
+                           bInfo.targetType === 'history' ? ' (Lịch sử cũ)' : ''
                          }</span>`
                        : ''
                    }
@@ -11749,6 +12904,12 @@ function openTransactionDetailModal(itemKey) {
                      bInfo.batchLabel || 'Kỳ học phí đang liên kết'
                    )}</strong>${dispPeriod ? ` (${escapeHtml(dispPeriod)})` : ''}${
                      bInfo.className ? ` • Lớp ${escapeHtml(bInfo.className)}` : ''
+                   } • ${
+                     bInfo.targetType === 'history'
+                       ? 'Đồng bộ trong Lịch sử cũ'
+                       : bInfo.targetType === 'current'
+                       ? 'Đồng bộ trong Lớp học hiện tại'
+                       : 'Đợt ngoài danh sách'
                    }
                  </div>
                </div>`;
@@ -12229,28 +13390,9 @@ function clearQuickAssignSelection(txId) {
 
 function revertStudentTuitionStatusIfUnlinked(student, excludedItemId = '') {
   if (!student) return;
-  const cleanExId = String(excludedItemId || '').replace(/^REQ::/i, '').trim();
-  const stuCodeUpper = String(student.studentCode || '').trim().toUpperCase();
-
-  const hasOtherActiveTx = (appState.transactions || []).some(t => {
-    if (!t || t.type !== 'Thu' || t.id === cleanExId || isTransactionExcludedFromSystem(t, appState)) return false;
-    const sameStu =
-      (t.studentRecordId && t.studentRecordId === student.id) ||
-      (stuCodeUpper && String(t.studentCode || '').trim().toUpperCase() === stuCodeUpper);
-    if (!sameStu) return false;
-    const bInfo = resolveTransactionBatchInfo(t, appState);
-    return !bInfo.isHistorical;
-  });
-  if (hasOtherActiveTx) return;
-
-  const hasOtherPendingReq = (appState.paymentRequests || []).some(r => {
-    if (!r || r.status !== 'Chờ duyệt' || r.id === cleanExId) return false;
-    return (
-      (r.studentRecordId && r.studentRecordId === student.id) ||
-      (stuCodeUpper && String(r.studentCode || '').trim().toUpperCase() === stuCodeUpper)
-    );
-  });
-  if (hasOtherPendingReq) return;
+  if (hasOtherActivePaymentForBatchTarget(student, { targetType: 'current' }, excludedItemId, appState)) {
+    return;
+  }
 
   student.status = 'Chưa đóng';
   const nowStr = getCurrentDateTimeString();
@@ -12295,10 +13437,15 @@ function refreshAllViewsAfterStudentLinkChange() {
   saveStateToLocal();
   renderAdminTransactions();
   if (typeof renderAdminClassbook === 'function') renderAdminClassbook();
+  if (typeof renderAdminHistory === 'function') renderAdminHistory();
   if (typeof renderAdminStudents === 'function') renderAdminStudents();
   if (typeof renderAdminDashboard === 'function') renderAdminDashboard();
   if (typeof renderHeaderNotificationState === 'function') renderHeaderNotificationState();
   if (typeof updateGlobalHeaderBadges === 'function') updateGlobalHeaderBadges();
+  const historyBadge = document.getElementById('tab-history-count');
+  if (historyBadge && typeof getClassHistoryList === 'function') {
+    historyBadge.textContent = `${getClassHistoryList().length}`;
+  }
 }
 
 async function handleQuickAssignStudentToTx(txId, explicitStuId = '') {
@@ -12345,84 +13492,109 @@ async function handleQuickAssignStudentToTx(txId, explicitStuId = '') {
     return;
   }
 
-  const targetBatch =
-    typedBatchInQuickInput || getCurrentBatchLabelForClass(student.className, appState);
-  if (typedBatchInQuickInput && student.className) {
-    const cls = String(student.className).trim();
-    const map = getClassSchedulesMap();
-    const curCfg = findClassScheduleConfig(cls, map, appState) || getDefaultClassScheduleConfig(cls);
-    const oldBatch = curCfg.batchLabel || '';
-    if (normalizeBatchCompareKey(oldBatch) !== normalizeBatchCompareKey(typedBatchInQuickInput)) {
-      curCfg.className = cls;
-      curCfg.batchLabel = typedBatchInQuickInput;
-      map[cls] = curCfg;
-      saveClassSchedulesMap(map);
-      syncClassCurrentBatchOnTransactions(cls, oldBatch, typedBatchInQuickInput, curCfg.periodLabel || '', curCfg.rolledOverAt || '', appState);
-    }
-  }
+  const targetBatchObj = resolveTargetBatchForClass(
+    student.className,
+    typedBatchInQuickInput || 'CURRENT',
+    appState
+  );
+  const targetBatch = targetBatchObj.batchLabel || getCurrentBatchLabelForClass(student.className, appState);
 
   if (req) {
-    const oldStu = (appState.students || []).find(
-      s => s && (s.id === req.studentRecordId || (req.studentCode && s.studentCode === req.studentCode))
-    );
-    if (oldStu && oldStu.id !== student.id) {
-      revertStudentTuitionStatusIfUnlinked(oldStu, req.id);
-    }
+    const oldBatchInfo = resolveTransactionBatchInfo(req, appState);
+    const oldStu =
+      oldBatchInfo.matchedStu ||
+      (appState.students || []).find(
+        s => s && (s.id === req.studentRecordId || (req.studentCode && s.studentCode === req.studentCode))
+      );
 
-    const curClsCfg = findClassScheduleConfig(student.className, getClassSchedulesMap(), appState);
     req.studentRecordId = student.id || '';
     req.studentCode = student.studentCode || '';
     req.studentName = student.fullName || '';
     req.className = student.className || '';
     req.batchLabel = targetBatch;
-    req.period = normalizePeriodValue(curClsCfg?.periodLabel || student.period || req.period || '');
+    req.historyBatchId = targetBatchObj.targetType === 'history' ? targetBatchObj.historyId : '';
+    req.batchTargetType = targetBatchObj.targetType;
+    req.period = normalizePeriodValue(targetBatchObj.periodLabel || student.period || req.period || '');
 
     const reqDateStr = String(req.submittedAt || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
-    applyStudentAssignmentToClassbook(student, req.amount, reqDateStr, req.receiptUrl);
+    syncPaymentLinkAcrossBatches({
+      oldStu,
+      oldBatchInfo,
+      newStu: student,
+      newBatchInfo: targetBatchObj,
+      isActiveIncome: true,
+      amountVnd: req.amount,
+      dateStr: reqDateStr,
+      receiptUrl: req.receiptUrl,
+      itemId: req.id,
+      stateObj: appState
+    });
+    syncActiveBatchSelectionContext(targetBatchObj);
 
     refreshAllViewsAfterStudentLinkChange();
     openTransactionDetailModal(`REQ::${req.id}`);
+    const destText = targetBatchObj.targetType === 'history' ? 'Lịch sử cũ' : 'Lớp học';
     showToast(
-      `✅ Đã gán card chuyển khoản cho ${student.fullName} (${student.studentCode}) & tự động đánh dấu Đã đóng trong Lớp học!`,
+      `✅ Đã gán card chuyển khoản cho ${student.fullName} (${student.studentCode}) • ${targetBatch} & tự động đánh dấu Đã đóng trong ${destText}!`,
       'success'
     );
-    triggerAutoSyncIfNeeded(`Gán card chuyển khoản cho học sinh ${student.fullName} và đánh dấu Đã hoàn thành trong Lớp học`);
+    triggerAutoSyncIfNeeded(`Gán card chuyển khoản cho học sinh ${student.fullName} (${targetBatch}) và đánh dấu Đã hoàn thành trong ${destText}`);
     return;
   }
 
-  const oldStu = (appState.students || []).find(
-    s => s && (s.id === tx.studentRecordId || (tx.studentCode && s.studentCode === tx.studentCode))
-  );
-  if (oldStu && oldStu.id !== student.id) {
-    revertStudentTuitionStatusIfUnlinked(oldStu, tx.id);
-  }
+  const oldBatchInfo = resolveTransactionBatchInfo(tx, appState);
+  const oldStu =
+    oldBatchInfo.matchedStu ||
+    (appState.students || []).find(
+      s => s && (s.id === tx.studentRecordId || (tx.studentCode && s.studentCode === tx.studentCode))
+    );
 
   const oldTxCopy = { ...tx };
 
-  // 1. Cập nhật mã học sinh, họ tên, lớp & đợt học phí hiện tại của lớp vào giao dịch
+  // 1. Cập nhật mã học sinh, họ tên, lớp & đợt học phí đích (Lớp học hiện tại hoặc Lịch sử cũ) vào giao dịch
   tx.studentRecordId = student.id || '';
   tx.studentCode = student.studentCode || '';
   tx.studentName = student.fullName || '';
   tx.className = student.className || '';
   tx.batchLabel = targetBatch;
+  tx.historyBatchId = targetBatchObj.targetType === 'history' ? targetBatchObj.historyId : '';
+  tx.batchTargetType = targetBatchObj.targetType;
+  if (targetBatchObj.periodLabel) tx.period = targetBatchObj.periodLabel;
   if (!tx.category || tx.category === 'Khác') {
     tx.category = 'Thu học phí';
   }
 
-  // 2. Cập nhật học sinh thành "Đã hoàn thành" (Tự động đánh dấu trong mục Lớp học)
+  // 2. Đồng bộ trạng thái học phí vào đúng đợt đích (Lớp học hiện tại hoặc Lịch sử cũ)
   const txDateStr = tx.date || new Date().toISOString().slice(0, 10);
-  applyStudentAssignmentToClassbook(student, tx.amount, txDateStr, tx.receiptUrl);
+  syncPaymentLinkAcrossBatches({
+    oldStu,
+    oldBatchInfo,
+    newStu: student,
+    newBatchInfo: targetBatchObj,
+    isActiveIncome: tx.type === 'Thu' && !isTransactionExcludedFromSystem(tx, appState),
+    amountVnd: tx.amount,
+    dateStr: txDateStr,
+    receiptUrl: tx.receiptUrl,
+    itemId: tx.id,
+    stateObj: appState
+  });
+  syncActiveBatchSelectionContext(targetBatchObj);
 
-  // 3. Nếu có yêu cầu chờ duyệt cũ của học sinh này trong paymentRequests -> đánh dấu Đã duyệt
-  const matchedReq = (appState.paymentRequests || []).find(
-    r => (r.studentRecordId === student.id || r.studentCode === student.studentCode) && r.status === 'Chờ duyệt'
-  );
-  if (matchedReq) {
-    matchedReq.status = 'Đã duyệt';
-    matchedReq.reviewedAt = txDateStr;
+  // 3. Nếu là đợt hiện tại và có yêu cầu chờ duyệt cũ của học sinh này -> đánh dấu Đã duyệt
+  if (targetBatchObj.targetType === 'current') {
+    const matchedReq = (appState.paymentRequests || []).find(
+      r =>
+        (r.studentRecordId === student.id || r.studentCode === student.studentCode) &&
+        r.status === 'Chờ duyệt' &&
+        resolveTransactionBatchInfo(r, appState).targetType === 'current'
+    );
+    if (matchedReq) {
+      matchedReq.status = 'Đã duyệt';
+      matchedReq.reviewedAt = txDateStr;
+    }
   }
 
-  // Ghi nhận override để đồng bộ an toàn không mất mã học sinh đã gán
+  // Ghi nhận override để đồng bộ an toàn không mất mã học sinh & đợt đã gán
   recordEditedTransactionOverride(appState, oldTxCopy, tx);
 
   refreshAllViewsAfterStudentLinkChange();
@@ -12430,8 +13602,9 @@ async function handleQuickAssignStudentToTx(txId, explicitStuId = '') {
   // Mở lại modal chi tiết để cập nhật giao diện
   openTransactionDetailModal(tx.id);
 
-  showToast(`✅ Đã gán thành công cho ${student.fullName} (${student.studentCode}) & đánh dấu Đã hoàn thành trong Lớp học!`, 'success');
-  triggerAutoSyncIfNeeded(`Gán giao dịch cho học sinh ${student.fullName} và duyệt Đã hoàn thành học phí`);
+  const destText = targetBatchObj.targetType === 'history' ? 'Lịch sử cũ' : 'Lớp học';
+  showToast(`✅ Đã gán thành công cho ${student.fullName} (${student.studentCode}) • ${targetBatch} & đánh dấu Đã hoàn thành trong ${destText}!`, 'success');
+  triggerAutoSyncIfNeeded(`Gán giao dịch cho học sinh ${student.fullName} (${targetBatch}) và duyệt Đã hoàn thành trong ${destText}`);
 }
 
 async function handleUnassignStudentFromTx(txId) {
@@ -12442,17 +13615,28 @@ async function handleUnassignStudentFromTx(txId) {
     : (appState.paymentRequests || []).find(r => r && r.id === rawKey);
 
   if (req) {
-    const oldStu = (appState.students || []).find(
-      s => s && (s.id === req.studentRecordId || (req.studentCode && s.studentCode === req.studentCode))
-    );
-    if (oldStu) {
-      revertStudentTuitionStatusIfUnlinked(oldStu, req.id);
-    }
+    const oldBatchInfo = resolveTransactionBatchInfo(req, appState);
+    const oldStu =
+      oldBatchInfo.matchedStu ||
+      (appState.students || []).find(
+        s => s && (s.id === req.studentRecordId || (req.studentCode && s.studentCode === req.studentCode))
+      );
     req.studentRecordId = '';
     req.studentCode = '';
     req.studentName = '';
     req.className = '';
     req.batchLabel = '';
+    req.historyBatchId = '';
+    req.batchTargetType = '';
+    syncPaymentLinkAcrossBatches({
+      oldStu,
+      oldBatchInfo,
+      newStu: null,
+      newBatchInfo: null,
+      isActiveIncome: false,
+      itemId: req.id,
+      stateObj: appState
+    });
     refreshAllViewsAfterStudentLinkChange();
     openTransactionDetailModal(`REQ::${req.id}`);
     setTimeout(() => {
@@ -12466,19 +13650,30 @@ async function handleUnassignStudentFromTx(txId) {
 
   const tx = (appState.transactions || []).find(t => t.id === rawKey);
   if (!tx) return;
-  const oldStu = (appState.students || []).find(
-    s => s && (s.id === tx.studentRecordId || (tx.studentCode && s.studentCode === tx.studentCode))
-  );
-  if (oldStu) {
-    revertStudentTuitionStatusIfUnlinked(oldStu, tx.id);
-  }
+  const oldBatchInfo = resolveTransactionBatchInfo(tx, appState);
+  const oldStu =
+    oldBatchInfo.matchedStu ||
+    (appState.students || []).find(
+      s => s && (s.id === tx.studentRecordId || (tx.studentCode && s.studentCode === tx.studentCode))
+    );
   const oldTxCopy = { ...tx };
   tx.studentRecordId = '';
   tx.studentCode = '';
   tx.studentName = '';
   tx.className = '';
   tx.batchLabel = '';
+  tx.historyBatchId = '';
+  tx.batchTargetType = '';
   recordEditedTransactionOverride(appState, oldTxCopy, tx);
+  syncPaymentLinkAcrossBatches({
+    oldStu,
+    oldBatchInfo,
+    newStu: null,
+    newBatchInfo: null,
+    isActiveIncome: false,
+    itemId: tx.id,
+    stateObj: appState
+  });
   refreshAllViewsAfterStudentLinkChange();
   openTransactionDetailModal(tx.id);
   showToast('Đã bỏ liên kết học sinh khỏi giao dịch này.', 'info');
@@ -13147,19 +14342,51 @@ async function handleBulkDeleteTransactions() {
       }
     }
     markTransactionsAsDeletedInState(removedTxs.length > 0 ? removedTxs : txIds, appState);
+    const removedMeta = removedTxs.map(tx => ({
+      tx,
+      oldBatchInfo: resolveTransactionBatchInfo(tx, appState)
+    }));
     appState.transactions = (appState.transactions || []).filter(t => !idSet.has(t.id));
+    removedMeta.forEach(({ tx, oldBatchInfo }) => {
+      if (tx && tx.type === 'Thu' && !isTransactionExcludedFromSystem(tx, appState)) {
+        syncPaymentLinkAcrossBatches({
+          oldStu: oldBatchInfo.matchedStu,
+          oldBatchInfo,
+          newStu: null,
+          newBatchInfo: null,
+          isActiveIncome: false,
+          itemId: tx.id,
+          stateObj: appState
+        });
+      }
+    });
   }
   if (pendingKeys.length > 0) {
     const reqIds = pendingKeys.map(k => k.replace(/^REQ::/, ''));
     const reqSet = new Set(reqIds);
     const removedReqs = (appState.paymentRequests || []).filter(r => r && reqSet.has(r.id));
+    const removedReqMeta = removedReqs.map(r => ({
+      req: r,
+      oldBatchInfo: resolveTransactionBatchInfo(r, appState)
+    }));
     blockPaymentRequestIdsFromSync(removedReqs.length > 0 ? removedReqs : reqIds, appState);
     addDismissedNotifIds([...reqIds, ...pendingKeys], appState);
     appState.paymentRequests = (appState.paymentRequests || []).filter(r => !reqSet.has(r.id));
+    removedReqMeta.forEach(({ req, oldBatchInfo }) => {
+      syncPaymentLinkAcrossBatches({
+        oldStu: oldBatchInfo.matchedStu,
+        oldBatchInfo,
+        newStu: null,
+        newBatchInfo: null,
+        isActiveIncome: false,
+        itemId: req.id,
+        stateObj: appState
+      });
+    });
   }
 
   selectedFinanceItemIds.clear();
-  saveStateToLocal();
+  refreshAllViewsAfterStudentLinkChange();
   await triggerAutoSyncIfNeeded(`Đã xóa ${totalSelected} mục khỏi Sổ Thu - Chi & Giao dịch!`);
 }
 
@@ -13258,7 +14485,91 @@ function resolveStudentFromModalInput(rawCodeOrName = '', explicitStuId = '', st
   return partialMatches.length === 1 ? partialMatches[0] : null;
 }
 
-function updateTransModalStudentPreviewUI(student, preserveBatchValue = false) {
+function syncTransModalBatchControlsUI(student, rawBatchVal = '', explicitHistId = '') {
+  const batchInput = document.getElementById('trans-form-batch');
+  const histInput = document.getElementById('trans-form-history-id');
+  const batchSelect = document.getElementById('trans-form-batch-select');
+  const hintEl = document.getElementById('trans-form-batch-link-hint');
+  if (!batchSelect || !hintEl) return;
+
+  if (!student || !student.className) {
+    if (histInput) histInput.value = '';
+    batchSelect.innerHTML = '';
+    batchSelect.classList.add('hidden');
+    hintEl.textContent = '';
+    hintEl.classList.add('hidden');
+    return;
+  }
+
+  const cls = String(student.className).trim();
+  const batches = getAvailableBatchesForClass(cls, appState);
+  const currentText = String(rawBatchVal !== undefined ? rawBatchVal : batchInput?.value || '').trim();
+  const spec = explicitHistId ? `HIST::${explicitHistId}` : currentText || 'CURRENT';
+  const resolved = resolveTargetBatchForClass(cls, spec, appState);
+
+  if (histInput) {
+    histInput.value = resolved.targetType === 'history' ? resolved.historyId : '';
+  }
+
+  const opts = batches.map(b => {
+    const suffix = b.targetType === 'history' ? 'Lịch sử cũ' : 'Lớp học hiện tại';
+    const selected = b.value === resolved.value ? 'selected' : '';
+    return `<option value="${escapeAttr(b.value)}" ${selected}>${escapeHtml(b.batchLabel)}${
+      b.periodLabel ? ` • ${escapeHtml(formatShortPeriodLabel(b.periodLabel))}` : ''
+    } (${suffix})</option>`;
+  });
+  if (resolved.targetType === 'custom' && resolved.batchLabel) {
+    opts.push(
+      `<option value="${escapeAttr(resolved.value)}" selected>${escapeHtml(resolved.batchLabel)} (Ngoài danh sách)</option>`
+    );
+  }
+  batchSelect.innerHTML = opts.join('');
+  if (opts.length > 0) {
+    batchSelect.value = resolved.value;
+    batchSelect.classList.remove('hidden');
+  } else {
+    batchSelect.classList.add('hidden');
+  }
+
+  if (resolved.targetType === 'history') {
+    hintEl.className = 'mt-1 text-[11px] font-bold text-amber-700 leading-snug';
+    hintEl.textContent = `↪ Trỏ về Lịch sử cũ: Lớp ${cls} • ${resolved.batchLabel}${resolved.periodLabel ? ` (${resolved.periodLabel})` : ''}`;
+    hintEl.classList.remove('hidden');
+  } else if (resolved.targetType === 'current') {
+    hintEl.className = 'mt-1 text-[11px] font-bold text-blue-700 leading-snug';
+    hintEl.textContent = `↪ Trỏ về Lớp học hiện tại: Lớp ${cls} • ${resolved.batchLabel}${resolved.periodLabel ? ` (${resolved.periodLabel})` : ''}`;
+    hintEl.classList.remove('hidden');
+  } else if (resolved.batchLabel) {
+    hintEl.className = 'mt-1 text-[11px] font-semibold text-slate-500 leading-snug';
+    hintEl.textContent = `ℹ Đợt tùy chỉnh (${resolved.batchLabel}) — không làm thay đổi đợt hiện tại của lớp ${cls}`;
+    hintEl.classList.remove('hidden');
+  } else {
+    hintEl.classList.add('hidden');
+  }
+}
+
+function handleTransModalBatchSelect(selectedVal = '') {
+  const idInput = document.getElementById('trans-form-student-id');
+  const codeInput = document.getElementById('trans-form-student-code');
+  const batchInput = document.getElementById('trans-form-batch');
+  const histInput = document.getElementById('trans-form-history-id');
+  const matchedStu = resolveStudentFromModalInput(
+    codeInput ? codeInput.value : '',
+    idInput ? idInput.value : '',
+    appState
+  );
+  if (!matchedStu) return;
+  const resolved = resolveTargetBatchForClass(matchedStu.className, selectedVal, appState);
+  if (batchInput && resolved.batchLabel) {
+    batchInput.value = resolved.batchLabel;
+  }
+  if (histInput) {
+    histInput.value = resolved.targetType === 'history' ? resolved.historyId : '';
+  }
+  updateTransModalStudentPreviewUI(matchedStu, true, resolved.targetType === 'history' ? resolved.historyId : '');
+}
+
+function updateTransModalStudentPreviewUI(student, preserveBatchValue = false, explicitHistId = '') {
   const idInput = document.getElementById('trans-form-student-id');
   const codeInput = document.getElementById('trans-form-student-code');
   const clearBtn = document.getElementById('trans-form-student-clear');
@@ -13275,11 +14586,12 @@ function updateTransModalStudentPreviewUI(student, preserveBatchValue = false) {
     if (batchInput && (!preserveBatchValue || !batchInput.value.trim())) {
       if (clsBatch) batchInput.value = clsBatch;
     }
-    const activeBatch = (batchInput && batchInput.value.trim()) ? formatBatchDisplayLabel(batchInput.value) : clsBatch;
+    const activeBatch = batchInput && batchInput.value.trim() ? formatBatchDisplayLabel(batchInput.value) : clsBatch;
     if (previewEl) {
       previewEl.textContent = `✓ ${student.fullName} (${student.studentCode || 'HS'}) • Lớp ${student.className || '---'}${activeBatch ? ` • ${activeBatch}` : ''}`;
       previewEl.classList.remove('hidden');
     }
+    syncTransModalBatchControlsUI(student, activeBatch, explicitHistId);
   } else {
     if (idInput) idInput.value = '';
     if (clearBtn) {
@@ -13290,11 +14602,13 @@ function updateTransModalStudentPreviewUI(student, preserveBatchValue = false) {
       previewEl.textContent = '';
       previewEl.classList.add('hidden');
     }
+    syncTransModalBatchControlsUI(null, '', '');
   }
 }
 
 function adjustTransModalBatchNumber(delta = 1) {
   const batchInput = document.getElementById('trans-form-batch');
+  const histInput = document.getElementById('trans-form-history-id');
   const idInput = document.getElementById('trans-form-student-id');
   const codeInput = document.getElementById('trans-form-student-code');
   if (!batchInput) return;
@@ -13306,17 +14620,19 @@ function adjustTransModalBatchNumber(delta = 1) {
   );
   const fallbackBatch = matchedStu ? getCurrentBatchLabelForClass(matchedStu.className, appState) : 'ĐỢT 1';
   const rawCur = String(batchInput.value || fallbackBatch || 'ĐỢT 1').trim();
-  const m = rawCur.match(/(\d+)/);
-  const curNum = m ? Number(m[1]) : 1;
+  const curNum = parseBatchNumber(rawCur) || 1;
   const nextNum = Math.max(1, curNum + Number(delta || 0));
   batchInput.value = formatBatchDisplayLabel(`ĐỢT ${nextNum}`);
+  if (histInput) histInput.value = '';
 
   if (matchedStu) {
-    updateTransModalStudentPreviewUI(matchedStu, true);
+    updateTransModalStudentPreviewUI(matchedStu, true, '');
   }
 }
 
 function handleTransModalBatchInput(rawVal = '') {
+  const histInput = document.getElementById('trans-form-history-id');
+  if (histInput) histInput.value = '';
   const idInput = document.getElementById('trans-form-student-id');
   const codeInput = document.getElementById('trans-form-student-code');
   const matchedStu = resolveStudentFromModalInput(
@@ -13325,14 +14641,16 @@ function handleTransModalBatchInput(rawVal = '') {
     appState
   );
   if (matchedStu) {
-    updateTransModalStudentPreviewUI(matchedStu, true);
+    updateTransModalStudentPreviewUI(matchedStu, true, '');
   }
 }
 
 function selectTransModalStudent(studentId) {
   const stu = (appState.students || []).find(s => s && s.id === studentId);
   if (!stu) return;
-  updateTransModalStudentPreviewUI(stu);
+  const histInput = document.getElementById('trans-form-history-id');
+  if (histInput) histInput.value = '';
+  updateTransModalStudentPreviewUI(stu, false, '');
   const suggestBox = document.getElementById('trans-form-student-suggest');
   if (suggestBox) {
     suggestBox.innerHTML = '';
@@ -13343,9 +14661,11 @@ function selectTransModalStudent(studentId) {
 function clearTransModalStudentSelection() {
   const codeInput = document.getElementById('trans-form-student-code');
   const batchInput = document.getElementById('trans-form-batch');
+  const histInput = document.getElementById('trans-form-history-id');
   const suggestBox = document.getElementById('trans-form-student-suggest');
   if (codeInput) codeInput.value = '';
   if (batchInput) batchInput.value = '';
+  if (histInput) histInput.value = '';
   updateTransModalStudentPreviewUI(null);
   if (suggestBox) {
     suggestBox.innerHTML = '';
@@ -13361,15 +14681,18 @@ function handleTransModalStudentSearch(typedVal) {
   const suggestBox = document.getElementById('trans-form-student-suggest');
 
   const inlineBatchMatch = raw.match(/((?:ĐỢT|DOT)\s*(?:SỐ\s*|SO\s*)?\d+)(?!\d)/i);
+  const histInput = document.getElementById('trans-form-history-id');
   if (inlineBatchMatch && batchInput) {
     batchInput.value = formatBatchDisplayLabel(inlineBatchMatch[1]);
+    if (histInput) histInput.value = '';
   }
 
   const matched = resolveStudentFromModalInput(raw, '', appState);
   if (matched) {
-    updateTransModalStudentPreviewUI(matched, Boolean(inlineBatchMatch));
+    updateTransModalStudentPreviewUI(matched, Boolean(inlineBatchMatch), '');
   } else {
     if (idInput) idInput.value = '';
+    if (histInput) histInput.value = '';
     updateTransModalStudentPreviewUI(null);
     if (!raw && batchInput) {
       batchInput.value = '';
@@ -13483,11 +14806,11 @@ function openTransactionModal(defaultType = 'Thu', editTransId = '') {
     if (amountInput) amountInput.value = toShortMoney(reqAmt);
     if (descInput) descInput.value = existingReq.note || '';
     if (studentCodeInput) studentCodeInput.value = linkedStu?.studentCode || existingReq.studentCode || '';
-    updateTransModalStudentPreviewUI(linkedStu || null);
     if (batchInput) {
       batchInput.value =
         bInfo.batchLabel || (linkedStu ? getCurrentBatchLabelForClass(linkedStu.className, appState) : '');
     }
+    updateTransModalStudentPreviewUI(linkedStu || null, true, bInfo.historyId || '');
     if (methodSelect) {
       ensureSelectHasOption(methodSelect, 'Chuyển khoản');
       methodSelect.value = 'Chuyển khoản';
@@ -13499,6 +14822,7 @@ function openTransactionModal(defaultType = 'Thu', editTransId = '') {
     const linkedStu = (appState.students || []).find(
       s => s && (s.id === existingTx.studentRecordId || (existingTx.studentCode && s.studentCode === existingTx.studentCode))
     );
+    const bInfo = resolveTransactionBatchInfo(existingTx, appState);
     if (idInput) idInput.value = existingTx.id;
     if (typeSelect) typeSelect.value = type;
     if (dateInput) dateInput.value = String(existingTx.date || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
@@ -13509,11 +14833,10 @@ function openTransactionModal(defaultType = 'Thu', editTransId = '') {
     if (amountInput) amountInput.value = toShortMoney(existingTx.amount || 0);
     if (descInput) descInput.value = existingTx.description || '';
     if (studentCodeInput) studentCodeInput.value = linkedStu?.studentCode || existingTx.studentCode || '';
-    updateTransModalStudentPreviewUI(linkedStu || null);
     if (batchInput) {
-      const bInfo = resolveTransactionBatchInfo(existingTx, appState);
       batchInput.value = bInfo.batchLabel || '';
     }
+    updateTransModalStudentPreviewUI(linkedStu || null, true, bInfo.historyId || '');
     if (methodSelect) {
       const mVal = existingTx.method || 'Chuyển khoản';
       ensureSelectHasOption(methodSelect, mVal);
@@ -13606,38 +14929,38 @@ function saveTransactionForm(event) {
   const typedBatch = formatBatchDisplayLabel(
     (document.getElementById('trans-form-batch')?.value || '').trim() || inlineBatchFromStudentField
   );
+  const explicitHistId = (document.getElementById('trans-form-history-id')?.value || '').trim();
+  const targetBatchObj = matchedStu
+    ? resolveTargetBatchForClass(
+        matchedStu.className,
+        explicitHistId ? `HIST::${explicitHistId}` : typedBatch || 'CURRENT',
+        appState
+      )
+    : {
+        targetType: typedBatch ? 'custom' : 'none',
+        historyId: '',
+        className: '',
+        batchLabel: typedBatch,
+        periodLabel: '',
+        isHistorical: false
+      };
   const batchLabel =
-    typedBatch || (matchedStu ? getCurrentBatchLabelForClass(matchedStu.className, appState) : '');
+    targetBatchObj.batchLabel || typedBatch || (matchedStu ? getCurrentBatchLabelForClass(matchedStu.className, appState) : '');
   const method = document.getElementById('trans-form-method').value || 'Chuyển khoản';
   const isExcluded = Boolean(document.getElementById('trans-form-excluded')?.checked);
   const customTag = (document.getElementById('trans-form-custom-tag')?.value || '').trim();
-
-  // Nếu có chọn Học sinh + Đợt học phí -> đồng bộ số đợt này với Lớp của học sinh trong Lớp học
-  if (matchedStu && matchedStu.className && batchLabel && type === 'Thu' && !isExcluded) {
-    const cls = String(matchedStu.className).trim();
-    const map = getClassSchedulesMap();
-    const curCfg = findClassScheduleConfig(cls, map, appState) || getDefaultClassScheduleConfig(cls);
-    const oldBatch = curCfg.batchLabel || '';
-    if (normalizeBatchCompareKey(oldBatch) !== normalizeBatchCompareKey(batchLabel)) {
-      curCfg.className = cls;
-      curCfg.batchLabel = batchLabel;
-      map[cls] = curCfg;
-      saveClassSchedulesMap(map);
-      syncClassCurrentBatchOnTransactions(cls, oldBatch, batchLabel, curCfg.periodLabel || '', curCfg.rolledOverAt || '', appState);
-    }
-  }
 
   // Trường hợp 1: Sửa trực tiếp Card chuyển khoản đang chờ duyệt (REQ::...)
   if (editId && (editId.startsWith('REQ::') || (appState.paymentRequests || []).some(r => r && r.id === editId))) {
     const cleanReqId = editId.replace(/^REQ::/i, '');
     const req = (appState.paymentRequests || []).find(r => r && r.id === cleanReqId);
     if (req) {
-      const oldStu = (appState.students || []).find(
-        s => s && (s.id === req.studentRecordId || (req.studentCode && s.studentCode === req.studentCode))
-      );
-      if (oldStu && (!matchedStu || oldStu.id !== matchedStu.id)) {
-        revertStudentTuitionStatusIfUnlinked(oldStu, req.id);
-      }
+      const oldBatchInfo = resolveTransactionBatchInfo(req, appState);
+      const oldStu =
+        oldBatchInfo.matchedStu ||
+        (appState.students || []).find(
+          s => s && (s.id === req.studentRecordId || (req.studentCode && s.studentCode === req.studentCode))
+        );
 
       recordExactSmallAmount(appState, req.id, studentCode, amount);
       req.amount = amount;
@@ -13652,22 +14975,40 @@ function saveTransactionForm(event) {
       req.studentName = matchedStu ? matchedStu.fullName : (studentCode ? req.studentName : '');
       req.className = matchedStu ? matchedStu.className : (studentCode ? req.className : '');
       req.batchLabel = batchLabel;
+      req.historyBatchId = targetBatchObj.targetType === 'history' ? targetBatchObj.historyId : '';
+      req.batchTargetType = targetBatchObj.targetType;
       if (matchedStu) {
-        const curClsCfg = findClassScheduleConfig(matchedStu.className, getClassSchedulesMap(), appState);
-        req.period = normalizePeriodValue(curClsCfg?.periodLabel || matchedStu.period || req.period || '');
-        if (!isExcluded && type === 'Thu') {
-          applyStudentAssignmentToClassbook(matchedStu, amount, date, req.receiptUrl);
-        }
+        req.period = normalizePeriodValue(targetBatchObj.periodLabel || matchedStu.period || req.period || '');
       }
+
+      syncPaymentLinkAcrossBatches({
+        oldStu,
+        oldBatchInfo,
+        newStu: matchedStu,
+        newBatchInfo: targetBatchObj,
+        isActiveIncome: !isExcluded && type === 'Thu' && Boolean(matchedStu),
+        amountVnd: amount,
+        dateStr: date,
+        receiptUrl: req.receiptUrl,
+        itemId: req.id,
+        stateObj: appState
+      });
+      if (matchedStu) syncActiveBatchSelectionContext(targetBatchObj);
 
       closeTransactionModal();
       refreshAllViewsAfterStudentLinkChange();
       if (_activeDetailTxKey === `REQ::${req.id}`) {
         openTransactionDetailModal(`REQ::${req.id}`);
       }
+      const destLabel =
+        targetBatchObj.targetType === 'history'
+          ? 'Lịch sử cũ'
+          : targetBatchObj.targetType === 'current'
+          ? 'Lớp học'
+          : 'Sổ quỹ';
       triggerAutoSyncIfNeeded(
         `Đã cập nhật card chuyển khoản (${formatCompactTxId(req.id)}: ${formatCurrency(amount)}${
-          matchedStu ? ` • Gán HS ${matchedStu.fullName} & đánh dấu Lớp học` : ''
+          matchedStu ? ` • Gán HS ${matchedStu.fullName} (${batchLabel}) → ${destLabel}` : ''
         }) thành công!`
       );
       return;
@@ -13679,26 +15020,41 @@ function saveTransactionForm(event) {
     const existingIdx = (appState.transactions || []).findIndex(t => t.id === editId);
     if (existingIdx !== -1) {
       const oldTx = appState.transactions[existingIdx];
-      const oldStu = (appState.students || []).find(
-        s => s && (s.id === oldTx.studentRecordId || (oldTx.studentCode && s.studentCode === oldTx.studentCode))
-      );
-      if (oldStu && (!matchedStu || oldStu.id !== matchedStu.id || isExcluded || type !== 'Thu')) {
-        revertStudentTuitionStatusIfUnlinked(oldStu, editId);
-      }
+      const oldBatchInfo = resolveTransactionBatchInfo(oldTx, appState);
+      const oldStu =
+        oldBatchInfo.matchedStu ||
+        (appState.students || []).find(
+          s => s && (s.id === oldTx.studentRecordId || (oldTx.studentCode && s.studentCode === oldTx.studentCode))
+        );
 
       recordExactSmallAmount(appState, editId, studentCode, amount);
+      let finalDesc = description;
+      if (
+        matchedStu &&
+        batchLabel &&
+        finalDesc === String(oldTx.description || '').trim() &&
+        /^Thu học phí(?:\s|$)/i.test(finalDesc) &&
+        !finalDesc.includes('| ND:') &&
+        normalizeBatchCompareKey(oldBatchInfo.batchLabel) !== normalizeBatchCompareKey(batchLabel)
+      ) {
+        const pPart = targetBatchObj.periodLabel ? `${batchLabel} (${targetBatchObj.periodLabel})` : batchLabel;
+        finalDesc = `Thu học phí ${pPart} - ${studentCode ? `${studentCode} ` : ''}${matchedStu.fullName}`.trim();
+      }
       const updatedTx = {
         ...oldTx,
         date,
         type,
         category,
         amount,
-        description,
+        description: finalDesc,
         studentRecordId: matchedStu ? matchedStu.id : '',
         studentCode,
         studentName: matchedStu ? matchedStu.fullName : '',
         className: matchedStu ? matchedStu.className : '',
+        period: targetBatchObj.periodLabel || oldTx.period || '',
         batchLabel,
+        historyBatchId: targetBatchObj.targetType === 'history' ? targetBatchObj.historyId : '',
+        batchTargetType: targetBatchObj.targetType,
         method,
         isExcluded,
         customTag: isExcluded ? (customTag || 'Không ghi nhận hệ thống') : customTag
@@ -13707,10 +15063,27 @@ function saveTransactionForm(event) {
       setTransactionExcludedInState(updatedTx, isExcluded, customTag, appState);
       recordEditedTransactionOverride(appState, oldTx, updatedTx);
 
-      if (matchedStu && type === 'Thu' && !isExcluded) {
-        applyStudentAssignmentToClassbook(matchedStu, amount, date, updatedTx.receiptUrl);
+      const isActiveIncome = Boolean(matchedStu && type === 'Thu' && !isExcluded);
+      syncPaymentLinkAcrossBatches({
+        oldStu,
+        oldBatchInfo,
+        newStu: matchedStu,
+        newBatchInfo: targetBatchObj,
+        isActiveIncome,
+        amountVnd: amount,
+        dateStr: date,
+        receiptUrl: updatedTx.receiptUrl,
+        itemId: editId,
+        stateObj: appState
+      });
+      if (matchedStu) syncActiveBatchSelectionContext(targetBatchObj);
+
+      if (isActiveIncome && targetBatchObj.targetType === 'current') {
         const matchedReq = (appState.paymentRequests || []).find(
-          r => (r.studentRecordId === matchedStu.id || r.studentCode === matchedStu.studentCode) && r.status === 'Chờ duyệt'
+          r =>
+            (r.studentRecordId === matchedStu.id || r.studentCode === matchedStu.studentCode) &&
+            r.status === 'Chờ duyệt' &&
+            resolveTransactionBatchInfo(r, appState).targetType === 'current'
         );
         if (matchedReq) {
           matchedReq.status = 'Đã duyệt';
@@ -13723,9 +15096,15 @@ function saveTransactionForm(event) {
       if (_activeDetailTxKey === editId) {
         openTransactionDetailModal(editId);
       }
+      const destLabel =
+        targetBatchObj.targetType === 'history'
+          ? 'Lịch sử cũ'
+          : targetBatchObj.targetType === 'current'
+          ? 'Lớp học'
+          : '';
       triggerAutoSyncIfNeeded(
         `Đã cập nhật thông tin phiếu ${type} (${formatCompactTxId(editId)}: ${formatCurrency(amount)}${
-          matchedStu ? ` • HS ${matchedStu.fullName}` : ''
+          matchedStu ? ` • HS ${matchedStu.fullName}${batchLabel ? ` • ${batchLabel}` : ''}${destLabel ? ` → ${destLabel}` : ''}` : ''
         }${isExcluded ? ' • Không ghi nhận hệ thống' : ''}) thành công!`
       );
       return;
@@ -13745,7 +15124,10 @@ function saveTransactionForm(event) {
     studentCode,
     studentName: matchedStu ? matchedStu.fullName : '',
     className: matchedStu ? matchedStu.className : '',
+    period: targetBatchObj.periodLabel || '',
     batchLabel,
+    historyBatchId: targetBatchObj.targetType === 'history' ? targetBatchObj.historyId : '',
+    batchTargetType: targetBatchObj.targetType,
     method,
     receiptUrl: '',
     createdBy: 'Quản lý',
@@ -13754,15 +15136,36 @@ function saveTransactionForm(event) {
   };
   appState.transactions.unshift(newTx);
   setTransactionExcludedInState(newTx, isExcluded, customTag, appState);
+  if (targetBatchObj.targetType === 'history' || targetBatchObj.targetType === 'custom') {
+    recordEditedTransactionOverride(appState, newTx, newTx);
+  }
 
   if (matchedStu && type === 'Thu' && !isExcluded) {
-    applyStudentAssignmentToClassbook(matchedStu, amount, date, '');
+    syncPaymentLinkAcrossBatches({
+      oldStu: null,
+      oldBatchInfo: null,
+      newStu: matchedStu,
+      newBatchInfo: targetBatchObj,
+      isActiveIncome: true,
+      amountVnd: amount,
+      dateStr: date,
+      receiptUrl: '',
+      itemId: newTxId,
+      stateObj: appState
+    });
+    syncActiveBatchSelectionContext(targetBatchObj);
   }
 
   closeTransactionModal();
   refreshAllViewsAfterStudentLinkChange();
+  const destLabel =
+    targetBatchObj.targetType === 'history'
+      ? ' • Đồng bộ Lịch sử cũ'
+      : targetBatchObj.targetType === 'current'
+      ? ' • Đồng bộ Lớp học'
+      : '';
   triggerAutoSyncIfNeeded(
-    `Đã ghi phiếu ${type} (${formatCurrency(amount)}${isExcluded ? ' • Đã gắn tag Không ghi nhận hệ thống' : ''}) thành công!`
+    `Đã ghi phiếu ${type} (${formatCurrency(amount)}${matchedStu && batchLabel ? ` • ${batchLabel}${destLabel}` : ''}${isExcluded ? ' • Đã gắn tag Không ghi nhận hệ thống' : ''}) thành công!`
   );
 }
 
@@ -13777,10 +15180,25 @@ async function toggleTransactionExcludedFromSystem(transId, customTagLabel = '')
     ? String(customTagLabel || existingTag || 'Không ghi nhận hệ thống').trim()
     : '';
 
+  const oldBatchInfo = resolveTransactionBatchInfo(tx, appState);
   setTransactionExcludedInState(tx, nextExcluded, finalTag, appState);
   recordEditedTransactionOverride(appState, oldTx, tx);
+  if (tx.type === 'Thu' && (oldBatchInfo.matchedStu || oldBatchInfo.studentCode)) {
+    syncPaymentLinkAcrossBatches({
+      oldStu: oldBatchInfo.matchedStu,
+      oldBatchInfo,
+      newStu: oldBatchInfo.matchedStu,
+      newBatchInfo: oldBatchInfo,
+      isActiveIncome: !nextExcluded,
+      amountVnd: tx.amount,
+      dateStr: tx.date,
+      receiptUrl: tx.receiptUrl,
+      itemId: tx.id,
+      stateObj: appState
+    });
+  }
 
-  saveStateToLocal();
+  refreshAllViewsAfterStudentLinkChange();
   if (_activeDetailTxKey === transId) {
     openTransactionDetailModal(transId);
   }
@@ -13799,10 +15217,25 @@ async function saveTransactionTagFromDetailModal(transId, forceExcluded = true, 
   const rawTag = String(presetTag || (inputEl ? inputEl.value : '') || 'Không ghi nhận hệ thống').trim();
   if (inputEl && presetTag) inputEl.value = presetTag;
 
+  const oldBatchInfo = resolveTransactionBatchInfo(tx, appState);
   setTransactionExcludedInState(tx, Boolean(forceExcluded), rawTag, appState);
   recordEditedTransactionOverride(appState, oldTx, tx);
+  if (tx.type === 'Thu' && (oldBatchInfo.matchedStu || oldBatchInfo.studentCode)) {
+    syncPaymentLinkAcrossBatches({
+      oldStu: oldBatchInfo.matchedStu,
+      oldBatchInfo,
+      newStu: oldBatchInfo.matchedStu,
+      newBatchInfo: oldBatchInfo,
+      isActiveIncome: !forceExcluded,
+      amountVnd: tx.amount,
+      dateStr: tx.date,
+      receiptUrl: tx.receiptUrl,
+      itemId: tx.id,
+      stateObj: appState
+    });
+  }
 
-  saveStateToLocal();
+  refreshAllViewsAfterStudentLinkChange();
   if (_activeDetailTxKey === transId) {
     openTransactionDetailModal(transId);
   }
@@ -13822,6 +15255,7 @@ async function handleBulkToggleExcludeTransactions(shouldExclude = true) {
     if (!tx || !txIds.includes(tx.id)) return;
     const oldCopy = { ...tx };
     const curTag = getTransactionTagLabel(tx, appState);
+    const oldBatchInfo = resolveTransactionBatchInfo(tx, appState);
     setTransactionExcludedInState(
       tx,
       Boolean(shouldExclude),
@@ -13829,9 +15263,23 @@ async function handleBulkToggleExcludeTransactions(shouldExclude = true) {
       appState
     );
     recordEditedTransactionOverride(appState, oldCopy, tx);
+    if (tx.type === 'Thu' && (oldBatchInfo.matchedStu || oldBatchInfo.studentCode)) {
+      syncPaymentLinkAcrossBatches({
+        oldStu: oldBatchInfo.matchedStu,
+        oldBatchInfo,
+        newStu: oldBatchInfo.matchedStu,
+        newBatchInfo: oldBatchInfo,
+        isActiveIncome: !shouldExclude,
+        amountVnd: tx.amount,
+        dateStr: tx.date,
+        receiptUrl: tx.receiptUrl,
+        itemId: tx.id,
+        stateObj: appState
+      });
+    }
     count++;
   });
-  saveStateToLocal();
+  refreshAllViewsAfterStudentLinkChange();
   await triggerAutoSyncIfNeeded(
     shouldExclude
       ? `Đã gắn tag "Không ghi nhận vào hệ thống" cho ${count} giao dịch đã chọn!`
@@ -13898,10 +15346,22 @@ async function deleteTransactionRecord(transId) {
     const sign = targetTx.type === 'Chi' ? -1 : 1;
     appState.settings.sepayBalance = String((Number(appState.settings.sepayBalance) || 0) - sign * amt);
   }
+  const oldBatchInfo = targetTx ? resolveTransactionBatchInfo(targetTx, appState) : null;
   markTransactionsAsDeletedInState([targetTx || transId], appState);
   selectedFinanceItemIds.delete(transId);
   appState.transactions = appState.transactions.filter(t => t.id !== transId);
-  saveStateToLocal();
+  if (targetTx && targetTx.type === 'Thu' && !isTransactionExcludedFromSystem(targetTx, appState) && oldBatchInfo) {
+    syncPaymentLinkAcrossBatches({
+      oldStu: oldBatchInfo.matchedStu,
+      oldBatchInfo,
+      newStu: null,
+      newBatchInfo: null,
+      isActiveIncome: false,
+      itemId: targetTx.id,
+      stateObj: appState
+    });
+  }
+  refreshAllViewsAfterStudentLinkChange();
   triggerAutoSyncIfNeeded('Đã xóa vĩnh viễn giao dịch khỏi Sổ Thu - Chi.');
 }
 
@@ -16426,7 +17886,8 @@ function renderAdminClassbook() {
     }
   }
 
-  // 2. Render thông tin Metadata của Lớp
+  // 2. Render thông tin Metadata & Thanh liên kết các đợt của Lớp
+  renderClassbookBatchLinksBar(cfg);
   document.getElementById('cb-meta-classname').textContent = cfg.className;
   document.getElementById('cb-meta-subject').textContent = cfg.subject || 'Toán';
   document.getElementById('cb-meta-period').textContent = cfg.periodLabel || 'Tháng 10-11/2026';
@@ -16502,7 +17963,7 @@ function renderAdminClassbook() {
           : 'tr-status-unpaid';
 
         return `
-          <tr class="${rowStatusClass} transition">
+          <tr data-student-id="${escapeAttr(s.id)}" data-student-code="${escapeAttr(s.studentCode || '')}" class="${rowStatusClass} transition">
             <td class="py-1.5 px-1 text-center font-semibold text-slate-600 text-xs">${idx + 1}</td>
             <td class="py-1.5 px-2">
               <div class="w-full flex items-center justify-between gap-1">
@@ -19689,8 +21150,14 @@ async function confirmRolloverClassBatch(event) {
   if (!appState.settings) appState.settings = {};
   appState.settings.classHistoryJson = JSON.stringify(historyList);
 
-  // Chốt cứng tên Đợt cũ trên các giao dịch đã thu trước khi chuyển sang Đợt mới
-  freezeCompletedBatchOnTransactions(targetClass, oldCfg.batchLabel, oldCfg.periodLabel, appState);
+  // Chốt cứng tên Đợt cũ & ID bản lưu lịch sử trên các giao dịch đã thu trước khi chuyển sang Đợt mới
+  freezeCompletedBatchOnTransactions(
+    targetClass,
+    oldCfg.batchLabel,
+    oldCfg.periodLabel,
+    appState,
+    archiveRecord.id
+  );
 
   // 2. Cập nhật cấu hình lớp sang Đợt / Tháng mới (xóa màu lịch cũ để bắt đầu tích chọn buổi mới)
   const cleanNewPeriod = normalizePeriodValue(newPeriod) || newPeriod;
@@ -19737,14 +21204,28 @@ async function confirmRolloverClassBatch(event) {
   );
 }
 
-function openHistoryForCurrentClass() {
+function openHistoryForCurrentClass(specificHistId = '') {
+  const histList = getClassHistoryList();
+  const targetCls = selectedClassbookClass || '';
+  const classHists = targetCls
+    ? histList.filter(h => h && String(h.className || '').trim().toLowerCase() === targetCls.toLowerCase())
+    : [];
+  const histToExpand = specificHistId || classHists[0]?.id || '';
+  if (histToExpand) {
+    expandedHistoryIds.add(histToExpand);
+  }
   switchAdminTab('history');
   const filterEl = document.getElementById('history-filter-class');
-  if (filterEl && selectedClassbookClass) {
-    const histList = getClassHistoryList();
-    const hasClass = histList.some(h => h.className === selectedClassbookClass);
-    filterEl.value = hasClass ? selectedClassbookClass : 'ALL';
+  if (filterEl && targetCls) {
+    const exactMatch = classHists[0]?.className || '';
+    filterEl.value = exactMatch ? exactMatch : 'ALL';
     renderAdminHistory();
+  }
+  if (histToExpand) {
+    setTimeout(() => {
+      const cardEl = document.getElementById(`history-batch-card-${histToExpand}`);
+      if (cardEl) highlightTargetRowByStudent(cardEl, '');
+    }, 80);
   }
 }
 
@@ -19815,6 +21296,7 @@ function renderAdminHistory() {
       if (!isExpanded) {
         return `
           <div
+            id="history-batch-card-${escapeAttr(hist.id)}"
             onclick="toggleHistoryBatchDetail('${hist.id}')"
             class="bg-white hover:bg-slate-100/40 transition rounded-2xl border border-slate-200 hover:border-slate-500 p-4  flex flex-wrap items-center justify-between gap-3 cursor-pointer"
           >
@@ -19841,7 +21323,16 @@ function renderAdminHistory() {
               </div>
             </div>
 
-            <div class="flex items-center gap-2" onclick="event.stopPropagation()">
+            <div class="flex flex-wrap items-center gap-2" onclick="event.stopPropagation()">
+              <button
+                type="button"
+                onclick="openFinanceForBatch('${escapeAttr(hist.className)}', '${escapeAttr(hist.batchLabel || '')}', '${escapeAttr(hist.id)}')"
+                title="Mở giao dịch Thu - Chi lọc đúng lớp ${escapeAttr(hist.className)} • ${escapeAttr(hist.batchLabel || 'Đợt cũ')}"
+                class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-300 text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer"
+              >
+                <i data-lucide="wallet" class="w-3.5 h-3.5"></i>
+                <span>Thu - Chi đợt này</span>
+              </button>
               <button
                 type="button"
                 onclick="captureHistoryScheduleToClipboard('${hist.id}', this)"
@@ -19917,7 +21408,7 @@ function renderAdminHistory() {
               .map((s, idx) => {
                 const isPaid = s.status === 'Đã hoàn thành';
                 return `
-                  <tr class="hover:bg-slate-50">
+                  <tr data-student-id="${escapeAttr(s.id || '')}" data-student-code="${escapeAttr(s.studentCode || '')}" class="hover:bg-slate-50">
                     <td class="py-2 px-2 text-center font-semibold text-slate-600">${idx + 1}</td>
                     <td class="py-2 px-3">
                       <div class="font-bold text-slate-900">${escapeHtml(s.fullName)}</div>
@@ -19947,7 +21438,7 @@ function renderAdminHistory() {
               .join('');
 
       return `
-        <div class="bg-white rounded-2xl border-2 border-slate-900/80  overflow-hidden animate-fade-in">
+        <div id="history-batch-card-${escapeAttr(hist.id)}" class="bg-white rounded-2xl border-2 border-slate-900/80  overflow-hidden animate-fade-in">
           <!-- Banner Đợt Lịch Sử -->
           <div class="bg-[#141414] from-[#1f3d6e]  text-white py-3 px-4 flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2">
@@ -19963,6 +21454,24 @@ function renderAdminHistory() {
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onclick="openFinanceForBatch('${escapeAttr(hist.className)}', '${escapeAttr(hist.batchLabel || '')}', '${escapeAttr(hist.id)}')"
+                title="Mở Sổ Thu - Chi lọc đúng các giao dịch của ${escapeAttr(hist.batchLabel || 'đợt cũ này')}"
+                class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition cursor-pointer flex items-center gap-1"
+              >
+                <i data-lucide="wallet" class="w-3.5 h-3.5"></i>
+                <span>Thu - Chi đợt này</span>
+              </button>
+              <button
+                type="button"
+                onclick="openClassbookForClass('${escapeAttr(hist.className)}')"
+                title="Chuyển về đợt đang học hiện tại của Lớp ${escapeAttr(hist.className)}"
+                class="px-3 py-1 rounded-lg bg-indigo-500/80 hover:bg-indigo-600 text-white text-xs font-extrabold transition cursor-pointer flex items-center gap-1"
+              >
+                <i data-lucide="book-open-check" class="w-3.5 h-3.5"></i>
+                <span>Lớp học hiện tại</span>
+              </button>
               <button
                 type="button"
                 onclick="captureHistoryScheduleToClipboard('${hist.id}', this)"
@@ -20100,35 +21609,96 @@ function renderAdminHistory() {
 }
 
 async function toggleHistoryStudentPaid(histId, studentIdx, isChecked) {
-  const historyList = getClassHistoryList();
-  const hist = historyList.find(h => h.id === histId);
+  let historyList = [];
+  try {
+    historyList = JSON.parse(appState?.settings?.classHistoryJson || '[]');
+  } catch (e) {
+    historyList = [];
+  }
+  const hist = (Array.isArray(historyList) ? historyList : []).find(h => h && h.id === histId);
   if (!hist || !hist.studentsSnapshot || !hist.studentsSnapshot[studentIdx]) return;
 
   const st = hist.studentsSnapshot[studentIdx];
+  const formattedBatch = formatBatchDisplayLabel(hist.batchLabel);
+  const cleanPeriod = normalizePeriodValue(hist.periodLabel || '');
+  const nowStr = getCurrentDateTimeString();
   st.status = isChecked ? 'Đã hoàn thành' : 'Chưa đóng';
-  if (isChecked && !st.note) {
-    st.note = 'Đã đóng bù đợt cũ';
-    // Tự động ghi phiếu thu vào Sổ Thu - Chi
-    appState.transactions.unshift({
-      id: 'GD_HIST_' + Date.now(),
-      date: new Date().toISOString().slice(0, 10),
-      type: 'Thu',
-      category: 'Thu học phí',
-      amount: Number(st.tuitionFee) || 0,
-      description: `Thu học phí đợt cũ (${hist.periodLabel} - ${hist.batchLabel}) - ${st.studentCode} ${st.fullName}`,
-      studentCode: st.studentCode,
-      batchLabel: formatBatchDisplayLabel(hist.batchLabel),
-      method: 'Chuyển khoản',
-      receiptUrl: '',
-      createdBy: 'Quản lý (Lịch sử)'
+  st.updatedAt = nowStr;
+  delete st._prevManualPaid;
+  delete st._prevNote;
+
+  if (isChecked) {
+    if (!st.note) {
+      st.note = 'Đã đóng bù đợt cũ';
+    }
+    const alreadyHasTx = hasOtherActivePaymentForBatchTarget(
+      st,
+      { targetType: 'history', historyId: hist.id, batchLabel: formattedBatch },
+      '',
+      appState
+    );
+    if (!alreadyHasTx) {
+      const liveStu = (appState.students || []).find(
+        s => s && ((st.id && s.id === st.id) || (st.studentCode && s.studentCode === st.studentCode))
+      );
+      const newHistTx = {
+        id: 'GD_HIST_' + Date.now(),
+        date: new Date().toISOString().slice(0, 10),
+        type: 'Thu',
+        category: 'Thu học phí',
+        amount: Number(st.tuitionFee) || 0,
+        description: `Thu học phí đợt cũ (${hist.periodLabel} - ${formattedBatch}) - ${st.studentCode} ${st.fullName}`,
+        studentRecordId: liveStu?.id || st.id || '',
+        studentCode: st.studentCode || '',
+        studentName: st.fullName || '',
+        className: hist.className || st.className || '',
+        period: cleanPeriod,
+        batchLabel: formattedBatch,
+        historyBatchId: hist.id,
+        batchTargetType: 'history',
+        method: 'Chuyển khoản',
+        receiptUrl: '',
+        createdBy: 'Quản lý (Lịch sử)'
+      };
+      appState.transactions.unshift(newHistTx);
+      recordEditedTransactionOverride(appState, newHistTx, newHistTx);
+    }
+  } else {
+    // Gỡ giao dịch thủ công của đợt cũ này (không xóa giao dịch SePay thật từ ngân hàng)
+    const targetCode = String(st.studentCode || '').trim().toUpperCase();
+    const toRemove = (appState.transactions || []).filter(t => {
+      if (!t || t.type !== 'Thu' || String(t.id || '').startsWith('GD_SEPAY_')) return false;
+      const sameStu =
+        (st.id && t.studentRecordId === st.id) ||
+        (targetCode && String(t.studentCode || '').trim().toUpperCase() === targetCode);
+      if (!sameStu) return false;
+      const bInfo = resolveTransactionBatchInfo(t, appState);
+      return bInfo.targetType === 'history' && bInfo.historyId === hist.id;
     });
+    if (toRemove.length > 0) {
+      markTransactionsAsDeletedInState(toRemove, appState);
+      const rmSet = new Set(toRemove.map(t => t.id));
+      appState.transactions = (appState.transactions || []).filter(t => !rmSet.has(t?.id));
+    }
+    if (st.note) {
+      st.note = String(st.note)
+        .replace(/(?:\s*•\s*)?(?:Đã đóng bù đợt cũ|Đã nhận CK:[^•]*)/gi, '')
+        .replace(/^[\s•]+|[\s•]+$/g, '')
+        .trim();
+    }
   }
 
-  saveClassHistoryList(historyList, `Đã cập nhật học phí đợt cũ của học sinh ${st.fullName}!`);
+  recalcHistoryRecordTotals(hist);
+  if (!appState.settings) appState.settings = {};
+  appState.settings.classHistoryJson = JSON.stringify(historyList);
+  refreshAllViewsAfterStudentLinkChange();
+  await triggerAutoSyncIfNeeded(
+    `Đã cập nhật học phí đợt cũ (${formattedBatch}) của học sinh ${st.fullName} & đồng bộ Sổ Thu - Chi!`
+  );
 }
 
 async function restoreHistoryBatch(histId) {
-  const historyList = getClassHistoryList();
+  const historyList = [...getClassHistoryList()];
   const idx = historyList.findIndex(h => h.id === histId);
   if (idx === -1) return;
   const hist = historyList[idx];
@@ -20162,6 +21732,28 @@ async function restoreHistoryBatch(histId) {
   // Khôi phục trạng thái học sinh của lớp này theo bản lưu
   const otherStudents = (appState.students || []).filter(s => s.className !== hist.className);
   appState.students = [...otherStudents, ...(hist.studentsSnapshot || [])];
+
+  // Cập nhật các giao dịch từng gắn với histId này trở về đợt hiện tại của lớp
+  const editedMap = { ...getEditedTxOverridesMap(appState) };
+  let ovChanged = false;
+  (appState.transactions || []).forEach(t => {
+    if (!t) return;
+    if (t.historyBatchId === hist.id) {
+      t.historyBatchId = '';
+      t.batchTargetType = 'current';
+    }
+    if (editedMap[t.id]?.historyBatchId === hist.id) {
+      editedMap[t.id] = { ...editedMap[t.id], historyBatchId: '', batchTargetType: 'current' };
+      ovChanged = true;
+    }
+  });
+  (appState.paymentRequests || []).forEach(r => {
+    if (r && r.historyBatchId === hist.id) {
+      r.historyBatchId = '';
+      r.batchTargetType = 'current';
+    }
+  });
+  if (ovChanged) saveEditedTxOverridesMap(editedMap, appState);
 
   // Xóa bản lưu vừa khôi phục khỏi danh sách lịch sử
   historyList.splice(idx, 1);
