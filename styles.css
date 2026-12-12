@@ -3022,7 +3022,7 @@ html.dark-mode .tc-detail-ts-grid > div.tc-detail-ts-approved {
 #finance-transactions-table {
   table-layout: fixed;
   width: 100%;
-  min-width: 1020px;
+  min-width: 1060px;
 }
 
 #finance-transactions-table td:nth-child(3) {
@@ -3048,14 +3048,28 @@ html.dark-mode .tc-detail-ts-grid > div.tc-detail-ts-approved {
   overflow: hidden;
 }
 
+#finance-transactions-table td:nth-child(9) {
+  padding-left: 0.25rem !important;
+  padding-right: 0.25rem !important;
+  overflow: hidden;
+}
+
+#finance-transactions-table .tc-method-pill {
+  max-width: 100%;
+  padding: 0.16rem 0.34rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 #finance-transactions-table td:nth-child(10) {
-  padding-left: 0.25rem;
-  padding-right: 0.25rem;
+  padding-left: 0.25rem !important;
+  padding-right: 0.25rem !important;
+  overflow: hidden;
 }
 
 #finance-transactions-table .tc-tx-action-col {
   width: 100%;
-  max-width: 92px;
+  max-width: 104px;
   min-width: 0;
 }
 
