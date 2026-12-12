@@ -2862,3 +2862,578 @@ html.dark-mode .tc-method-draft {
   border-color: #d97706 !important;
   color: #fde68a !important;
 }
+
+/* ==========================================================================
+   V74: SEPAY TIMESTAMPS • FINANCE FULL-WIDTH ELLIPSIS • CLASSBOOK KHUNG 2 • HISTORY LIST
+   ========================================================================== */
+
+/* 1. SePay Auto-Transfer Timestamps (Bảng Thu - Chi & Modal Chi tiết) */
+.tc-tx-ts-line {
+  display: flex;
+  align-items: center;
+  gap: 0.22rem;
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tc-tx-ts-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  padding: 0 3px;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+}
+
+.tc-tx-ts-sepay {
+  color: #1d4ed8;
+}
+
+.tc-tx-ts-sepay .tc-tx-ts-tag {
+  background-color: #dbeafe;
+  color: #1e40af;
+  border-color: #93c5fd;
+}
+
+.tc-tx-ts-approved {
+  color: #047857;
+}
+
+.tc-tx-ts-approved .tc-tx-ts-tag {
+  background-color: #d1fae5;
+  color: #065f46;
+  border-color: #6ee7b7;
+}
+
+.tc-detail-ts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+@media (max-width: 479px) {
+  .tc-detail-ts-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tc-detail-ts-grid > div {
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.75rem;
+  border: 1px solid #cbd5e1;
+  background-color: #f8fafc;
+}
+
+.tc-detail-ts-grid > div.tc-detail-ts-sepay {
+  background-color: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.tc-detail-ts-grid > div.tc-detail-ts-approved {
+  background-color: #ecfdf5;
+  border-color: #a7f3d0;
+}
+
+html.dark-mode .tc-tx-ts-sepay {
+  color: #93c5fd !important;
+}
+
+html.dark-mode .tc-tx-ts-sepay .tc-tx-ts-tag {
+  background-color: rgba(30, 64, 175, 0.55) !important;
+  color: #dbeafe !important;
+  border-color: #3b82f6 !important;
+}
+
+html.dark-mode .tc-tx-ts-approved {
+  color: #6ee7b7 !important;
+}
+
+html.dark-mode .tc-tx-ts-approved .tc-tx-ts-tag {
+  background-color: rgba(6, 78, 59, 0.55) !important;
+  color: #d1fae5 !important;
+  border-color: #10b981 !important;
+}
+
+html.dark-mode .tc-detail-ts-grid > div {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+}
+
+html.dark-mode .tc-detail-ts-grid > div.tc-detail-ts-sepay {
+  background-color: rgba(30, 58, 138, 0.35) !important;
+  border-color: rgba(96, 165, 250, 0.45) !important;
+}
+
+html.dark-mode .tc-detail-ts-grid > div.tc-detail-ts-approved {
+  background-color: rgba(6, 78, 59, 0.35) !important;
+  border-color: rgba(52, 211, 153, 0.45) !important;
+}
+
+/* 2. Bảng Thu - Chi: Cột Nội dung (Bấm xem) tự mở rộng hết cột và cắt "..." đúng mép */
+#finance-transactions-table {
+  table-layout: fixed;
+  width: 100%;
+  min-width: 1020px;
+}
+
+#finance-transactions-table td:nth-child(3) {
+  padding-left: 0.375rem !important;
+  padding-right: 0.375rem !important;
+  overflow: hidden;
+}
+
+#finance-transactions-table td:nth-child(5),
+#finance-transactions-table td:nth-child(6) {
+  overflow: hidden;
+}
+
+#finance-transactions-table .tc-cat-badge {
+  max-width: 100%;
+  white-space: normal;
+  word-break: break-word;
+}
+
+#finance-transactions-table .tc-linked-stu-box {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+#finance-transactions-table td:nth-child(10) {
+  padding-left: 0.25rem;
+  padding-right: 0.25rem;
+}
+
+#finance-transactions-table .tc-tx-action-col {
+  width: 100%;
+  max-width: 92px;
+  min-width: 0;
+}
+
+#finance-transactions-table td.tc-fin-desc-cell,
+#finance-transactions-table td:nth-child(7):not([colspan]) {
+  overflow: hidden;
+  max-width: 0;
+}
+
+.tc-fin-desc-wrap {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.tc-fin-desc-line {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  width: 100%;
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+
+.tc-fin-desc-text {
+  flex: 1 1 0%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 3. Classbook Khung 2: Phân nhóm nút rõ ràng, dễ phân biệt & lựa chọn */
+.tc-cb-toolbar-card {
+  background-color: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.tc-cb-toolbar-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+}
+
+.tc-cb-action-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 12px;
+  background-color: #ecfdf5;
+  border: 1px solid #a7f3d0;
+}
+
+.tc-cb-utility-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 12px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.tc-cb-group-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #475569;
+  white-space: nowrap;
+  padding-right: 0.15rem;
+}
+
+.tc-cb-label-emerald {
+  color: #065f46;
+}
+
+.tc-cb-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.25rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 10px;
+  background-color: #059669;
+  color: #ffffff;
+  border: 1px solid #047857;
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(4, 120, 87, 0.24);
+  transition: background-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.tc-cb-cta-btn:hover {
+  background-color: #047857;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px -2px rgba(4, 120, 87, 0.32);
+}
+
+.tc-cb-util-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.25rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+  border-width: 1px;
+  border-style: solid;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.tc-cb-util-btn:hover {
+  transform: translateY(-1px);
+}
+
+.tc-cb-util-history {
+  background-color: #fffbeb;
+  color: #92400e;
+  border-color: #fcd34d;
+}
+
+.tc-cb-util-history:hover {
+  background-color: #fef3c7;
+  border-color: #f59e0b;
+  color: #78350f;
+}
+
+.tc-cb-util-students {
+  background-color: #eff6ff;
+  color: #1e40af;
+  border-color: #93c5fd;
+}
+
+.tc-cb-util-students:hover {
+  background-color: #dbeafe;
+  border-color: #3b82f6;
+  color: #1e3a8a;
+}
+
+.tc-cb-batch-bar:not(.hidden) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 0.75rem;
+  padding: 0.65rem 1rem;
+  background-color: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+}
+
+.tc-cb-batch-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.tc-cb-batch-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #475569;
+  white-space: nowrap;
+}
+
+.tc-cb-batch-sep {
+  width: 1px;
+  height: 22px;
+  background-color: #cbd5e1;
+  flex-shrink: 0;
+}
+
+.tc-cb-finance-link {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 9px;
+  background-color: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #6ee7b7;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.tc-cb-finance-link:hover {
+  background-color: #059669;
+  border-color: #059669;
+  color: #ffffff;
+}
+
+@media (max-width: 1023px) {
+  .tc-cb-batch-sep {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .tc-cb-toolbar-top {
+    padding: 0.65rem 0.75rem;
+  }
+  .tc-cb-action-group,
+  .tc-cb-utility-group {
+    width: 100%;
+  }
+  .tc-cb-batch-bar:not(.hidden) {
+    padding: 0.6rem 0.75rem;
+  }
+  .tc-cb-finance-link {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 639px) {
+  .tc-cb-cta-btn,
+  .tc-cb-util-btn,
+  .tc-cb-finance-link {
+    white-space: normal;
+    text-align: left;
+  }
+}
+
+html.dark-mode .tc-cb-toolbar-card {
+  background-color: #0f172a !important;
+  border-color: #334155 !important;
+}
+
+html.dark-mode .tc-cb-action-group {
+  background-color: rgba(6, 78, 59, 0.28) !important;
+  border-color: rgba(52, 211, 153, 0.38) !important;
+}
+
+html.dark-mode .tc-cb-utility-group {
+  background-color: #162033 !important;
+  border-color: #334155 !important;
+}
+
+html.dark-mode .tc-cb-group-label,
+html.dark-mode .tc-cb-batch-label {
+  color: #cbd5e1 !important;
+}
+
+html.dark-mode .tc-cb-label-emerald {
+  color: #6ee7b7 !important;
+}
+
+html.dark-mode .tc-cb-cta-btn {
+  background-color: #059669 !important;
+  border-color: #10b981 !important;
+  color: #ffffff !important;
+}
+
+html.dark-mode .tc-cb-cta-btn:hover {
+  background-color: #047857 !important;
+}
+
+html.dark-mode .tc-cb-util-history {
+  background-color: rgba(146, 64, 14, 0.35) !important;
+  color: #fde68a !important;
+  border-color: rgba(251, 191, 36, 0.5) !important;
+}
+
+html.dark-mode .tc-cb-util-history:hover {
+  background-color: rgba(180, 83, 9, 0.5) !important;
+  color: #ffffff !important;
+}
+
+html.dark-mode .tc-cb-util-students {
+  background-color: rgba(30, 58, 138, 0.4) !important;
+  color: #bfdbfe !important;
+  border-color: rgba(96, 165, 250, 0.5) !important;
+}
+
+html.dark-mode .tc-cb-util-students:hover {
+  background-color: rgba(37, 99, 235, 0.55) !important;
+  color: #ffffff !important;
+}
+
+html.dark-mode .tc-cb-batch-bar:not(.hidden) {
+  background-color: #131c31 !important;
+  border-top-color: #334155 !important;
+}
+
+html.dark-mode .tc-cb-batch-sep {
+  background-color: #334155 !important;
+}
+
+html.dark-mode .tc-cb-finance-link {
+  background-color: rgba(6, 78, 59, 0.45) !important;
+  color: #6ee7b7 !important;
+  border-color: rgba(52, 211, 153, 0.5) !important;
+}
+
+html.dark-mode .tc-cb-finance-link:hover {
+  background-color: #059669 !important;
+  border-color: #10b981 !important;
+  color: #ffffff !important;
+}
+
+/* 4. Lịch sử đợt cũ phân theo Khối & Lớp + Danh sách gộp 1 list cho cùng lớp */
+.tc-history-class-pills-wrap:not(.hidden) {
+  display: flex;
+}
+
+.tc-history-grade-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.tc-history-grade-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.9rem;
+  border-radius: 12px;
+  background-color: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid var(--brand-navy);
+}
+
+.tc-history-class-group {
+  background-color: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.tc-history-class-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.75rem 1rem;
+  background-color: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.tc-history-class-list {
+  background-color: #ffffff;
+}
+
+.tc-history-batch-row {
+  padding: 0.8rem 1rem;
+  transition: background-color 0.15s ease;
+}
+
+.tc-history-class-list > .tc-history-batch-row + .tc-history-batch-row {
+  border-top: 1px solid #e2e8f0;
+}
+
+.tc-history-batch-row:hover {
+  background-color: #f8fafc;
+}
+
+.tc-history-batch-row.is-expanded {
+  background-color: #fafcff;
+}
+
+html.dark-mode .tc-history-grade-header {
+  background-color: #162033 !important;
+  border-color: #334155 !important;
+  border-left-color: #3b82f6 !important;
+  color: #f8fafc !important;
+}
+
+html.dark-mode .tc-history-class-group {
+  background-color: #0f172a !important;
+  border-color: #334155 !important;
+}
+
+html.dark-mode .tc-history-class-header {
+  background-color: #162033 !important;
+  border-bottom-color: #334155 !important;
+  color: #f8fafc !important;
+}
+
+html.dark-mode .tc-history-class-list {
+  background-color: #0f172a !important;
+}
+
+html.dark-mode .tc-history-class-list > .tc-history-batch-row + .tc-history-batch-row {
+  border-top-color: #1e293b !important;
+}
+
+html.dark-mode .tc-history-batch-row:hover {
+  background-color: rgba(30, 41, 59, 0.65) !important;
+}
+
+html.dark-mode .tc-history-batch-row.is-expanded {
+  background-color: #0d1527 !important;
+}

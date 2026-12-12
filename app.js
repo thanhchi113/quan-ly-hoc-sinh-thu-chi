@@ -2944,6 +2944,79 @@ function getInitialSandboxDraftState() {
       studentsSnapshot: students
         .filter(s => s.className === '12A1 - Luyện Thi ĐH (Ca 1 - T2,4,6)')
         .map(s => ({ ...s, period: 'Tháng 8-9/2026', status: 'Đã hoàn thành', note: 'Đã hoàn thành Đợt 4' }))
+    },
+    {
+      id: 'HIST_DEMO_02',
+      archivedAt: '2026-08-24 20:05',
+      className: '12A1 - Luyện Thi ĐH (Ca 1 - T2,4,6)',
+      subject: 'Toán 12',
+      periodLabel: 'Tháng 7-8/2026',
+      batchLabel: 'ĐỢT 3',
+      startDate: '2026-07-24',
+      endDate: '2026-08-22',
+      daysOfWeek: [1, 3, 5],
+      sessionStates: {
+        '2026-07-24': 1,
+        '2026-07-27': 1,
+        '2026-07-29': 1,
+        '2026-07-31': 1,
+        '2026-08-03': 1,
+        '2026-08-05': 1,
+        '2026-08-07': 1,
+        '2026-08-10': 1,
+        '2026-08-12': 1,
+        '2026-08-14': 1,
+        '2026-08-17': 1,
+        '2026-08-19': 1
+      },
+      checkedSessions: 12,
+      totalStudents: 8,
+      paidCount: 7,
+      totalExpected: 6400000,
+      totalCollected: 5600000,
+      totalMissing: 800000,
+      studentsSnapshot: students
+        .filter(s => s.className === '12A1 - Luyện Thi ĐH (Ca 1 - T2,4,6)')
+        .map((s, idx) => ({
+          ...s,
+          period: 'Tháng 7-8/2026',
+          status: idx === 3 ? 'Chưa đóng' : 'Đã hoàn thành',
+          note: idx === 3 ? 'Hẹn đóng bù' : 'Đã hoàn thành Đợt 3'
+        }))
+    },
+    {
+      id: 'HIST_DEMO_03',
+      archivedAt: '2026-09-29 19:40',
+      className: '10C1 - Toán Tư Duy (T3,5,7)',
+      subject: 'Toán 10',
+      periodLabel: 'Tháng 8-9/2026',
+      batchLabel: 'ĐỢT 2',
+      startDate: '2026-08-25',
+      endDate: '2026-09-25',
+      daysOfWeek: [2, 4, 6],
+      sessionStates: {
+        '2026-08-25': 1,
+        '2026-08-27': 1,
+        '2026-08-29': 1,
+        '2026-09-01': 1,
+        '2026-09-03': 1,
+        '2026-09-05': 1,
+        '2026-09-08': 1,
+        '2026-09-10': 1,
+        '2026-09-12': 1,
+        '2026-09-15': 1,
+        '2026-09-17': 1,
+        '2026-09-19': 1
+      },
+      checkedSessions: 12,
+      totalStudents: 6,
+      paidCount: 6,
+      totalExpected: 3600000,
+      totalCollected: 3600000,
+      totalMissing: 0,
+      studentsSnapshot: students
+        .filter(s => s.className === '10C1 - Toán Tư Duy (T3,5,7)')
+        .map(s => ({ ...s, period: 'Tháng 8-9/2026', status: 'Đã hoàn thành', note: 'Đã hoàn thành Đợt 2' }))
     }
   ];
 
@@ -2982,12 +3055,15 @@ function getInitialSandboxDraftState() {
 
   const transactions = [
     {
-      id: 'GD_DEMO_001',
-      date: '2026-10-23',
+      id: 'GD_SEPAY_DEMO_001',
+      date: '2026-10-23 09:14:25',
+      sepayReceivedAt: '2026-10-23 09:14:25',
+      approvedAt: '2026-10-23 09:14:28',
+      approvalMode: 'auto',
       type: 'Thu',
       category: 'Thu học phí',
       amount: 800000,
-      description: 'Tự động lưu CK vào STK: NV001 - Nguyễn Hoàng Minh Khôi (Tháng 10-11/2026)',
+      description: 'Tự động lưu CK SePay: NV001 - Nguyễn Hoàng Minh Khôi (Tháng 10-11/2026) | ND: HP NV001 NGUYEN HOANG MINH KHOI LOP 12A1 LUYEN THI DH DOT 5 THANG 10-11',
       studentCode: 'NV001',
       method: 'Chuyển khoản STK (Tự động)',
       receiptUrl: '',
@@ -2995,15 +3071,18 @@ function getInitialSandboxDraftState() {
     },
     {
       id: 'GD_DEMO_002',
-      date: '2026-10-22',
+      date: '2026-10-22 14:20:10',
+      sepayReceivedAt: '2026-10-22 14:20:10',
+      approvedAt: '2026-10-22 14:35:42',
+      approvalMode: 'manual',
       type: 'Thu',
       category: 'Thu học phí',
       amount: 800000,
-      description: 'Tự động lưu CK vào STK: NV003 - Lê Quốc Thiên Ân (Tháng 10-11/2026)',
+      description: 'Tự động lưu CK SePay: NV003 - Lê Quốc Thiên Ân (Tháng 10-11/2026) | ND: PH LE QUOC THIEN AN CHUYEN KHOAN HOC PHI DOT 5 LOP 12A1 KY THANG 10 2026',
       studentCode: 'NV003',
       method: 'Chuyển khoản STK (Tự động)',
       receiptUrl: '',
-      createdBy: 'Tự động từ STK (SePay)'
+      createdBy: 'Quản lý (Duyệt CK)'
     },
     {
       id: 'GD_DEMO_003',
@@ -3170,9 +3249,11 @@ let currentMode = 'parent'; // 'parent' | 'admin'
 let currentAdminTab = 'classbook';
 let selectedClassbookClass = '';
 let selectedClassbookGradeFilter = 'ALL';
+let selectedHistoryGradeFilter = 'ALL';
 let selectedAllStuGradeFilter = 'ALL';
 let selectedStuStatTimeMode = 'ALL';
 let expandedHistoryIds = new Set();
+let collapsedHistoryClassGroups = new Set();
 let livePollingTimer = null;
 let currentCalendarBrush = 'cycle'; // 'cycle' | 1 | 2 | 3 | 0
 let uploadedReceiptBase64 = '';
@@ -3313,6 +3394,8 @@ function enterSandboxDraftMode(silent = false) {
   const clsMap = getClassSchedulesMap();
   selectedClassbookClass = Object.keys(clsMap)[0] || '';
   selectedClassbookGradeFilter = 'ALL';
+  selectedHistoryGradeFilter = 'ALL';
+  collapsedHistoryClassGroups.clear();
   selectedAllStuGradeFilter = 'ALL';
 
   // Chỉ mở quyền phiên Nháp (SANDBOX_AUTH), tuyệt đối không đụng vào quyền Quản lý chính (ADMIN_AUTH)
@@ -3380,6 +3463,8 @@ async function exitSandboxDraftMode() {
   const clsMap = getClassSchedulesMap();
   selectedClassbookClass = Object.keys(clsMap)[0] || '';
   selectedClassbookGradeFilter = 'ALL';
+  selectedHistoryGradeFilter = 'ALL';
+  collapsedHistoryClassGroups.clear();
   selectedAllStuGradeFilter = 'ALL';
 
   try {
@@ -3431,6 +3516,8 @@ function resetSandboxDraftData() {
   const clsMap = getClassSchedulesMap();
   selectedClassbookClass = Object.keys(clsMap)[0] || '';
   selectedClassbookGradeFilter = 'ALL';
+  selectedHistoryGradeFilter = 'ALL';
+  collapsedHistoryClassGroups.clear();
   selectedAllStuGradeFilter = 'ALL';
 
   populateSettingsForm();
@@ -3570,7 +3657,8 @@ function saveUiViewState() {
         mode: currentMode,
         adminTab: currentAdminTab,
         classbookClass: selectedClassbookClass,
-        classbookGrade: selectedClassbookGradeFilter
+        classbookGrade: selectedClassbookGradeFilter,
+        historyGrade: selectedHistoryGradeFilter
       })
     );
   } catch (e) {}
@@ -3585,6 +3673,7 @@ function restoreUiViewState() {
     if (parsed && typeof parsed === 'object') {
       if (parsed.classbookClass) selectedClassbookClass = parsed.classbookClass;
       if (parsed.classbookGrade) selectedClassbookGradeFilter = parsed.classbookGrade;
+      if (parsed.historyGrade) selectedHistoryGradeFilter = parsed.historyGrade;
       return parsed;
     }
   } catch (e) {}
@@ -6896,19 +6985,20 @@ async function handleReviewPaymentRequest(requestId, decision) {
 
   const isTestReq = isSimulatedBankTestItem(req);
   const nowStr = getCurrentDateTimeString();
+  const approvalTime = getCurrentDateTimeSecondsString();
   const todayDate = new Date().toISOString().slice(0, 10);
 
   req.status = decision;
-  req.reviewedAt = nowStr;
+  req.reviewedAt = approvalTime;
   addDismissedNotifIds([req.id, 'REQ::' + req.id], appState);
 
+  const reqSuffix = String(req.id || '').replace(/^(?:YC_STK_SEPAY_|YC_SEPAY_|YC_STK_|YC_)+/i, '').trim();
   if (decision === 'Từ chối') {
     blockPaymentRequestIdsFromSync(req, appState);
     appState.paymentRequests = (appState.paymentRequests || []).filter(r => r && r.id !== requestId);
   } else {
-    const suffix = String(req.id || '').replace(/^(?:YC_STK_SEPAY_|YC_SEPAY_|YC_STK_|YC_)+/i, '').trim();
-    if (suffix) {
-      markTransactionsAsDeletedInState([`GD_${suffix}`, `GD_SEPAY_${suffix}`], appState);
+    if (reqSuffix) {
+      markTransactionsAsDeletedInState([`GD_${reqSuffix}`, `GD_SEPAY_${reqSuffix}`], appState);
     }
   }
 
@@ -6966,14 +7056,17 @@ async function handleReviewPaymentRequest(requestId, decision) {
     const periodDescPart = resolvedBatch
       ? `${resolvedBatch}${resolvedPeriod ? ` (${resolvedPeriod})` : ''}`
       : resolvedPeriod || 'kỳ này';
-    const isSepayVerifiedReq =
-      /^YC_(?:SEPAY|STK_SEPAY)_/i.test(String(req.id || '')) ||
-      Boolean(req.bankVerified) ||
-      /SePay/i.test(`${req.payerName || ''} ${req.note || ''}`);
+    const isSepayVerifiedReq = isSepayPaymentRequest(req);
+    const sepayReceivedTime = isSepayVerifiedReq
+      ? String(req.sepayReceivedAt || req.submittedAt || approvalTime).trim()
+      : '';
+    if (isSepayVerifiedReq && !req.sepayReceivedAt) {
+      req.sepayReceivedAt = sepayReceivedTime;
+    }
 
     createdTransaction = {
       id: txId,
-      date: nowStr,
+      date: isSepayVerifiedReq ? sepayReceivedTime : nowStr,
       type: 'Thu',
       category: 'Thu học phí',
       amount: finalAmt,
@@ -6994,10 +7087,19 @@ async function handleReviewPaymentRequest(requestId, decision) {
         ? 'Chuyển khoản STK (Tự động)'
         : 'Chuyển khoản',
       receiptUrl: req.receiptUrl || '',
-      createdBy: 'Quản lý (Duyệt CK)'
+      createdBy: 'Quản lý (Duyệt CK)',
+      ...(isSepayVerifiedReq
+        ? {
+            sepayReceivedAt: sepayReceivedTime,
+            approvedAt: approvalTime,
+            approvalMode: 'manual',
+            sourceRequestId: req.id,
+            sepayRefKey: reqSuffix
+          }
+        : {})
     };
     appState.transactions.unshift(createdTransaction);
-    if (resolvedTargetType === 'history' || resolvedTargetType === 'custom') {
+    if (isSepayVerifiedReq || resolvedTargetType === 'history' || resolvedTargetType === 'custom') {
       recordEditedTransactionOverride(appState, createdTransaction, createdTransaction);
     }
 
@@ -7006,7 +7108,7 @@ async function handleReviewPaymentRequest(requestId, decision) {
         resolvedHistId,
         student || reqBatchInfo,
         finalAmt,
-        nowStr,
+        isSepayVerifiedReq ? sepayReceivedTime : nowStr,
         req.receiptUrl || '',
         txId,
         appState
@@ -7014,7 +7116,7 @@ async function handleReviewPaymentRequest(requestId, decision) {
     } else if (student && resolvedTargetType === 'current') {
       student.status = 'Đã hoàn thành';
       if (req.receiptUrl) student.receiptUrl = req.receiptUrl;
-      student.updatedAt = nowStr;
+      student.updatedAt = approvalTime;
     }
   } else {
     syncPaymentLinkAcrossBatches({
@@ -9897,7 +9999,16 @@ function syncAllTransactionsBatchWithClassbook(stateObj = appState) {
   };
 
   (stateObj.transactions || []).forEach(t => {
-    if (!t || t.type === 'Chi' || isSimulatedBankTestItem(t)) return;
+    if (!t) return;
+    const tsOv = editedMap[t.id];
+    if (tsOv) {
+      if (!t.sepayReceivedAt && tsOv.sepayReceivedAt) t.sepayReceivedAt = tsOv.sepayReceivedAt;
+      if (!t.approvedAt && tsOv.approvedAt) t.approvedAt = tsOv.approvedAt;
+      if (!t.approvalMode && tsOv.approvalMode) t.approvalMode = tsOv.approvalMode;
+      if (!t.sourceRequestId && tsOv.sourceRequestId) t.sourceRequestId = tsOv.sourceRequestId;
+      if (!t.sepayRefKey && tsOv.sepayRefKey) t.sepayRefKey = tsOv.sepayRefKey;
+    }
+    if (t.type === 'Chi' || isSimulatedBankTestItem(t)) return;
     const cleanCode = extractCleanStudentCodeToken(t.studentCode || t.description);
     let stu =
       (t.studentRecordId && stuById.get(t.studentRecordId)) ||
@@ -10609,9 +10720,21 @@ function syncActiveBatchSelectionContext(target) {
     const histFilterEl = document.getElementById('history-filter-class');
     const histList = typeof getClassHistoryList === 'function' ? getClassHistoryList() : [];
     const hasClassHist = histList.some(h => h && String(h.className || '').trim().toLowerCase() === cls.toLowerCase());
-    if (histFilterEl) {
-      if (hasClassHist) {
-        const exactCls = histList.find(h => h && String(h.className || '').trim().toLowerCase() === cls.toLowerCase())?.className || cls;
+    if (hasClassHist) {
+      const exactCls = histList.find(h => h && String(h.className || '').trim().toLowerCase() === cls.toLowerCase())?.className || cls;
+      if (
+        typeof selectedHistoryGradeFilter !== 'undefined' &&
+        selectedHistoryGradeFilter &&
+        selectedHistoryGradeFilter !== 'ALL' &&
+        typeof getGradeCategoryForClassName === 'function' &&
+        getGradeCategoryForClassName(exactCls) !== selectedHistoryGradeFilter
+      ) {
+        selectedHistoryGradeFilter = 'ALL';
+      }
+      if (typeof collapsedHistoryClassGroups !== 'undefined' && collapsedHistoryClassGroups instanceof Set) {
+        collapsedHistoryClassGroups.delete(exactCls);
+      }
+      if (histFilterEl) {
         if (!Array.from(histFilterEl.options || []).some(o => o.value === exactCls)) {
           const opt = document.createElement('option');
           opt.value = exactCls;
@@ -10619,9 +10742,9 @@ function syncActiveBatchSelectionContext(target) {
           histFilterEl.appendChild(opt);
         }
         histFilterEl.value = exactCls;
-      } else {
-        histFilterEl.value = 'ALL';
       }
+    } else if (histFilterEl) {
+      histFilterEl.value = 'ALL';
     }
   }
   if (target.targetType === 'history' && target.historyId && typeof expandedHistoryIds !== 'undefined') {
@@ -10701,6 +10824,20 @@ function jumpToLinkedBatchTarget(className, batchLabel = '', historyId = '', stu
   if (typeof closeStudentDetailModal === 'function') closeStudentDetailModal();
 
   if (resolved.targetType === 'history' && resolved.historyId) {
+    if (resolved.className) {
+      if (
+        typeof selectedHistoryGradeFilter !== 'undefined' &&
+        selectedHistoryGradeFilter &&
+        selectedHistoryGradeFilter !== 'ALL' &&
+        typeof getGradeCategoryForClassName === 'function' &&
+        getGradeCategoryForClassName(resolved.className) !== selectedHistoryGradeFilter
+      ) {
+        selectedHistoryGradeFilter = 'ALL';
+      }
+      if (typeof collapsedHistoryClassGroups !== 'undefined' && collapsedHistoryClassGroups instanceof Set) {
+        collapsedHistoryClassGroups.delete(resolved.className);
+      }
+    }
     syncActiveBatchSelectionContext(resolved);
     switchAdminTab('history');
     const filterEl = document.getElementById('history-filter-class');
@@ -10979,35 +11116,48 @@ function renderClassbookBatchLinksBar(cfg) {
   const histOpts = allBatches.filter(b => b.targetType === 'history');
   const curLabel = curOpt?.batchLabel || formatBatchDisplayLabel(cfg?.batchLabel || 'ĐỢT 1');
 
-  const histPillsHtml = histOpts
-    .map(h => `
+  const histPillsHtml =
+    histOpts.length > 0
+      ? histOpts
+          .map(
+            h => `
       <button
         type="button"
         onclick="jumpToLinkedBatchTarget('${escapeAttr(cls)}', '${escapeAttr(h.batchLabel)}', '${escapeAttr(h.historyId)}')"
         title="Mở đợt cũ ${escapeAttr(h.batchLabel)} (${escapeAttr(h.periodLabel || 'Lịch sử')}) của lớp ${escapeAttr(cls)}"
-        class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-500 text-amber-900 hover:text-white border border-amber-300 font-extrabold text-[11px] transition cursor-pointer inline-flex items-center gap-1"
+        class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-500 text-amber-900 hover:text-white border border-amber-300 font-extrabold text-[11px] transition cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
       >
         <span>${escapeHtml(h.batchLabel)}${h.periodLabel ? ` • ${escapeHtml(formatShortPeriodLabel(h.periodLabel))}` : ''} (Lịch sử) ↗</span>
       </button>
-    `)
-    .join('');
+    `
+          )
+          .join('')
+      : `<span class="text-[11px] font-semibold text-slate-400 italic">Chưa có đợt cũ</span>`;
 
   bar.innerHTML = `
-    <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wide mr-0.5">Liên kết các đợt lớp ${escapeHtml(cls)}:</span>
-    <span class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-extrabold text-[11px] inline-flex items-center gap-1">
-      <span>● ${escapeHtml(curLabel)} (Đang mở)</span>
-    </span>
-    ${histPillsHtml}
+    <div class="tc-cb-batch-group">
+      <span class="tc-cb-batch-label">Đợt đang mở • ${escapeHtml(cls)}:</span>
+      <span class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-extrabold text-[11px] inline-flex items-center gap-1 whitespace-nowrap">
+        <span>● ${escapeHtml(curLabel)} (Đang mở)</span>
+      </span>
+    </div>
+    <span class="tc-cb-batch-sep" aria-hidden="true"></span>
+    <div class="tc-cb-batch-group">
+      <span class="tc-cb-batch-label">Đợt cũ (Lịch sử):</span>
+      ${histPillsHtml}
+    </div>
     <button
       type="button"
       onclick="openFinanceForBatch('${escapeAttr(cls)}', '${escapeAttr(curLabel)}', '')"
       title="Xem toàn bộ giao dịch Thu - Chi thuộc ${escapeAttr(curLabel)} của lớp ${escapeAttr(cls)}"
-      class="ml-auto px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-300 font-extrabold text-[11px] transition cursor-pointer inline-flex items-center gap-1"
+      class="tc-cb-finance-link"
     >
+      <i data-lucide="wallet" class="w-3.5 h-3.5 shrink-0"></i>
       <span>Giao dịch Thu - Chi ${escapeHtml(curLabel)} ↗</span>
     </button>
   `;
   bar.classList.remove('hidden');
+  if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
 }
 
 function getFilteredPendingRequestsForFinance() {
@@ -11063,6 +11213,122 @@ function formatDisplayDateTime(rawDate) {
   }
 
   return { time: '', date: str, formatted: str };
+}
+
+function isSepayPaymentRequest(req) {
+  if (!req || typeof req !== 'object') return false;
+  const idStr = String(req.id || '').trim();
+  if (/^YC_(?:SEPAY|STK_SEPAY)_/i.test(idStr)) return true;
+  if (Boolean(req.bankVerified) || Boolean(req.sepayReceivedAt)) return true;
+  return /SePay|Chuyển khoản STK|Đã ghi nhận.*STK/i.test(`${req.payerName || ''} ${req.note || ''}`);
+}
+
+function formatCompactSepayTs(rawTs) {
+  const dt = formatDisplayDateTime(rawTs);
+  if (!dt.date && !dt.time) return String(rawTs || '').trim();
+  const shortDayMonth = dt.date ? dt.date.replace(/\/\d{4}$/, '') : '';
+  if (dt.time && shortDayMonth) return `${dt.time} • ${shortDayMonth}`;
+  if (dt.time) return dt.time;
+  return formatCompactDateVN(dt.date || rawTs);
+}
+
+function resolveTransactionTimestamps(tx, stateObj = appState) {
+  const empty = {
+    isSepayTx: false,
+    isSepayAutoApproved: false,
+    sepayReceivedAt: '',
+    approvedAt: '',
+    isManualApproval: false
+  };
+  if (!tx || typeof tx !== 'object') return empty;
+  const targetState = stateObj || appState;
+  const editedMap = typeof getEditedTxOverridesMap === 'function' ? getEditedTxOverridesMap(targetState) : {};
+  const ov = tx.id ? editedMap[tx.id] || null : null;
+
+  const tid = String(tx.id || '').trim();
+  const sourceReqId = String(tx.sourceRequestId || ov?.sourceRequestId || '').trim();
+  const rawSuffix =
+    String(tx.sepayRefKey || ov?.sepayRefKey || '').trim() ||
+    tid.replace(/^(?:GD_SEPAY_|GD_|SEPAY_)+/i, '').trim();
+
+  const reqs = Array.isArray(targetState?.paymentRequests) ? targetState.paymentRequests : [];
+  const matchedReq =
+    (sourceReqId && reqs.find(r => r && String(r.id || '').trim() === sourceReqId)) ||
+    (rawSuffix &&
+      reqs.find(r => {
+        if (!r) return false;
+        const rid = String(r.id || '').trim();
+        const rSuf = rid.replace(/^(?:YC_STK_SEPAY_|YC_SEPAY_|YC_STK_|YC_)+/i, '').trim();
+        return rSuf && rSuf === rawSuffix;
+      })) ||
+    null;
+
+  const isSepayByMeta = Boolean(
+    tx.sepayReceivedAt ||
+      ov?.sepayReceivedAt ||
+      /^(?:GD_SEPAY_|SEPAY_)/i.test(tid) ||
+      /Chuyển khoản STK \(Tự động\)/i.test(String(tx.method || ov?.method || '')) ||
+      /SePay/i.test(`${tx.createdBy || ''} ${tx.description || ''}`) ||
+      (matchedReq && isSepayPaymentRequest(matchedReq))
+  );
+
+  if (!isSepayByMeta) {
+    return {
+      isSepayTx: false,
+      isSepayAutoApproved: false,
+      sepayReceivedAt: '',
+      approvedAt: String(tx.approvedAt || ov?.approvedAt || '').trim(),
+      isManualApproval: /Quản lý/i.test(String(tx.createdBy || ''))
+    };
+  }
+
+  const sepayReceivedAt = String(
+    tx.sepayReceivedAt ||
+      ov?.sepayReceivedAt ||
+      matchedReq?.sepayReceivedAt ||
+      (matchedReq && isSepayPaymentRequest(matchedReq) ? matchedReq.submittedAt : '') ||
+      ov?.origDate ||
+      tx.date ||
+      ''
+  ).trim();
+
+  const explicitApprovedAt = String(
+    tx.approvedAt ||
+      ov?.approvedAt ||
+      (matchedReq && matchedReq.status === 'Đã duyệt' ? matchedReq.reviewedAt : '') ||
+      ''
+  ).trim();
+
+  const isManualApproval = Boolean(
+    tx.approvalMode === 'manual' ||
+      ov?.approvalMode === 'manual' ||
+      /Quản lý\s*\(Duyệt/i.test(String(tx.createdBy || '')) ||
+      (Boolean(sourceReqId) && !/^GD_SEPAY_/i.test(tid)) ||
+      (Boolean(explicitApprovedAt) &&
+        Boolean(sepayReceivedAt) &&
+        explicitApprovedAt !== sepayReceivedAt &&
+        !/Tự động/i.test(String(tx.createdBy || '')))
+  );
+
+  const isAutoApprovedLegacy = Boolean(
+    !explicitApprovedAt &&
+      tx.type === 'Thu' &&
+      (tx.studentCode || tx.studentRecordId) &&
+      (/Tự động từ STK \(SePay\)/i.test(String(tx.createdBy || '')) ||
+        /Chuyển khoản STK \(Tự động\)/i.test(String(tx.method || ''))) &&
+      sepayReceivedAt
+  );
+
+  const approvedAt = explicitApprovedAt || (isAutoApprovedLegacy ? sepayReceivedAt : '');
+  const isSepayAutoApproved = Boolean(isSepayByMeta && sepayReceivedAt && approvedAt);
+
+  return {
+    isSepayTx: true,
+    isSepayAutoApproved,
+    sepayReceivedAt,
+    approvedAt,
+    isManualApproval
+  };
 }
 
 function parseTransactionTimestamp(tx) {
@@ -11393,7 +11659,9 @@ function renderAdminTransactions() {
   const pendingRowsHtml = pendingList
     .map((req, pIdx) => {
       const stt = pIdx + 1;
-      const reqDt = formatDisplayDateTime(req.submittedAt);
+      const reqRawTime = req.sepayReceivedAt || req.submittedAt;
+      const reqDt = formatDisplayDateTime(reqRawTime);
+      const isSepayPending = isSepayPaymentRequest(req);
       const rowKey = 'REQ::' + req.id;
       const isSelected = selectedFinanceItemIds.has(rowKey);
       const isTestReq = isSimulatedBankTestItem(req);
@@ -11408,7 +11676,7 @@ function renderAdminTransactions() {
       const cleanNote = isTestReq ? stripRedundantTestPrefix(req.note) : req.note;
       const shortReqId = formatCompactTxId(req.id);
       const quickSub = cleanNote
-        ? String(cleanNote).replace(/^\[STK[^\]]*\]\s*/i, '').slice(0, 65)
+        ? String(cleanNote).replace(/^\[STK[^\]]*\]\s*/i, '').trim()
         : `Phụ huynh xác nhận CK (${req.payerName || 'Phụ huynh'})`;
 
       return `
@@ -11432,7 +11700,12 @@ function renderAdminTransactions() {
           <td class="py-1.5 px-2 whitespace-nowrap align-middle">
             <div class="tabular-nums font-extrabold text-xs text-amber-900 dark:text-amber-200" title="${escapeAttr(req.id)}">${escapeHtml(shortReqId)}</div>
             ${
-              reqDt.time
+              isSepayPending && reqRawTime
+                ? `<div class="tc-tx-ts-line tc-tx-ts-sepay" title="${escapeAttr('Nhận CK (SePay): ' + (reqDt.formatted || reqRawTime))}">
+                    <span class="tc-tx-ts-tag">CK</span>
+                    <span>${escapeHtml(formatCompactSepayTs(reqRawTime))}</span>
+                  </div>`
+                : reqDt.time
                 ? `<div class="text-[10px] font-bold text-amber-700 dark:text-amber-400 mt-0.5 flex items-center gap-0.5">
                     <span>${escapeHtml(reqDt.time.slice(0, 5))}</span>
                     <span class="text-slate-400 font-normal">•</span>
@@ -11454,19 +11727,19 @@ function renderAdminTransactions() {
           <td class="py-1.5 px-1.5 align-middle">
             ${renderLinkedStudentBatchCellHtml(reqBatchInfo, true, isTestReq)}
           </td>
-          <td class="py-1.5 px-2 align-middle">
-            <div class="space-y-0.5 max-w-[210px]">
-              <div class="flex flex-wrap items-center gap-1">
+          <td class="py-1.5 px-2 align-middle tc-fin-desc-cell">
+            <div class="tc-fin-desc-wrap w-full min-w-0 space-y-0.5">
+              <div class="tc-fin-desc-line">
                 ${
                   isDraftReq
-                    ? `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-amber-200 text-amber-950 border border-amber-400 font-extrabold text-[10px] whitespace-nowrap"><span>Nháp</span></span>`
+                    ? `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-amber-200 text-amber-950 border border-amber-400 font-extrabold text-[10px] shrink-0 whitespace-nowrap"><span>Nháp</span></span>`
                     : ''
                 }
-                <span class="font-extrabold text-xs text-slate-900 truncate">${escapeHtml(req.payerName || 'Phụ huynh CK')}</span>
+                <span class="tc-fin-desc-text font-extrabold text-xs text-slate-900" title="${escapeAttr(req.payerName || 'Phụ huynh CK')}">${escapeHtml(req.payerName || 'Phụ huynh CK')}</span>
               </div>
-              <div class="text-[10px] text-slate-600 truncate flex items-center gap-1">
-                <span class="truncate">${escapeHtml(quickSub)}</span>
-                <span class="text-[10px] font-extrabold text-indigo-700 dark:text-indigo-300 shrink-0">Xem ↗</span>
+              <div class="tc-fin-desc-line text-[10px] text-slate-600">
+                <span class="tc-fin-desc-text" title="${escapeAttr(quickSub)}">${escapeHtml(quickSub)}</span>
+                <span class="text-[10px] font-extrabold text-indigo-700 dark:text-indigo-300 shrink-0 whitespace-nowrap">Xem ↗</span>
               </div>
             </div>
           </td>
@@ -11542,7 +11815,10 @@ function renderAdminTransactions() {
   const txRowsHtml = list
     .map((t, tIdx) => {
       const stt = pendingList.length + tIdx + 1;
-      const dt = formatDisplayDateTime(t.date);
+      const tsInfo = resolveTransactionTimestamps(t, appState);
+      const dt = formatDisplayDateTime(tsInfo.sepayReceivedAt || t.date);
+      const sepayRecvFull = tsInfo.sepayReceivedAt ? formatDisplayDateTime(tsInfo.sepayReceivedAt).formatted || tsInfo.sepayReceivedAt : '';
+      const approvedFull = tsInfo.approvedAt ? formatDisplayDateTime(tsInfo.approvedAt).formatted || tsInfo.approvedAt : '';
       const isSelected = selectedFinanceItemIds.has(t.id);
       const isIncome = t.type === 'Thu';
       const isTestTx = isSimulatedBankTestItem(t);
@@ -11591,7 +11867,16 @@ function renderAdminTransactions() {
           <td class="py-1.5 px-2 whitespace-nowrap align-middle">
             <div class="tabular-nums font-extrabold text-xs text-slate-800 dark:text-slate-100" title="Mã đầy đủ: ${escapeAttr(t.id)}">${escapeHtml(compact.shortId)}</div>
             ${
-              dt.time
+              tsInfo.isSepayAutoApproved
+                ? `<div class="tc-tx-ts-line tc-tx-ts-sepay" title="${escapeAttr('Nhận CK (SePay): ' + sepayRecvFull)}">
+                    <span class="tc-tx-ts-tag">CK</span>
+                    <span>${escapeHtml(formatCompactSepayTs(tsInfo.sepayReceivedAt))}</span>
+                  </div>
+                  <div class="tc-tx-ts-line tc-tx-ts-approved" title="${escapeAttr((tsInfo.isManualApproval ? 'Bấm duyệt lúc: ' : 'Duyệt tự động lúc: ') + approvedFull)}">
+                    <span class="tc-tx-ts-tag">Duyệt</span>
+                    <span>${escapeHtml(formatCompactSepayTs(tsInfo.approvedAt))}</span>
+                  </div>`
+                : dt.time
                 ? `<div class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 mt-0.5 flex items-center gap-0.5">
                     <span>${escapeHtml(dt.time.slice(0, 5))}</span>
                     <span class="text-slate-400 font-normal">•</span>
@@ -11641,39 +11926,39 @@ function renderAdminTransactions() {
           <td class="py-1.5 px-1.5 align-middle">
             ${renderLinkedStudentBatchCellHtml(compact.batchInfo, isIncome, isTestTx)}
           </td>
-          <td class="py-1.5 px-2 align-middle">
-            <div class="space-y-0.5 max-w-[210px]">
-              <div class="flex flex-wrap items-center gap-1">
+          <td class="py-1.5 px-2 align-middle tc-fin-desc-cell">
+            <div class="tc-fin-desc-wrap w-full min-w-0 space-y-0.5">
+              <div class="tc-fin-desc-line">
                 ${
                   isTestTx
-                    ? `<span class="inline-flex items-center gap-0.5 px-1 py-0.2 rounded bg-amber-200/80 text-amber-950 border border-amber-400 text-[10px] font-extrabold"><span>Test</span></span>`
+                    ? `<span class="inline-flex items-center gap-0.5 px-1 py-0.2 rounded bg-amber-200/80 text-amber-950 border border-amber-400 text-[10px] font-extrabold shrink-0 whitespace-nowrap"><span>Test</span></span>`
                     : ''
                 }
                 ${
                   isExcludedTx
-                    ? `<span class="inline-flex items-center gap-0.5 px-1 py-0.2 rounded bg-slate-200 text-slate-800 border border-slate-400 text-[10px] font-extrabold"><span>${escapeHtml(
+                    ? `<span class="inline-flex items-center gap-0.5 px-1 py-0.2 rounded bg-slate-200 text-slate-800 border border-slate-400 text-[10px] font-extrabold shrink-0 whitespace-nowrap"><span>${escapeHtml(
                         txTagLabel === 'Không ghi nhận hệ thống' ? 'K.Ghi nhận' : txTagLabel || 'K.Ghi nhận'
                       )}</span></span>`
                     : txTagLabel
-                    ? `<span class="inline-flex items-center gap-0.5 px-1 py-0.2 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-extrabold"><span>${escapeHtml(
+                    ? `<span class="inline-flex items-center gap-0.5 px-1 py-0.2 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-extrabold shrink-0 whitespace-nowrap"><span>${escapeHtml(
                         txTagLabel
                       )}</span></span>`
                     : ''
                 }
                 ${
                   isDraftTx
-                    ? `<span class="inline-flex items-center gap-0.5 px-1 py-0.2 rounded bg-amber-200/90 text-amber-950 border border-amber-400 text-[10px] font-extrabold"><span>Nháp</span></span>`
+                    ? `<span class="inline-flex items-center gap-0.5 px-1 py-0.2 rounded bg-amber-200/90 text-amber-950 border border-amber-400 text-[10px] font-extrabold shrink-0 whitespace-nowrap"><span>Nháp</span></span>`
                     : ''
                 }
-                <span class="text-slate-900 font-extrabold text-xs leading-snug truncate ${
+                <span class="tc-fin-desc-text text-slate-900 font-extrabold text-xs leading-snug ${
                   isExcludedTx ? 'line-through text-slate-500' : ''
-                }" title="${escapeAttr(compact.rawDesc || compact.headline)}">
+                }" title="${escapeAttr(compact.rawDesc || compact.tableDescLine || compact.headline)}">
                   ${escapeHtml(compact.tableDescLine || compact.headline)}
                 </span>
               </div>
-              <div class="text-[10px] text-slate-500 font-medium truncate flex items-center gap-1">
-                <span class="truncate">${escapeHtml(compact.subline)}</span>
-                <span class="text-[10px] font-extrabold text-indigo-700 dark:text-indigo-300 shrink-0">Xem ↗</span>
+              <div class="tc-fin-desc-line text-[10px] text-slate-500 font-medium">
+                <span class="tc-fin-desc-text" title="${escapeAttr(compact.subline)}">${escapeHtml(compact.subline)}</span>
+                <span class="text-[10px] font-extrabold text-indigo-700 dark:text-indigo-300 shrink-0 whitespace-nowrap">Xem ↗</span>
               </div>
             </div>
           </td>
@@ -11906,6 +12191,13 @@ function recordEditedTransactionOverride(stateObj, oldTx, updatedTx) {
   const origDesc = prevEntry.origDesc || String(oldTx?.description || updatedTx.description || '');
   const origAmount = prevEntry.origAmount !== undefined ? prevEntry.origAmount : Number(oldTx?.amount || updatedTx.amount || 0);
   const origDate = prevEntry.origDate || String(oldTx?.date || updatedTx.date || '');
+  const isUserDateEdit = Boolean(
+    prevEntry.isUserDateEdit ||
+      (oldTx &&
+        updatedTx &&
+        oldTx !== updatedTx &&
+        String(oldTx.date || '').trim() !== String(updatedTx.date || '').trim())
+  );
   map[updatedTx.id] = {
     id: updatedTx.id,
     date: updatedTx.date,
@@ -11923,6 +12215,12 @@ function recordEditedTransactionOverride(stateObj, oldTx, updatedTx) {
     method: updatedTx.method || 'Chuyển khoản',
     isExcluded: Boolean(updatedTx.isExcluded),
     customTag: String(updatedTx.customTag || ''),
+    sepayReceivedAt: String(updatedTx.sepayReceivedAt || prevEntry.sepayReceivedAt || ''),
+    approvedAt: String(updatedTx.approvedAt || prevEntry.approvedAt || ''),
+    approvalMode: String(updatedTx.approvalMode || prevEntry.approvalMode || ''),
+    sourceRequestId: String(updatedTx.sourceRequestId || prevEntry.sourceRequestId || ''),
+    sepayRefKey: String(updatedTx.sepayRefKey || prevEntry.sepayRefKey || ''),
+    isUserDateEdit,
     origDesc,
     origAmount,
     origDate,
@@ -12543,8 +12841,13 @@ function openTransactionDetailModal(itemKey) {
               <span class="tabular-nums font-bold text-slate-800 break-all">${escapeHtml(req.id)}</span>
             </div>
             <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-              <span class="tc-detail-label">Thời gian gửi</span>
-              <span class="font-bold text-slate-800">${escapeHtml(req.submittedAt || 'Vừa gửi')}</span>
+              <span class="tc-detail-label">${isSepayPaymentRequest(req) ? 'Ngày giờ nhận CK (SePay)' : 'Thời gian gửi'}</span>
+              <span class="font-bold text-slate-800 tabular-nums">${escapeHtml(
+                formatDisplayDateTime(req.sepayReceivedAt || req.submittedAt).formatted ||
+                  req.sepayReceivedAt ||
+                  req.submittedAt ||
+                  'Vừa gửi'
+              )}</span>
             </div>
           </div>
           ${
@@ -12744,6 +13047,9 @@ function openTransactionDetailModal(itemKey) {
   const isExcludedTx = !isTestTx && isTransactionExcludedFromSystem(tx);
   const txTagLabel = getTransactionTagLabel(tx);
   const compact = buildCompactTransactionInfo(tx, appState);
+  const tsInfo = resolveTransactionTimestamps(tx, appState);
+  const sepayRecvFullDt = tsInfo.sepayReceivedAt ? formatDisplayDateTime(tsInfo.sepayReceivedAt) : null;
+  const approvedFullDt = tsInfo.approvedAt ? formatDisplayDateTime(tsInfo.approvedAt) : null;
 
   if (headerEl) {
     headerEl.className = `${
@@ -12810,10 +13116,32 @@ function openTransactionDetailModal(itemKey) {
             <span class="tabular-nums font-bold text-slate-800 break-all">${escapeHtml(tx.id)}</span>
           </div>
           <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-            <span class="tc-detail-label">Ngày &amp; Phương thức</span>
-            <span class="font-bold text-slate-800">${escapeHtml(tx.date || '---')} • ${escapeHtml(tx.method || 'Chuyển khoản')}</span>
+            <span class="tc-detail-label">${tsInfo.isSepayAutoApproved ? 'Phương thức' : 'Ngày &amp; Phương thức'}</span>
+            <span class="font-bold text-slate-800">${
+              tsInfo.isSepayAutoApproved
+                ? escapeHtml(tx.method || 'Chuyển khoản STK (Tự động)')
+                : `${escapeHtml(formatDisplayDateTime(tsInfo.sepayReceivedAt || tx.date).formatted || tx.date || '---')} • ${escapeHtml(tx.method || 'Chuyển khoản')}`
+            }</span>
           </div>
         </div>
+        ${
+          tsInfo.isSepayAutoApproved
+            ? `<div class="tc-detail-ts-grid text-xs">
+                <div class="tc-detail-ts-sepay">
+                  <span class="tc-detail-label">Ngày giờ nhận CK (SePay)</span>
+                  <span class="tabular-nums font-extrabold text-blue-900 dark:text-blue-200">${escapeHtml(
+                    sepayRecvFullDt?.formatted || tsInfo.sepayReceivedAt
+                  )}</span>
+                </div>
+                <div class="tc-detail-ts-approved">
+                  <span class="tc-detail-label">${tsInfo.isManualApproval ? 'Ngày giờ bấm duyệt' : 'Ngày giờ duyệt tự động'}</span>
+                  <span class="tabular-nums font-extrabold text-emerald-900 dark:text-emerald-200">${escapeHtml(
+                    approvedFullDt?.formatted || tsInfo.approvedAt
+                  )}</span>
+                </div>
+              </div>`
+            : ''
+        }
 
         <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -13550,6 +13878,7 @@ async function handleQuickAssignStudentToTx(txId, explicitStuId = '') {
     );
 
   const oldTxCopy = { ...tx };
+  const prevTsInfo = resolveTransactionTimestamps(tx, appState);
 
   // 1. Cập nhật mã học sinh, họ tên, lớp & đợt học phí đích (Lớp học hiện tại hoặc Lịch sử cũ) vào giao dịch
   tx.studentRecordId = student.id || '';
@@ -13562,6 +13891,11 @@ async function handleQuickAssignStudentToTx(txId, explicitStuId = '') {
   if (targetBatchObj.periodLabel) tx.period = targetBatchObj.periodLabel;
   if (!tx.category || tx.category === 'Khác') {
     tx.category = 'Thu học phí';
+  }
+  if (prevTsInfo.isSepayTx && !prevTsInfo.approvedAt) {
+    tx.sepayReceivedAt = prevTsInfo.sepayReceivedAt || tx.sepayReceivedAt || tx.date || '';
+    tx.approvedAt = getCurrentDateTimeSecondsString();
+    tx.approvalMode = 'manual';
   }
 
   // 2. Đồng bộ trạng thái học phí vào đúng đợt đích (Lớp học hiện tại hoặc Lịch sử cũ)
@@ -13590,7 +13924,7 @@ async function handleQuickAssignStudentToTx(txId, explicitStuId = '') {
     );
     if (matchedReq) {
       matchedReq.status = 'Đã duyệt';
-      matchedReq.reviewedAt = txDateStr;
+      matchedReq.reviewedAt = tx.approvedAt || getCurrentDateTimeSecondsString();
     }
   }
 
@@ -15040,9 +15374,16 @@ function saveTransactionForm(event) {
         const pPart = targetBatchObj.periodLabel ? `${batchLabel} (${targetBatchObj.periodLabel})` : batchLabel;
         finalDesc = `Thu học phí ${pPart} - ${studentCode ? `${studentCode} ` : ''}${matchedStu.fullName}`.trim();
       }
+      const prevEditedOv = getEditedTxOverridesMap(appState)[oldTx.id] || {};
+      const preservedDate =
+        oldTx.date &&
+        String(oldTx.date).length > 10 &&
+        String(oldTx.date).startsWith(date)
+          ? oldTx.date
+          : date;
       const updatedTx = {
         ...oldTx,
-        date,
+        date: preservedDate,
         type,
         category,
         amount,
@@ -15057,7 +15398,12 @@ function saveTransactionForm(event) {
         batchTargetType: targetBatchObj.targetType,
         method,
         isExcluded,
-        customTag: isExcluded ? (customTag || 'Không ghi nhận hệ thống') : customTag
+        customTag: isExcluded ? (customTag || 'Không ghi nhận hệ thống') : customTag,
+        sepayReceivedAt: oldTx.sepayReceivedAt || prevEditedOv.sepayReceivedAt || '',
+        approvedAt: oldTx.approvedAt || prevEditedOv.approvedAt || '',
+        approvalMode: oldTx.approvalMode || prevEditedOv.approvalMode || '',
+        sourceRequestId: oldTx.sourceRequestId || prevEditedOv.sourceRequestId || '',
+        sepayRefKey: oldTx.sepayRefKey || prevEditedOv.sepayRefKey || ''
       };
       appState.transactions[existingIdx] = updatedTx;
       setTransactionExcludedInState(updatedTx, isExcluded, customTag, appState);
@@ -16086,17 +16432,36 @@ function reconcileSepaySheetTransactions(state, rawClassSheets) {
       GD_1792934741181: '2026-10-25 20:25:41',
       GD_1792934740649: '2026-10-25 20:25:40'
     };
-    const editedOverridesForDate = getEditedTxOverridesMap(state);
+    const editedOverridesForDate = { ...getEditedTxOverridesMap(state) };
+    let editedOverridesDateMutated = false;
     for (const tx of state.transactions) {
       if (!tx) continue;
       const tid = String(tx.id || '');
-      if (editedOverridesForDate[tid] && editedOverridesForDate[tid].date !== undefined) continue;
+      const ovDate = editedOverridesForDate[tid];
       const cleanTid = tid.replace(/^GD_SEPAY_/, '').replace(/^GD_/, '');
-      if (sepayRefDateMap[cleanTid] && String(tx.date || '') !== sepayRefDateMap[cleanTid]) {
-        tx.date = sepayRefDateMap[cleanTid];
-      } else if (manualFixedTimeByTxId[tid] && (String(tx.date || '').length <= 10 || tx.date === '2026-10-25 20:40:14')) {
+      const refKey = String(tx.sepayRefKey || ovDate?.sepayRefKey || '').trim();
+      const matchedSepayDate = sepayRefDateMap[cleanTid] || (refKey && sepayRefDateMap[refKey]) || '';
+      if (matchedSepayDate) {
+        if (tx.sepayReceivedAt !== matchedSepayDate) {
+          tx.sepayReceivedAt = matchedSepayDate;
+          if (ovDate) {
+            editedOverridesForDate[tid] = { ...ovDate, sepayReceivedAt: matchedSepayDate };
+            editedOverridesDateMutated = true;
+          }
+        }
+        if ((!ovDate || !ovDate.isUserDateEdit) && String(tx.date || '') !== matchedSepayDate) {
+          tx.date = matchedSepayDate;
+        }
+      } else if (
+        (!ovDate || !ovDate.isUserDateEdit) &&
+        manualFixedTimeByTxId[tid] &&
+        (String(tx.date || '').length <= 10 || tx.date === '2026-10-25 20:40:14')
+      ) {
         tx.date = manualFixedTimeByTxId[tid];
       }
+    }
+    if (editedOverridesDateMutated) {
+      saveEditedTxOverridesMap(editedOverridesForDate, state);
     }
 
     const pairedTxIds = new Set();
@@ -16189,6 +16554,42 @@ function reconcileSepaySheetTransactions(state, rawClassSheets) {
         return rid === `YC_SEPAY_${cleanKey}` || rid === `YC_STK_${cleanKey}` || rid === `YC_STK_SEPAY_${cleanKey}`;
       });
       if (matchedExistingReq) {
+        const exactRecvForReq = rawDateCell || alertTime;
+        if (exactRecvForReq && (!matchedExistingReq.sepayReceivedAt || (rawDateCell && rawDateCell.length > 10 && matchedExistingReq.sepayReceivedAt !== rawDateCell))) {
+          matchedExistingReq.sepayReceivedAt = exactRecvForReq;
+          reconciledAny = true;
+        }
+        if (matchedExistingReq.status === 'Đã duyệt' && rawDateCell && rawDateCell.length > 10 && Array.isArray(state.transactions)) {
+          const ovMapReq = { ...getEditedTxOverridesMap(state) };
+          let ovMapReqChanged = false;
+          state.transactions.forEach(t => {
+            if (!t) return;
+            const tOv = ovMapReq[t.id];
+            const linkedByReq =
+              t.sourceRequestId === matchedExistingReq.id ||
+              tOv?.sourceRequestId === matchedExistingReq.id ||
+              t.sepayRefKey === cleanKey ||
+              tOv?.sepayRefKey === cleanKey;
+            if (!linkedByReq) return;
+            if (t.sepayReceivedAt !== rawDateCell) {
+              t.sepayReceivedAt = rawDateCell;
+              reconciledAny = true;
+            }
+            if ((!tOv || !tOv.isUserDateEdit) && String(t.date || '') !== rawDateCell) {
+              t.date = rawDateCell;
+              reconciledAny = true;
+            }
+            if (tOv && tOv.sepayReceivedAt !== rawDateCell) {
+              ovMapReq[t.id] = {
+                ...tOv,
+                sepayReceivedAt: rawDateCell,
+                ...(!tOv.isUserDateEdit ? { date: rawDateCell } : {})
+              };
+              ovMapReqChanged = true;
+            }
+          });
+          if (ovMapReqChanged) saveEditedTxOverridesMap(ovMapReq, state);
+        }
         if (!isDraftSepayAcc) {
           if (matchedExistingReq.isDraftBank) {
             matchedExistingReq.isDraftBank = false;
@@ -16256,13 +16657,24 @@ function reconcileSepaySheetTransactions(state, rawClassSheets) {
           if (rawRefCell) processedSepaySet.add(rawRefCell);
           processedSetMutated = true;
         }
-        if (
-          (!existingOv || existingOv.date === undefined) &&
-          rawDateCell &&
-          rawDateCell.length > 10 &&
-          String(existingMatchedTx.date || '') !== rawDateCell
-        ) {
-          existingMatchedTx.date = rawDateCell;
+        if (rawDateCell && rawDateCell.length > 10) {
+          if (existingMatchedTx.sepayReceivedAt !== rawDateCell) {
+            existingMatchedTx.sepayReceivedAt = rawDateCell;
+          }
+          if ((!existingOv || !existingOv.isUserDateEdit) && String(existingMatchedTx.date || '') !== rawDateCell) {
+            existingMatchedTx.date = rawDateCell;
+          }
+          if (existingOv && existingOv.sepayReceivedAt !== rawDateCell) {
+            const nextOvMap = { ...editedOverrides };
+            nextOvMap[existingTxIdStr] = {
+              ...existingOv,
+              sepayReceivedAt: rawDateCell,
+              ...(!existingOv.isUserDateEdit ? { date: rawDateCell } : {})
+            };
+            saveEditedTxOverridesMap(nextOvMap, state);
+          }
+        } else if (!existingMatchedTx.sepayReceivedAt && existingMatchedTx.date) {
+          existingMatchedTx.sepayReceivedAt = existingMatchedTx.date;
         }
         if (isDraftSepayAcc) {
           if (!isDraftBankTransaction(existingMatchedTx, state)) {
@@ -16332,9 +16744,11 @@ function reconcileSepaySheetTransactions(state, rawClassSheets) {
             recordExactSmallAmount(state, sepayTxId, matchedStu.studentCode, amount);
           }
           if (autoApproveOn) {
+            const sepayRecvTime = rawDateCell || alertTime || txDateOnly;
+            const autoApprovedTime = getCurrentDateTimeSecondsString();
             matchedStu.status = 'Đã hoàn thành';
-            matchedStu.updatedAt = alertTime;
-            matchedStu.note = `${draftDescPrefix}Đã CK thành công vào STK (SePay): +${formatCurrency(amount)} (${alertTime})`;
+            matchedStu.updatedAt = autoApprovedTime;
+            matchedStu.note = `${draftDescPrefix}Đã CK thành công vào STK (SePay): +${formatCurrency(amount)} (${sepayRecvTime})`;
 
             let updatedPending = false;
             state.paymentRequests.forEach(req => {
@@ -16347,7 +16761,8 @@ function reconcileSepaySheetTransactions(state, rawClassSheets) {
               ) {
                 req.status = 'Đã duyệt';
                 req.bankVerified = true;
-                req.reviewedAt = alertTime;
+                req.sepayReceivedAt = req.sepayReceivedAt || sepayRecvTime;
+                req.reviewedAt = autoApprovedTime;
                 if (matchedBatchLabel && !req.batchLabel) req.batchLabel = matchedBatchLabel;
                 req.note = `${req.note ? req.note + ' • ' : ''}${draftDescPrefix}SePay đã ghi nhận +${formatCurrency(amount)} & duyệt tự động`;
                 updatedPending = true;
@@ -16358,7 +16773,8 @@ function reconcileSepaySheetTransactions(state, rawClassSheets) {
               if (amount < 20000) recordExactSmallAmount(state, autoReqId, matchedStu.studentCode, amount);
               state.paymentRequests.unshift({
                 id: autoReqId,
-                submittedAt: alertTime,
+                submittedAt: sepayRecvTime,
+                sepayReceivedAt: sepayRecvTime,
                 studentRecordId: matchedStu.id,
                 studentCode: matchedStu.studentCode,
                 studentName: matchedStu.fullName,
@@ -16373,13 +16789,17 @@ function reconcileSepaySheetTransactions(state, rawClassSheets) {
                 bankVerified: true,
                 isDraftBank: isDraftSepayAcc,
                 status: 'Đã duyệt',
-                reviewedAt: alertTime
+                reviewedAt: autoApprovedTime
               });
             }
 
-            state.transactions.unshift({
+            const newAutoSepayTx = {
               id: sepayTxId,
-              date: rawDateCell || txDateOnly,
+              date: sepayRecvTime,
+              sepayReceivedAt: sepayRecvTime,
+              approvedAt: autoApprovedTime,
+              approvalMode: 'auto',
+              sepayRefKey: cleanKey,
               type: 'Thu',
               category: 'Thu học phí',
               amount,
@@ -16389,12 +16809,15 @@ function reconcileSepaySheetTransactions(state, rawClassSheets) {
               method: txMethodLabel,
               receiptUrl: matchedStu.receiptUrl || '',
               createdBy: 'Tự động từ STK (SePay)'
-            });
+            };
+            state.transactions.unshift(newAutoSepayTx);
+            recordEditedTransactionOverride(state, newAutoSepayTx, newAutoSepayTx);
           } else {
+            const sepayPendingRecvTime = rawDateCell || alertTime;
             if (matchedStu.status !== 'Đã hoàn thành') {
               matchedStu.status = 'Chờ duyệt';
             }
-            matchedStu.updatedAt = alertTime;
+            matchedStu.updatedAt = sepayPendingRecvTime;
             matchedStu.note = `${draftDescPrefix}SePay đã ghi nhận +${formatCurrency(amount)} vào STK - Chờ Quản lý duyệt`;
 
             let updatedPending = false;
@@ -16407,6 +16830,7 @@ function reconcileSepaySheetTransactions(state, rawClassSheets) {
                   String(req.studentCode || '').toUpperCase() === String(matchedStu.studentCode || '').toUpperCase())
               ) {
                 req.bankVerified = true;
+                req.sepayReceivedAt = sepayPendingRecvTime || req.sepayReceivedAt || '';
                 if (isDraftSepayAcc) req.isDraftBank = true;
                 if (matchedBatchLabel && !req.batchLabel) req.batchLabel = matchedBatchLabel;
                 if (!String(req.note || '').includes('SePay đã ghi nhận')) {
@@ -16420,7 +16844,8 @@ function reconcileSepaySheetTransactions(state, rawClassSheets) {
               if (amount < 20000) recordExactSmallAmount(state, autoReqId, matchedStu.studentCode, amount);
               state.paymentRequests.unshift({
                 id: autoReqId,
-                submittedAt: alertTime,
+                submittedAt: sepayPendingRecvTime,
+                sepayReceivedAt: sepayPendingRecvTime,
                 studentRecordId: matchedStu.id,
                 studentCode: matchedStu.studentCode,
                 studentName: matchedStu.fullName,
@@ -16447,6 +16872,9 @@ function reconcileSepaySheetTransactions(state, rawClassSheets) {
       state.transactions.unshift({
         id: sepayTxId,
         date: rawDateCell || txDateOnly,
+        sepayReceivedAt: rawDateCell || txDateOnly,
+        approvedAt: '',
+        sepayRefKey: cleanKey,
         type: isOut ? 'Chi' : 'Thu',
         category: isOut ? 'Khác' : 'Thu học phí',
         amount,
@@ -16629,16 +17057,36 @@ function ingestNewSepayOnlyFromServerData(serverData) {
       const isOlderThanCutoff = Boolean(latestCutoff && isTxDateOlderThanAction(txDateStr, latestCutoff));
 
       let resolvedBatchLabel = formatBatchDisplayLabel(stx.batchLabel || '');
+      const sepayRecvStr = String(stx.sepayReceivedAt || txDateStr).trim();
+      let resolvedApprovedAt = String(stx.approvedAt || '').trim();
+      let resolvedApprovalMode = String(stx.approvalMode || '').trim();
+
       if (matchedStu && !isOlderThanCutoff && !isOut) {
         const curBatchLabel = formatBatchDisplayLabel(scheduleMap[matchedStu.className]?.batchLabel || '');
         if (!resolvedBatchLabel) resolvedBatchLabel = curBatchLabel;
         if (amt < 20000) recordExactSmallAmount(appState, tid, matchedStu.studentCode, amt);
 
         if (autoApproveOn) {
+          const matchedServerApprovedReq = Array.isArray(serverData.paymentRequests)
+            ? serverData.paymentRequests.find(
+                r =>
+                  r &&
+                  r.status === 'Đã duyệt' &&
+                  rawSuffix &&
+                  String(r.id || '').replace(/^(?:YC_STK_SEPAY_|YC_SEPAY_|YC_STK_|YC_)+/i, '').trim() === rawSuffix
+              )
+            : null;
+          const autoApprovedTime =
+            resolvedApprovedAt ||
+            String(matchedServerApprovedReq?.reviewedAt || '').trim() ||
+            getCurrentDateTimeSecondsString();
+          resolvedApprovedAt = autoApprovedTime;
+          if (!resolvedApprovalMode) resolvedApprovalMode = 'auto';
+
           matchedStu.status = 'Đã hoàn thành';
-          matchedStu.updatedAt = txDateStr.length > 10 ? txDateStr : nowStr;
+          matchedStu.updatedAt = autoApprovedTime;
           const draftPrefix = isDraftTx ? '[STK Nháp 5801434567] ' : '';
-          matchedStu.note = `${draftPrefix}Đã CK thành công vào STK (SePay): +${formatCurrency(amt)} (${matchedStu.updatedAt})`;
+          matchedStu.note = `${draftPrefix}Đã CK thành công vào STK (SePay): +${formatCurrency(amt)} (${sepayRecvStr})`;
 
           appState.paymentRequests.forEach(req => {
             if (
@@ -16650,16 +17098,21 @@ function ingestNewSepayOnlyFromServerData(serverData) {
             ) {
               req.status = 'Đã duyệt';
               req.bankVerified = true;
-              req.reviewedAt = matchedStu.updatedAt;
+              req.sepayReceivedAt = req.sepayReceivedAt || sepayRecvStr;
+              req.reviewedAt = autoApprovedTime;
               if (curBatchLabel && !req.batchLabel) req.batchLabel = curBatchLabel;
             }
           });
         }
       }
 
-      appState.transactions.unshift({
+      const newIngestedTx = {
         id: tid,
         date: txDateStr,
+        sepayReceivedAt: sepayRecvStr,
+        approvedAt: resolvedApprovedAt,
+        approvalMode: resolvedApprovalMode,
+        sepayRefKey: rawSuffix,
         type: isOut ? 'Chi' : 'Thu',
         category: stx.category || (isOut ? 'Khác' : 'Thu học phí'),
         amount: amt,
@@ -16671,7 +17124,11 @@ function ingestNewSepayOnlyFromServerData(serverData) {
           (isDraftTx ? 'Chuyển khoản STK Nháp' : 'Chuyển khoản STK (Tự động)'),
         receiptUrl: stx.receiptUrl || '',
         createdBy: stx.createdBy || 'Tự động từ STK (SePay)'
-      });
+      };
+      appState.transactions.unshift(newIngestedTx);
+      if (resolvedApprovedAt) {
+        recordEditedTransactionOverride(appState, newIngestedTx, newIngestedTx);
+      }
       changed = true;
     }
   }
@@ -16741,6 +17198,7 @@ function ingestNewSepayOnlyFromServerData(serverData) {
       appState.paymentRequests.unshift({
         id: rid,
         submittedAt: subTime,
+        sepayReceivedAt: String(rq.sepayReceivedAt || subTime).trim(),
         studentRecordId: matchedStu ? matchedStu.id : rq.studentRecordId || '',
         studentCode: matchedStu ? matchedStu.studentCode : rq.studentCode || '',
         studentName: matchedStu ? matchedStu.fullName : rq.studentName || '',
@@ -17339,6 +17797,17 @@ function getCurrentDateTimeString() {
   const hh = String(now.getHours()).padStart(2, '0'); /* taste-skill-ignore */
   const min = String(now.getMinutes()).padStart(2, '0'); /* taste-skill-ignore */
   return `${yyyy}-${mm}-${dd} ${hh}:${min}`;
+}
+
+function getCurrentDateTimeSecondsString() {
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, '0'); /* taste-skill-ignore */
+  const dd = String(now.getDate()).padStart(2, '0'); /* taste-skill-ignore */
+  const hh = String(now.getHours()).padStart(2, '0'); /* taste-skill-ignore */
+  const min = String(now.getMinutes()).padStart(2, '0'); /* taste-skill-ignore */
+  const sec = String(now.getSeconds()).padStart(2, '0'); /* taste-skill-ignore */
+  return `${yyyy}-${mm}-${dd} ${hh}:${min}:${sec}`;
 }
 
 // shortcut: xóa toàn bộ cache khi vượt 3000 chuỗi, nâng cấp sang LRU nếu dữ liệu >10.000 học sinh
@@ -20629,6 +21098,7 @@ async function deleteGradeByKey(gradeKey) {
 
   // 4. Đưa bộ lọc về Tất cả nếu đang chọn đúng Khối vừa xóa
   if (selectedClassbookGradeFilter === cleanKey) selectedClassbookGradeFilter = 'ALL';
+  if (selectedHistoryGradeFilter === cleanKey) selectedHistoryGradeFilter = 'ALL';
   if (selectedAllStuGradeFilter === cleanKey) selectedAllStuGradeFilter = 'ALL';
 
   const remainingClasses = sortClassNamesStandard(Object.keys(map));
@@ -21210,14 +21680,25 @@ function openHistoryForCurrentClass(specificHistId = '') {
   const classHists = targetCls
     ? histList.filter(h => h && String(h.className || '').trim().toLowerCase() === targetCls.toLowerCase())
     : [];
+  const exactMatch = classHists[0]?.className || '';
   const histToExpand = specificHistId || classHists[0]?.id || '';
+  if (exactMatch) {
+    if (
+      selectedHistoryGradeFilter &&
+      selectedHistoryGradeFilter !== 'ALL' &&
+      typeof getGradeCategoryForClassName === 'function' &&
+      getGradeCategoryForClassName(exactMatch) !== selectedHistoryGradeFilter
+    ) {
+      selectedHistoryGradeFilter = 'ALL';
+    }
+    collapsedHistoryClassGroups.delete(exactMatch);
+  }
   if (histToExpand) {
     expandedHistoryIds.add(histToExpand);
   }
   switchAdminTab('history');
   const filterEl = document.getElementById('history-filter-class');
   if (filterEl && targetCls) {
-    const exactMatch = classHists[0]?.className || '';
     filterEl.value = exactMatch ? exactMatch : 'ALL';
     renderAdminHistory();
   }
@@ -21229,6 +21710,77 @@ function openHistoryForCurrentClass(specificHistId = '') {
   }
 }
 
+function setHistoryGradeFilter(gradeKey) {
+  selectedHistoryGradeFilter = gradeKey || 'ALL';
+  const filterSelect = document.getElementById('history-filter-class');
+  if (filterSelect && filterSelect.value && filterSelect.value !== 'ALL' && selectedHistoryGradeFilter !== 'ALL') {
+    if (getGradeCategoryForClassName(filterSelect.value) !== selectedHistoryGradeFilter) {
+      filterSelect.value = 'ALL';
+    }
+  }
+  saveUiViewState();
+  renderAdminHistory();
+}
+
+function setHistoryClassFilter(className) {
+  const cls = String(className || 'ALL').trim() || 'ALL';
+  const filterSelect = document.getElementById('history-filter-class');
+  if (cls !== 'ALL') {
+    collapsedHistoryClassGroups.delete(cls);
+    const clsGrade = getGradeCategoryForClassName(cls);
+    if (selectedHistoryGradeFilter !== 'ALL' && clsGrade !== selectedHistoryGradeFilter) {
+      selectedHistoryGradeFilter = clsGrade;
+    }
+  }
+  if (filterSelect) {
+    if (cls !== 'ALL' && !Array.from(filterSelect.options || []).some(o => o.value === cls)) {
+      const opt = document.createElement('option');
+      opt.value = cls;
+      opt.textContent = `Lớp ${cls}`;
+      filterSelect.appendChild(opt);
+    }
+    filterSelect.value = cls;
+  }
+  saveUiViewState();
+  renderAdminHistory();
+}
+
+function handleHistoryClassFilterChange() {
+  const filterSelect = document.getElementById('history-filter-class');
+  const val = String(filterSelect?.value || 'ALL').trim() || 'ALL';
+  if (val !== 'ALL') {
+    collapsedHistoryClassGroups.delete(val);
+  }
+  saveUiViewState();
+  renderAdminHistory();
+}
+
+function toggleHistoryClassGroup(className) {
+  const cls = String(className || '').trim();
+  if (!cls) return;
+  if (collapsedHistoryClassGroups.has(cls)) {
+    collapsedHistoryClassGroups.delete(cls);
+  } else {
+    collapsedHistoryClassGroups.add(cls);
+  }
+  renderAdminHistory();
+}
+
+function toggleExpandAllHistoryForClass(className) {
+  const cls = String(className || '').trim();
+  if (!cls) return;
+  const classHists = getClassHistoryList().filter(h => h && h.className === cls);
+  if (classHists.length === 0) return;
+  const allExpanded = classHists.every(h => expandedHistoryIds.has(h.id));
+  if (allExpanded) {
+    classHists.forEach(h => expandedHistoryIds.delete(h.id));
+  } else {
+    collapsedHistoryClassGroups.delete(cls);
+    classHists.forEach(h => expandedHistoryIds.add(h.id));
+  }
+  renderAdminHistory();
+}
+
 function toggleHistoryBatchDetail(histId) {
   if (expandedHistoryIds.has(histId)) {
     expandedHistoryIds.delete(histId);
@@ -21238,369 +21790,654 @@ function toggleHistoryBatchDetail(histId) {
   renderAdminHistory();
 }
 
+function renderHistoryBatchRowHtml(hist, batchIndexInClass, totalInClass) {
+  const isExpanded = expandedHistoryIds.has(hist.id);
+  const dateRangeText =
+    hist.startDate && hist.endDate
+      ? `${formatShortDateVN(hist.startDate)} → ${formatShortDateVN(hist.endDate)}`
+      : hist.archivedAt || '';
+  const students = hist.studentsSnapshot || [];
+  const totalCount = students.length;
+  const paidStudents = students.filter(s => s.status === 'Đã hoàn thành');
+  const paidCount = paidStudents.length;
+  const paidRate = totalCount > 0 ? ((paidCount / totalCount) * 100).toFixed(1).replace('.', ',') + '%' : '0%';
+  const totalExpected = students.reduce((s, item) => s + (Number(item.tuitionFee) || 0), 0);
+  const totalCollected = paidStudents.reduce((s, item) => s + (Number(item.tuitionFee) || 0), 0);
+  const totalMissing = Math.max(0, totalExpected - totalCollected);
+
+  if (!isExpanded) {
+    return `
+      <div
+        id="history-batch-card-${escapeAttr(hist.id)}"
+        onclick="toggleHistoryBatchDetail('${escapeAttr(hist.id)}')"
+        class="tc-history-batch-row flex flex-wrap items-center justify-between gap-3 cursor-pointer"
+      >
+        <div class="flex flex-wrap items-center gap-2.5 min-w-0 flex-1">
+          <span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center font-extrabold text-[11px] tabular-nums shrink-0">
+            #${batchIndexInClass + 1}
+          </span>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 font-extrabold text-xs uppercase">
+                ${escapeHtml(hist.batchLabel || 'ĐỢT CŨ')}
+              </span>
+              <span class="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-900 font-bold text-xs">
+                ${escapeHtml(hist.periodLabel)}
+              </span>
+              <span class="text-xs font-bold ${totalMissing === 0 ? 'text-emerald-700' : 'text-amber-700'}">
+                • ${paidCount}/${totalCount} HS (${paidRate})
+              </span>
+              <span class="text-xs font-extrabold text-emerald-700 tabular-nums">
+                • Thu: ${formatCurrency(totalCollected)}
+              </span>
+              ${
+                totalMissing > 0
+                  ? `<span class="text-xs font-bold text-rose-600 tabular-nums">• Thiếu: ${formatCurrency(totalMissing)}</span>`
+                  : ''
+              }
+            </div>
+            <p class="text-xs text-slate-500 mt-1 flex items-center gap-1.5 font-medium">
+              <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+              <span>Ngày tháng: <strong>${escapeHtml(dateRangeText)}</strong></span>
+              ${totalInClass === 1 ? `<span class="text-slate-400">• Lớp ${escapeHtml(hist.className)}</span>` : ''}
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">
+          <button
+            type="button"
+            onclick="openFinanceForBatch('${escapeAttr(hist.className)}', '${escapeAttr(hist.batchLabel || '')}', '${escapeAttr(hist.id)}')"
+            title="Mở giao dịch Thu - Chi lọc đúng lớp ${escapeAttr(hist.className)} • ${escapeAttr(hist.batchLabel || 'Đợt cũ')}"
+            class="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-300 text-xs font-extrabold transition flex items-center gap-1 cursor-pointer whitespace-nowrap"
+          >
+            <i data-lucide="wallet" class="w-3.5 h-3.5"></i>
+            <span>Thu - Chi đợt này</span>
+          </button>
+          <button
+            type="button"
+            onclick="captureHistoryScheduleToClipboard('${escapeAttr(hist.id)}', this)"
+            title="Chụp hình bảng Số buổi học của đợt này lưu vào bộ nhớ tạm (chỉ việc nhấn Ctrl+V để dán)"
+            class="px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition flex items-center gap-1 cursor-pointer whitespace-nowrap"
+          >
+            <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+            <span>Chụp Số buổi học</span>
+          </button>
+          <button
+            type="button"
+            onclick="toggleHistoryBatchDetail('${escapeAttr(hist.id)}')"
+            class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition flex items-center gap-1 cursor-pointer whitespace-nowrap"
+          >
+            <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+            <span>Xem đầy đủ</span>
+          </button>
+          <button
+            type="button"
+            onclick="deleteHistoryBatch('${escapeAttr(hist.id)}')"
+            class="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+            title="Xóa bản lưu lịch sử này"
+          >
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  // Tạo bảng lịch của đợt cũ
+  const { orderedCols, weeks } = generateScheduleWeeks(hist.startDate, hist.endDate, hist.daysOfWeek);
+  const states = hist.sessionStates || {};
+  const colCount = Math.max(1, orderedCols.length);
+  const colWidthPct = (100 / colCount).toFixed(2) + '%';
+  const checkedSessions = countCheckedSessionsInConfig(hist);
+  const histCleanPeriod =
+    String(hist.periodLabel || 'THÁNG CŨ')
+      .replace(/\(\s*ĐỢT[^)]*\)/gi, '')
+      .trim() || 'ĐỢT CŨ';
+
+  const scheduleRowsHtml = weeks
+    .map(row => {
+      const cells = row
+        .map(cell => {
+          if (!cell.inRange) return `<td style="width: ${colWidthPct}" class="py-2.5 px-1.5 bg-slate-50/80 text-slate-300 h-[40px]">–</td>`;
+          const st = Number(states[cell.dateKey] || 0);
+          return `<td style="width: ${colWidthPct}" class="py-2.5 px-1.5 session-state-${st} text-xs sm:text-sm h-[40px] font-semibold">${cell.label}</td>`;
+        })
+        .join('');
+      return `<tr>${cells}</tr>`;
+    })
+    .join('');
+
+  const studentRowsHtml =
+    students.length === 0
+      ? `<tr><td colspan="6" class="py-6 text-center text-slate-400 text-xs">Không có học sinh trong đợt lưu trữ này.</td></tr>`
+      : students
+          .map((s, idx) => {
+            const isPaid = s.status === 'Đã hoàn thành';
+            return `
+              <tr data-student-id="${escapeAttr(s.id || '')}" data-student-code="${escapeAttr(s.studentCode || '')}" class="hover:bg-slate-50">
+                <td class="py-2 px-2 text-center font-semibold text-slate-600">${idx + 1}</td>
+                <td class="py-2 px-3">
+                  <div class="font-bold text-slate-900">${escapeHtml(s.fullName)}</div>
+                  <div class="text-[11px] text-slate-400 tabular-nums">${escapeHtml(s.studentCode)} • SĐT: ${escapeHtml(
+              s.parentPhone || '---'
+            )}</div>
+                </td>
+                <td class="py-2 px-2.5 text-right font-bold text-slate-800">${formatCurrency(s.tuitionFee)}</td>
+                <td class="py-2 px-2 text-center">
+                  <input
+                    type="checkbox"
+                    ${isPaid ? 'checked' : ''}
+                    onchange="toggleHistoryStudentPaid('${escapeAttr(hist.id)}', ${idx}, this.checked)"
+                    title="Tích chọn nếu học sinh đóng bù học phí của đợt cũ này"
+                    class="w-4 h-4 rounded text-emerald-600 cursor-pointer"
+                  />
+                </td>
+                <td class="py-2 px-2 text-center font-bold text-xs ${
+                  isPaid ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-50 text-rose-700'
+                }">
+                  ${escapeHtml(s.status)}
+                </td>
+                <td class="py-2 px-2.5 text-xs text-slate-600">${escapeHtml(s.note || '')}</td>
+              </tr>
+            `;
+          })
+          .join('');
+
+  return `
+    <div id="history-batch-card-${escapeAttr(hist.id)}" class="tc-history-batch-row is-expanded animate-fade-in">
+      <div class="bg-white rounded-2xl border-2 border-slate-900/80 overflow-hidden">
+        <!-- Banner Đợt Lịch Sử -->
+        <div class="bg-[#141414] from-[#1f3d6e] text-white py-3 px-4 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-md bg-amber-400 text-slate-950 font-extrabold text-xs uppercase">
+              ${escapeHtml(hist.batchLabel || 'ĐỢT CŨ')}
+            </span>
+            <span class="font-extrabold text-sm sm:text-base uppercase">
+              LỚP ${escapeHtml(hist.className)} - ${escapeHtml(hist.periodLabel)}
+            </span>
+            <span class="text-xs text-slate-200">
+              (Ngày học: ${escapeHtml(dateRangeText)})
+            </span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onclick="openFinanceForBatch('${escapeAttr(hist.className)}', '${escapeAttr(hist.batchLabel || '')}', '${escapeAttr(hist.id)}')"
+              title="Mở Sổ Thu - Chi lọc đúng các giao dịch của ${escapeAttr(hist.batchLabel || 'đợt cũ này')}"
+              class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition cursor-pointer flex items-center gap-1"
+            >
+              <i data-lucide="wallet" class="w-3.5 h-3.5"></i>
+              <span>Thu - Chi đợt này</span>
+            </button>
+            <button
+              type="button"
+              onclick="openClassbookForClass('${escapeAttr(hist.className)}')"
+              title="Chuyển về đợt đang học hiện tại của Lớp ${escapeAttr(hist.className)}"
+              class="px-3 py-1 rounded-lg bg-indigo-500/80 hover:bg-indigo-600 text-white text-xs font-extrabold transition cursor-pointer flex items-center gap-1"
+            >
+              <i data-lucide="book-open-check" class="w-3.5 h-3.5"></i>
+              <span>Lớp học hiện tại</span>
+            </button>
+            <button
+              type="button"
+              onclick="captureHistoryScheduleToClipboard('${escapeAttr(hist.id)}', this)"
+              title="Chụp hình bảng Số buổi học của đợt này lưu vào bộ nhớ tạm (chỉ việc nhấn Ctrl+V để dán)"
+              class="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition cursor-pointer flex items-center gap-1"
+            >
+              <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+              <span>Chụp hình Số buổi học (Chỉ việc dán)</span>
+            </button>
+            <button
+              type="button"
+              onclick="toggleHistoryBatchDetail('${escapeAttr(hist.id)}')"
+              class="px-3 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition cursor-pointer flex items-center gap-1"
+            >
+              <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
+              <span>Thu gọn</span>
+            </button>
+            <button
+              type="button"
+              onclick="restoreHistoryBatch('${escapeAttr(hist.id)}')"
+              class="px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition cursor-pointer flex items-center gap-1"
+              title="Khôi phục lại đợt này làm đợt đang học hiện tại của lớp"
+            >
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+              <span>Khôi phục đợt này</span>
+            </button>
+            <button
+              type="button"
+              onclick="deleteHistoryBatch('${escapeAttr(hist.id)}')"
+              class="px-2.5 py-1 rounded-lg bg-rose-500/30 hover:bg-rose-600 text-white text-xs font-bold transition cursor-pointer flex items-center gap-1"
+              title="Xóa bản lưu lịch sử này"
+            >
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              <span>Xóa</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- KPI Đợt Cũ -->
+        <div class="p-4 space-y-4">
+          <div class="grid grid-cols-2 lg:grid-cols-4 border border-slate-300 rounded-lg overflow-hidden text-center">
+            <div class="border-r border-b lg:border-b-0 border-slate-300">
+              <div class="sheet-kpi-label py-1.5 text-[11px] font-bold uppercase text-slate-600 border-b border-slate-300">SĨ SỐ LỚP</div>
+              <div class="py-2.5 text-xl font-extrabold text-blue-600">${totalCount}</div>
+            </div>
+            <div class="border-b lg:border-b-0 lg:border-r border-slate-300">
+              <div class="sheet-kpi-label py-1.5 text-[11px] font-bold uppercase text-slate-600 border-b border-slate-300">TỶ LỆ ĐÃ NỘP</div>
+              <div class="py-2.5 text-xl font-extrabold text-slate-900">${paidRate}</div>
+            </div>
+            <div class="border-r border-slate-300">
+              <div class="sheet-kpi-label py-1.5 text-[11px] font-bold uppercase text-slate-600 border-b border-slate-300">TỔNG THỰC THU</div>
+              <div class="py-2.5 text-xl font-extrabold text-emerald-700">${formatCurrency(totalCollected)}</div>
+            </div>
+            <div>
+              <div class="sheet-kpi-label py-1.5 text-[11px] font-bold uppercase text-slate-600 border-b border-slate-300">KHOẢN CÒN THIẾU</div>
+              <div class="py-2.5 text-xl font-extrabold text-rose-600">${formatCurrency(totalMissing)}</div>
+            </div>
+          </div>
+
+          <!-- 2 Bảng Học sinh & Lịch dạy của Đợt Cũ -->
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+            <div class="xl:col-span-7 overflow-x-auto">
+              <table class="sheet-table text-xs sm:text-sm">
+                <thead>
+                  <tr class="sheet-navy-header text-center font-bold text-xs">
+                    <th class="py-2 px-2 w-10">STT</th>
+                    <th class="py-2 px-3 text-left">Họ và tên</th>
+                    <th class="py-2 px-2.5 text-right">Học phí</th>
+                    <th class="py-2 px-2 w-24">Đã thanh toán</th>
+                    <th class="py-2 px-2.5 w-32">Tình trạng</th>
+                    <th class="py-2 px-2.5 text-left">Ghi chú</th>
+                  </tr>
+                  <tr class="bg-slate-100 font-extrabold text-xs border-b-2 border-slate-400">
+                    <td colspan="2" class="py-2 px-3 text-center uppercase">TỔNG CỘNG ĐỢT CŨ</td>
+                    <td class="py-2 px-2.5 text-right">${formatCurrency(totalExpected)}</td>
+                    <td class="py-2 px-2 text-center">${paidCount} em</td>
+                    <td class="py-2 px-2.5 text-right text-emerald-700">${formatCurrency(totalCollected)}</td>
+                    <td class="py-2 px-2.5 text-right text-rose-600">${formatCurrency(totalMissing)}</td>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${studentRowsHtml}
+                </tbody>
+              </table>
+            </div>
+
+            <div class="xl:col-span-5">
+              <div class="rounded-xl overflow-hidden border-2 border-[#1f3d6e] bg-white">
+                <table class="sheet-table table-fixed w-full text-xs sm:text-sm text-center">
+                  <thead>
+                    <tr class="sheet-navy-header">
+                      <th colspan="${colCount}" class="py-3 px-4 border-b border-blue-900/60">
+                        <div class="flex items-center justify-between gap-2.5">
+                          <span class="font-extrabold text-sm sm:text-base uppercase tracking-normal text-left">
+                            SỐ BUỔI HỌC CỦA ${escapeHtml(histCleanPeriod)}
+                          </span>
+                          <span class="px-3.5 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-sm sm:text-base uppercase tracking-normal shrink-0">
+                            ${escapeHtml(hist.batchLabel)}
+                          </span>
+                        </div>
+                      </th>
+                    </tr>
+                    <tr class="bg-slate-100 border-b-2 border-slate-300">
+                      <td colspan="${colCount}" class="py-2.5 px-4">
+                        <div class="flex items-center justify-between gap-2.5">
+                          <span class="font-extrabold text-xs sm:text-sm uppercase tracking-normal text-slate-800">
+                            TỔNG CỘNG SỐ BUỔI DẠY
+                          </span>
+                          <span class="px-4 py-1 rounded-full bg-blue-600 text-white font-black text-sm sm:text-base shrink-0">
+                            ${checkedSessions} buổi
+                          </span>
+                        </div>
+                      </td>
+                    </tr>
+                    <tr class="bg-[#25477d] text-white font-extrabold text-xs uppercase tracking-normal">
+                      ${orderedCols
+                        .map(d => `<th style="width: ${colWidthPct}" class="py-2.5 px-1.5 border border-slate-300/40">${DAY_LABELS[d]}</th>`)
+                        .join('')}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${scheduleRowsHtml}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderAdminHistory() {
   const container = document.getElementById('history-batches-container');
   const filterSelect = document.getElementById('history-filter-class');
+  const gradeFiltersEl = document.getElementById('history-grade-filters');
+  const classPillsWrap = document.getElementById('history-class-pills-wrap');
+  const classPillsEl = document.getElementById('history-class-pills');
   if (!container) return;
 
-  const historyList = getClassHistoryList();
+  const historyList = getClassHistoryList().filter(h => h && h.id);
+  const allHistoryClasses = sortClassNamesStandard(
+    Array.from(new Set(historyList.map(h => String(h.className || '').trim()).filter(Boolean)))
+  );
 
-  // Cập nhật dropdown lọc theo lớp trong mục Lịch sử
+  // 1. Tổng hợp các Khối có đợt lịch sử (chỉ giữ Khối có dữ liệu + Tất cả)
+  const rawGradeGroups = getAllGradeGroupsForDisplay(allHistoryClasses, []).filter(
+    g => g.key === 'ALL' || g.count > 0
+  );
+  const gradeGroups = rawGradeGroups.map(g => {
+    const batchCount =
+      g.key === 'ALL'
+        ? historyList.length
+        : historyList.filter(h => getGradeCategoryForClassName(h.className) === g.key).length;
+    return { ...g, batchCount };
+  });
+
+  if (
+    selectedHistoryGradeFilter !== 'ALL' &&
+    !gradeGroups.some(g => g.key === selectedHistoryGradeFilter)
+  ) {
+    selectedHistoryGradeFilter = 'ALL';
+  }
+
+  // Render thanh nút lọc theo Khối lớp (#history-grade-filters)
+  if (gradeFiltersEl) {
+    gradeFiltersEl.innerHTML = gradeGroups
+      .map(g => {
+        const active = selectedHistoryGradeFilter === g.key;
+        const badgeText = g.key === 'ALL' ? `${g.batchCount} đợt` : `${g.count} lớp • ${g.batchCount} đợt`;
+        return `
+          <button
+            type="button"
+            onclick="setHistoryGradeFilter('${escapeAttr(g.key)}')"
+            title="${escapeAttr(`${g.label}: ${g.count} lớp • ${g.batchCount} đợt đã lưu`)}"
+            class="h-8 px-3 rounded-lg text-xs font-extrabold transition cursor-pointer inline-flex items-center gap-1.5 border whitespace-nowrap ${
+              active
+                ? 'bg-blue-600 text-white border-blue-600'
+                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+            }"
+          >
+            <span>${escapeHtml(g.label)}</span>
+            <span class="px-1.5 py-0.2 rounded-full text-[11px] ${
+              active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+            }">${escapeHtml(badgeText)}</span>
+          </button>
+        `;
+      })
+      .join('');
+  }
+
+  // 2. Danh sách lớp thuộc Khối đang chọn
+  const classesInGrade =
+    selectedHistoryGradeFilter === 'ALL'
+      ? allHistoryClasses
+      : allHistoryClasses.filter(c => getGradeCategoryForClassName(c) === selectedHistoryGradeFilter);
+  const historyInGrade =
+    selectedHistoryGradeFilter === 'ALL'
+      ? historyList
+      : historyList.filter(h => getGradeCategoryForClassName(h.className) === selectedHistoryGradeFilter);
+
+  // Cập nhật dropdown lọc theo lớp (#history-filter-class), nhóm <optgroup> theo Khối khi chọn ALL
   if (filterSelect) {
     const curVal = filterSelect.value || 'ALL';
-    const classes = Array.from(new Set(historyList.map(h => h.className).filter(Boolean)));
-    filterSelect.innerHTML =
-      `<option value="ALL">Tất cả các lớp (${historyList.length} đợt đã lưu)</option>` +
-      classes
-        .map(c => {
-          const cnt = historyList.filter(h => h.className === c).length;
-          return `<option value="${escapeAttr(c)}">Lớp ${escapeHtml(c)} (${cnt} đợt)</option>`;
+    if (selectedHistoryGradeFilter === 'ALL') {
+      const optGroupsHtml = gradeGroups
+        .filter(g => g.key !== 'ALL')
+        .map(g => {
+          const gClasses = classesInGrade.filter(c => getGradeCategoryForClassName(c) === g.key);
+          if (gClasses.length === 0) return '';
+          const opts = gClasses
+            .map(c => {
+              const cnt = historyList.filter(h => h.className === c).length;
+              return `<option value="${escapeAttr(c)}">Lớp ${escapeHtml(c)} (${cnt} đợt)</option>`;
+            })
+            .join('');
+          return `<optgroup label="── ${escapeAttr(g.label)} ──">${opts}</optgroup>`;
         })
         .join('');
-    if (classes.includes(curVal)) {
-      filterSelect.value = curVal;
+      filterSelect.innerHTML =
+        `<option value="ALL">Tất cả các lớp (${historyList.length} đợt đã lưu)</option>` + optGroupsHtml;
+    } else {
+      const gLabel = getGradeLabelByKey(selectedHistoryGradeFilter);
+      filterSelect.innerHTML =
+        `<option value="ALL">Tất cả lớp thuộc ${escapeHtml(gLabel)} (${historyInGrade.length} đợt)</option>` +
+        classesInGrade
+          .map(c => {
+            const cnt = historyInGrade.filter(h => h.className === c).length;
+            return `<option value="${escapeAttr(c)}">Lớp ${escapeHtml(c)} (${cnt} đợt)</option>`;
+          })
+          .join('');
+    }
+    filterSelect.value = classesInGrade.includes(curVal) ? curVal : 'ALL';
+  }
+
+  const activeClassFilter = filterSelect ? filterSelect.value || 'ALL' : 'ALL';
+
+  // Render thanh lọc nhanh theo từng Lớp (#history-class-pills)
+  if (classPillsWrap && classPillsEl) {
+    if (classesInGrade.length > 0) {
+      const allClsActive = activeClassFilter === 'ALL';
+      const pillsHtml = [
+        `<button
+          type="button"
+          onclick="setHistoryClassFilter('ALL')"
+          class="h-7 px-2.5 rounded-lg text-[11px] font-extrabold transition cursor-pointer inline-flex items-center gap-1 border whitespace-nowrap ${
+            allClsActive
+              ? 'bg-slate-900 text-white border-slate-900'
+              : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+          }"
+        >
+          <span>Tất cả lớp</span>
+          <span class="px-1.5 rounded-full text-[10px] ${allClsActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}">${classesInGrade.length}</span>
+        </button>`,
+        ...classesInGrade.map(c => {
+          const isAct = activeClassFilter === c;
+          const cnt = historyInGrade.filter(h => h.className === c).length;
+          return `
+            <button
+              type="button"
+              onclick="setHistoryClassFilter('${escapeAttr(c)}')"
+              class="h-7 px-2.5 rounded-lg text-[11px] font-extrabold transition cursor-pointer inline-flex items-center gap-1 border whitespace-nowrap ${
+                isAct
+                  ? 'bg-amber-500 text-white border-amber-500'
+                  : 'bg-white text-slate-700 border-slate-300 hover:bg-amber-50 hover:border-amber-300'
+              }"
+            >
+              <span>Lớp ${escapeHtml(c)}</span>
+              <span class="px-1.5 rounded-full text-[10px] ${isAct ? 'bg-white/25 text-white' : 'bg-amber-100 text-amber-900'}">${cnt} đợt</span>
+            </button>
+          `;
+        })
+      ].join('');
+      classPillsEl.innerHTML = pillsHtml;
+      classPillsWrap.classList.remove('hidden');
+    } else {
+      classPillsEl.innerHTML = '';
+      classPillsWrap.classList.add('hidden');
     }
   }
 
-  const activeClassFilter = filterSelect ? filterSelect.value : 'ALL';
-  const filteredHistory =
-    activeClassFilter === 'ALL'
-      ? historyList
-      : historyList.filter(h => h.className === activeClassFilter);
+  // 3. Lọc các đợt theo Khối + Lớp đang chọn
+  const filteredHistory = historyInGrade.filter(
+    h => activeClassFilter === 'ALL' || h.className === activeClassFilter
+  );
 
   if (filteredHistory.length === 0) {
     container.innerHTML = `
-      <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-2 ">
+      <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-2">
         <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-900 flex items-center justify-center mx-auto">
           <i data-lucide="archive" class="w-6 h-6"></i>
         </div>
-        <h4 class="font-bold text-slate-800 text-base">Chưa có đợt học cũ nào trong mục Lịch Sử</h4>
+        <h4 class="font-bold text-slate-800 text-base">
+          ${
+            historyList.length > 0
+              ? 'Không có đợt học cũ nào khớp bộ lọc Khối / Lớp hiện tại'
+              : 'Chưa có đợt học cũ nào trong mục Lịch Sử'
+          }
+        </h4>
         <p class="text-xs text-slate-500 max-w-lg mx-auto">
-          Khi một lớp học xong đủ số buổi (VD: hết 12 buổi), bạn chỉ cần bấm nút <strong>"Sang Đợt / Tháng Tiếp Theo (Lưu Lịch Sử)"</strong> ở mục Sổ Theo Dõi Lớp Học. Toàn bộ đợt cũ sẽ được lưu trữ tại đây và lớp sẽ sang đợt mới (giữ nguyên danh sách học sinh &amp; số tiền).
+          ${
+            historyList.length > 0
+              ? 'Bạn có thể bấm nút bên dưới để xem toàn bộ lịch sử tất cả các khối và lớp.'
+              : 'Khi một lớp học xong đủ số buổi (VD: hết 12 buổi), bạn chỉ cần bấm nút <strong>"Sang Đợt / Tháng Tiếp Theo (Lưu Lịch Sử)"</strong> ở mục Sổ Theo Dõi Lớp Học. Toàn bộ đợt cũ sẽ được lưu trữ tại đây và lớp sẽ sang đợt mới (giữ nguyên danh sách học sinh &amp; số tiền).'
+          }
         </p>
+        ${
+          historyList.length > 0
+            ? `<button type="button" onclick="setHistoryGradeFilter('ALL'); setHistoryClassFilter('ALL');" class="mt-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold cursor-pointer">Xem tất cả Khối &amp; Lớp</button>`
+            : ''
+        }
       </div>
     `;
     lucide.createIcons();
     return;
   }
 
-  container.innerHTML = filteredHistory
-    .map(hist => {
-      const isExpanded = expandedHistoryIds.has(hist.id);
-      const dateRangeText =
-        hist.startDate && hist.endDate
-          ? `${formatShortDateVN(hist.startDate)} → ${formatShortDateVN(hist.endDate)}`
-          : hist.archivedAt || '';
+  // 4. Gom nhóm theo Khối -> Lớp -> Danh sách 1 list các đợt cũ của cùng 1 lớp (mới nhất lên đầu)
+  const gradeOrderKeys = gradeGroups.filter(g => g.key !== 'ALL').map(g => g.key);
+  const batchesByGradeMap = new Map();
+  filteredHistory.forEach(hist => {
+    const gKey = getGradeCategoryForClassName(hist.className);
+    if (!batchesByGradeMap.has(gKey)) batchesByGradeMap.set(gKey, new Map());
+    const classMap = batchesByGradeMap.get(gKey);
+    const clsName = String(hist.className || 'Chưa phân lớp').trim();
+    if (!classMap.has(clsName)) classMap.set(clsName, []);
+    classMap.get(clsName).push(hist);
+  });
 
-      // Nếu chưa bấm chọn xem chi tiết -> Chỉ hiển thị gọn: Tên lớp, Đợt, Ngày tháng
-      if (!isExpanded) {
-        return `
-          <div
-            id="history-batch-card-${escapeAttr(hist.id)}"
-            onclick="toggleHistoryBatchDetail('${hist.id}')"
-            class="bg-white hover:bg-slate-100/40 transition rounded-2xl border border-slate-200 hover:border-slate-500 p-4  flex flex-wrap items-center justify-between gap-3 cursor-pointer"
-          >
-            <div class="flex flex-wrap items-center gap-3">
-              <div class="w-10 h-10 rounded-xl bg-[#1f3d6e] text-white flex items-center justify-center font-extrabold text-xs shrink-0">
-                LỚP
-              </div>
-              <div>
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="font-extrabold text-slate-900 text-sm sm:text-base">
-                    Lớp ${escapeHtml(hist.className)}
-                  </span>
-                  <span class="px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 font-extrabold text-xs uppercase">
-                    ${escapeHtml(hist.batchLabel || 'ĐỢT CŨ')}
-                  </span>
-                  <span class="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-900 font-bold text-xs">
-                    ${escapeHtml(hist.periodLabel)}
-                  </span>
-                </div>
-                <p class="text-xs text-slate-500 mt-1 flex items-center gap-1.5 font-medium">
-                  <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400"></i>
-                  <span>Ngày tháng: <strong>${escapeHtml(dateRangeText)}</strong></span>
-                </p>
-              </div>
-            </div>
+  const orderedGradeKeys = [
+    ...gradeOrderKeys.filter(k => batchesByGradeMap.has(k)),
+    ...Array.from(batchesByGradeMap.keys()).filter(k => !gradeOrderKeys.includes(k))
+  ];
 
-            <div class="flex flex-wrap items-center gap-2" onclick="event.stopPropagation()">
-              <button
-                type="button"
-                onclick="openFinanceForBatch('${escapeAttr(hist.className)}', '${escapeAttr(hist.batchLabel || '')}', '${escapeAttr(hist.id)}')"
-                title="Mở giao dịch Thu - Chi lọc đúng lớp ${escapeAttr(hist.className)} • ${escapeAttr(hist.batchLabel || 'Đợt cũ')}"
-                class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-300 text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer"
-              >
-                <i data-lucide="wallet" class="w-3.5 h-3.5"></i>
-                <span>Thu - Chi đợt này</span>
-              </button>
-              <button
-                type="button"
-                onclick="captureHistoryScheduleToClipboard('${hist.id}', this)"
-                title="Chụp hình bảng Số buổi học của đợt này lưu vào bộ nhớ tạm (chỉ việc nhấn Ctrl+V để dán)"
-                class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer "
-              >
-                <i data-lucide="camera" class="w-3.5 h-3.5"></i>
-                <span>Chụp Số buổi học</span>
-              </button>
-              <button
-                type="button"
-                onclick="toggleHistoryBatchDetail('${hist.id}')"
-                class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-900 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer "
-              >
-                <i data-lucide="eye" class="w-3.5 h-3.5"></i>
-                <span>Xem đầy đủ</span>
-              </button>
-              <button
-                type="button"
-                onclick="deleteHistoryBatch('${hist.id}')"
-                class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
-                title="Xóa bản lưu lịch sử này"
-              >
-                <i data-lucide="trash-2" class="w-4 h-4"></i>
-              </button>
-            </div>
-          </div>
-        `;
-      }
+  container.innerHTML = orderedGradeKeys
+    .map(gradeKey => {
+      const gradeLabel = getGradeLabelByKey(gradeKey);
+      const classMap = batchesByGradeMap.get(gradeKey);
+      const sortedClasses = sortClassNamesStandard(Array.from(classMap.keys()));
+      let gradeTotalBatches = 0;
 
-      const students = hist.studentsSnapshot || [];
-      const totalCount = students.length;
-      const paidStudents = students.filter(s => s.status === 'Đã hoàn thành');
-      const paidCount = paidStudents.length;
-      const paidRate = totalCount > 0 ? ((paidCount / totalCount) * 100).toFixed(1).replace('.', ',') + '%' : '0%';
-      const totalExpected = students.reduce((s, item) => s + (Number(item.tuitionFee) || 0), 0);
-      const totalCollected = paidStudents.reduce((s, item) => s + (Number(item.tuitionFee) || 0), 0);
-      const totalMissing = Math.max(0, totalExpected - totalCollected);
+      const classCardsHtml = sortedClasses
+        .map(clsName => {
+          const classBatches = (classMap.get(clsName) || []).slice().sort((a, b) => {
+            const numDiff = parseBatchNumber(b.batchLabel) - parseBatchNumber(a.batchLabel);
+            if (numDiff !== 0) return numDiff;
+            return String(b.archivedAt || b.endDate || b.id || '').localeCompare(
+              String(a.archivedAt || a.endDate || a.id || '')
+            );
+          });
+          gradeTotalBatches += classBatches.length;
 
-      // Tạo bảng lịch của đợt cũ
-      const { orderedCols, weeks } = generateScheduleWeeks(hist.startDate, hist.endDate, hist.daysOfWeek);
-      const states = hist.sessionStates || {};
-      const colCount = Math.max(1, orderedCols.length);
-      const colWidthPct = (100 / colCount).toFixed(2) + '%';
-      const checkedSessions = countCheckedSessionsInConfig(hist);
-      const histCleanPeriod =
-        String(hist.periodLabel || 'THÁNG CŨ')
-          .replace(/\(\s*ĐỢT[^)]*\)/gi, '')
-          .trim() || 'ĐỢT CŨ';
+          const isClassCollapsed = collapsedHistoryClassGroups.has(clsName);
+          const allExpanded = classBatches.every(h => expandedHistoryIds.has(h.id));
+          const batchSummaryTags = classBatches.map(h => h.batchLabel || 'ĐỢT CŨ').join(' • ');
+          const batchRowsHtml = isClassCollapsed
+            ? ''
+            : classBatches
+                .map((hist, bIdx) => renderHistoryBatchRowHtml(hist, bIdx, classBatches.length))
+                .join('');
 
-      const scheduleRowsHtml = weeks
-        .map(row => {
-          const cells = row
-            .map(cell => {
-              if (!cell.inRange) return `<td style="width: ${colWidthPct}" class="py-2.5 px-1.5 bg-slate-50/80 text-slate-300 h-[40px]">–</td>`;
-              const st = Number(states[cell.dateKey] || 0);
-              const prefix = st === 1 ? '' : st === 2 ? '' : st === 3 ? '' : '';
-              return `<td style="width: ${colWidthPct}" class="py-2.5 px-1.5 session-state-${st} text-xs sm:text-sm h-[40px] font-semibold">${prefix}${cell.label}</td>`;
-            })
-            .join('');
           return `
-            <tr>
-              ${cells}
-            </tr>
+            <div class="tc-history-class-group" data-history-class="${escapeAttr(clsName)}">
+              <div class="tc-history-class-header">
+                <div
+                  class="flex flex-wrap items-center gap-2.5 min-w-0 flex-1 cursor-pointer"
+                  onclick="toggleHistoryClassGroup('${escapeAttr(clsName)}')"
+                  title="Bấm để thu gọn hoặc mở danh sách các đợt cũ của lớp ${escapeAttr(clsName)}"
+                >
+                  <div class="w-9 h-9 rounded-xl bg-[#1f3d6e] text-white flex items-center justify-center font-extrabold text-[11px] shrink-0">
+                    LỚP
+                  </div>
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <h4 class="font-extrabold text-slate-900 dark:text-slate-100 text-sm sm:text-base">
+                        Lớp ${escapeHtml(clsName)}
+                      </h4>
+                      <span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 border border-blue-200 text-[11px] font-extrabold">
+                        ${escapeHtml(gradeLabel)}
+                      </span>
+                      <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-extrabold">
+                        ${classBatches.length} đợt đã lưu
+                      </span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-0.5 truncate" title="${escapeAttr(batchSummaryTags)}">
+                      Danh sách đợt cũ: <strong>${escapeHtml(batchSummaryTags)}</strong>
+                    </p>
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">
+                  ${
+                    classBatches.length > 1
+                      ? `<button
+                          type="button"
+                          onclick="toggleExpandAllHistoryForClass('${escapeAttr(clsName)}')"
+                          class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[11px] font-extrabold transition cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                        >
+                          <i data-lucide="${allExpanded ? 'chevrons-up' : 'chevrons-down'}" class="w-3.5 h-3.5"></i>
+                          <span>${allExpanded ? 'Thu gọn tất cả' : `Mở tất cả (${classBatches.length})`}</span>
+                        </button>`
+                      : ''
+                  }
+                  <button
+                    type="button"
+                    onclick="openClassbookForClass('${escapeAttr(clsName)}')"
+                    title="Chuyển về đợt đang học hiện tại của Lớp ${escapeAttr(clsName)}"
+                    class="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-600 text-blue-800 hover:text-white border border-blue-200 text-[11px] font-extrabold transition cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                  >
+                    <i data-lucide="book-open-check" class="w-3.5 h-3.5"></i>
+                    <span>Sổ lớp hiện tại ↗</span>
+                  </button>
+                  <button
+                    type="button"
+                    onclick="toggleHistoryClassGroup('${escapeAttr(clsName)}')"
+                    title="${isClassCollapsed ? 'Mở danh sách đợt cũ' : 'Thu gọn danh sách lớp'}"
+                    class="p-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition cursor-pointer"
+                  >
+                    <i data-lucide="${isClassCollapsed ? 'chevron-down' : 'chevron-up'}" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+              ${
+                isClassCollapsed
+                  ? ''
+                  : `<div class="tc-history-class-list">${batchRowsHtml}</div>`
+              }
+            </div>
           `;
         })
         .join('');
 
-      const studentRowsHtml =
-        students.length === 0
-          ? `<tr><td colspan="6" class="py-6 text-center text-slate-400 text-xs">Không có học sinh trong đợt lưu trữ này.</td></tr>`
-          : students
-              .map((s, idx) => {
-                const isPaid = s.status === 'Đã hoàn thành';
-                return `
-                  <tr data-student-id="${escapeAttr(s.id || '')}" data-student-code="${escapeAttr(s.studentCode || '')}" class="hover:bg-slate-50">
-                    <td class="py-2 px-2 text-center font-semibold text-slate-600">${idx + 1}</td>
-                    <td class="py-2 px-3">
-                      <div class="font-bold text-slate-900">${escapeHtml(s.fullName)}</div>
-                      <div class="text-[11px] text-slate-400 tabular-nums">${escapeHtml(s.studentCode)} • SĐT: ${escapeHtml(
-                  s.parentPhone || '---'
-                )}</div>
-                    </td>
-                    <td class="py-2 px-2.5 text-right font-bold text-slate-800">${formatCurrency(s.tuitionFee)}</td>
-                    <td class="py-2 px-2 text-center">
-                      <input
-                        type="checkbox"
-                        ${isPaid ? 'checked' : ''}
-                        onchange="toggleHistoryStudentPaid('${hist.id}', ${idx}, this.checked)"
-                        title="Tích chọn nếu học sinh đóng bù học phí của đợt cũ này"
-                        class="w-4 h-4 rounded text-emerald-600 cursor-pointer"
-                      />
-                    </td>
-                    <td class="py-2 px-2 text-center font-bold text-xs ${
-                      isPaid ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-50 text-rose-700'
-                    }">
-                      ${escapeHtml(s.status)}
-                    </td>
-                    <td class="py-2 px-2.5 text-xs text-slate-600">${escapeHtml(s.note || '')}</td>
-                  </tr>
-                `;
-              })
-              .join('');
-
       return `
-        <div id="history-batch-card-${escapeAttr(hist.id)}" class="bg-white rounded-2xl border-2 border-slate-900/80  overflow-hidden animate-fade-in">
-          <!-- Banner Đợt Lịch Sử -->
-          <div class="bg-[#141414] from-[#1f3d6e]  text-white py-3 px-4 flex flex-wrap items-center justify-between gap-2">
+        <section class="tc-history-grade-section" data-history-grade="${escapeAttr(gradeKey)}">
+          <div class="tc-history-grade-header">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="px-2.5 py-0.5 rounded-md bg-amber-400 text-slate-950 font-extrabold text-xs uppercase">
-                ${escapeHtml(hist.batchLabel || 'ĐỢT CŨ')}
+              <span class="px-2.5 py-1 rounded-lg bg-[#1f3d6e] text-white font-extrabold text-xs uppercase tracking-wide">
+                ${escapeHtml(gradeLabel)}
               </span>
-              <span class="font-extrabold text-sm sm:text-base uppercase">
-                LỚP ${escapeHtml(hist.className)} - ${escapeHtml(hist.periodLabel)}
-              </span>
-              <span class="text-xs text-slate-200">
-                (Ngày học: ${escapeHtml(dateRangeText)})
+              <span class="text-xs font-bold text-slate-600 dark:text-slate-300">
+                ${sortedClasses.length} lớp • ${gradeTotalBatches} đợt đã lưu
               </span>
             </div>
-
-            <div class="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onclick="openFinanceForBatch('${escapeAttr(hist.className)}', '${escapeAttr(hist.batchLabel || '')}', '${escapeAttr(hist.id)}')"
-                title="Mở Sổ Thu - Chi lọc đúng các giao dịch của ${escapeAttr(hist.batchLabel || 'đợt cũ này')}"
-                class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition cursor-pointer flex items-center gap-1"
-              >
-                <i data-lucide="wallet" class="w-3.5 h-3.5"></i>
-                <span>Thu - Chi đợt này</span>
-              </button>
-              <button
-                type="button"
-                onclick="openClassbookForClass('${escapeAttr(hist.className)}')"
-                title="Chuyển về đợt đang học hiện tại của Lớp ${escapeAttr(hist.className)}"
-                class="px-3 py-1 rounded-lg bg-indigo-500/80 hover:bg-indigo-600 text-white text-xs font-extrabold transition cursor-pointer flex items-center gap-1"
-              >
-                <i data-lucide="book-open-check" class="w-3.5 h-3.5"></i>
-                <span>Lớp học hiện tại</span>
-              </button>
-              <button
-                type="button"
-                onclick="captureHistoryScheduleToClipboard('${hist.id}', this)"
-                title="Chụp hình bảng Số buổi học của đợt này lưu vào bộ nhớ tạm (chỉ việc nhấn Ctrl+V để dán)"
-                class="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition cursor-pointer flex items-center gap-1 "
-              >
-                <i data-lucide="camera" class="w-3.5 h-3.5"></i>
-                <span>Chụp hình Số buổi học (Chỉ việc dán)</span>
-              </button>
-              <button
-                type="button"
-                onclick="toggleHistoryBatchDetail('${hist.id}')"
-                class="px-3 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition cursor-pointer flex items-center gap-1"
-              >
-                <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
-                <span>Thu gọn</span>
-              </button>
-              <button
-                type="button"
-                onclick="restoreHistoryBatch('${hist.id}')"
-                class="px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition cursor-pointer flex items-center gap-1"
-                title="Khôi phục lại đợt này làm đợt đang học hiện tại của lớp"
-              >
-                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-                <span>Khôi phục đợt này</span>
-              </button>
-              <button
-                type="button"
-                onclick="deleteHistoryBatch('${hist.id}')"
-                class="px-2.5 py-1 rounded-lg bg-rose-500/30 hover:bg-rose-600 text-white text-xs font-bold transition cursor-pointer flex items-center gap-1"
-                title="Xóa bản lưu lịch sử này"
-              >
-                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                <span>Xóa</span>
-              </button>
-            </div>
+            ${
+              selectedHistoryGradeFilter === 'ALL' && orderedGradeKeys.length > 1
+                ? `<button
+                    type="button"
+                    onclick="setHistoryGradeFilter('${escapeAttr(gradeKey)}')"
+                    class="text-[11px] font-extrabold text-blue-700 dark:text-blue-300 hover:underline cursor-pointer"
+                  >Chỉ xem ${escapeHtml(gradeLabel)} →</button>`
+                : ''
+            }
           </div>
-
-          <!-- KPI Đợt Cũ -->
-          <div class="p-4 space-y-4">
-            <div class="grid grid-cols-2 lg:grid-cols-4 border border-slate-300 rounded-lg overflow-hidden text-center">
-              <div class="border-r border-b lg:border-b-0 border-slate-300">
-                <div class="sheet-kpi-label py-1.5 text-[11px] font-bold uppercase text-slate-600 border-b border-slate-300">SĨ SỐ LỚP</div>
-                <div class="py-2.5 text-xl font-extrabold text-blue-600">${totalCount}</div>
-              </div>
-              <div class="border-b lg:border-b-0 lg:border-r border-slate-300">
-                <div class="sheet-kpi-label py-1.5 text-[11px] font-bold uppercase text-slate-600 border-b border-slate-300">TỶ LỆ ĐÃ NỘP</div>
-                <div class="py-2.5 text-xl font-extrabold text-slate-900">${paidRate}</div>
-              </div>
-              <div class="border-r border-slate-300">
-                <div class="sheet-kpi-label py-1.5 text-[11px] font-bold uppercase text-slate-600 border-b border-slate-300">TỔNG THỰC THU</div>
-                <div class="py-2.5 text-xl font-extrabold text-emerald-700">${formatCurrency(totalCollected)}</div>
-              </div>
-              <div>
-                <div class="sheet-kpi-label py-1.5 text-[11px] font-bold uppercase text-slate-600 border-b border-slate-300">KHOẢN CÒN THIẾU</div>
-                <div class="py-2.5 text-xl font-extrabold text-rose-600">${formatCurrency(totalMissing)}</div>
-              </div>
-            </div>
-
-            <!-- 2 Bảng Học sinh & Lịch dạy của Đợt Cũ -->
-            <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-              <div class="xl:col-span-7 overflow-x-auto">
-                <table class="sheet-table text-xs sm:text-sm">
-                  <thead>
-                    <tr class="sheet-navy-header text-center font-bold text-xs">
-                      <th class="py-2 px-2 w-10">STT</th>
-                      <th class="py-2 px-3 text-left">Họ và tên</th>
-                      <th class="py-2 px-2.5 text-right">Học phí</th>
-                      <th class="py-2 px-2 w-24">Đã thanh toán</th>
-                      <th class="py-2 px-2.5 w-32">Tình trạng</th>
-                      <th class="py-2 px-2.5 text-left">Ghi chú</th>
-                    </tr>
-                    <tr class="bg-slate-100 font-extrabold text-xs border-b-2 border-slate-400">
-                      <td colspan="2" class="py-2 px-3 text-center uppercase">TỔNG CỘNG ĐỢT CŨ</td>
-                      <td class="py-2 px-2.5 text-right">${formatCurrency(totalExpected)}</td>
-                      <td class="py-2 px-2 text-center">${paidCount} em</td>
-                      <td class="py-2 px-2.5 text-right text-emerald-700">${formatCurrency(totalCollected)}</td>
-                      <td class="py-2 px-2.5 text-right text-rose-600">${formatCurrency(totalMissing)}</td>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    ${studentRowsHtml}
-                  </tbody>
-                </table>
-              </div>
-
-              <div class="xl:col-span-5">
-                <div class="rounded-xl overflow-hidden border-2 border-[#1f3d6e]  bg-white">
-                  <table class="sheet-table table-fixed w-full text-xs sm:text-sm text-center">
-                    <thead>
-                      <tr class="sheet-navy-header">
-                        <th colspan="${colCount}" class="py-3 px-4 border-b border-blue-900/60">
-                          <div class="flex items-center justify-between gap-2.5">
-                            <span class="font-extrabold text-sm sm:text-base uppercase tracking-normal text-left">
-                              SỐ BUỔI HỌC CỦA ${escapeHtml(histCleanPeriod)}
-                            </span>
-                            <span class="px-3.5 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-sm sm:text-base uppercase tracking-normal shrink-0 ">
-                              ${escapeHtml(hist.batchLabel)}
-                            </span>
-                          </div>
-                        </th>
-                      </tr>
-                      <tr class="bg-slate-100 border-b-2 border-slate-300">
-                        <td colspan="${colCount}" class="py-2.5 px-4">
-                          <div class="flex items-center justify-between gap-2.5">
-                            <span class="font-extrabold text-xs sm:text-sm uppercase tracking-normal text-slate-800">
-                              TỔNG CỘNG SỐ BUỔI DẠY
-                            </span>
-                            <span class="px-4 py-1 rounded-full bg-blue-600 text-white font-black text-sm sm:text-base  shrink-0">
-                              ${checkedSessions} buổi
-                            </span>
-                          </div>
-                        </td>
-                      </tr>
-                      <tr class="bg-[#25477d] text-white font-extrabold text-xs uppercase tracking-normal">
-                        ${orderedCols
-                          .map(d => `<th style="width: ${colWidthPct}" class="py-2.5 px-1.5 border border-slate-300/40">${DAY_LABELS[d]}</th>`)
-                          .join('')}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      ${scheduleRowsHtml}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
+          <div class="space-y-4">
+            ${classCardsHtml}
           </div>
-        </div>
+        </section>
       `;
     })
     .join('');

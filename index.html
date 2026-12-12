@@ -58,7 +58,7 @@
     onerror="var s=document.createElement('script');s.src='https://unpkg.com/chart.js';s.async=true;document.head.appendChild(s);"
   ></script>
   <!-- Custom Styles -->
-  <link rel="stylesheet" href="styles.css?v=20261212_v73" />
+  <link rel="stylesheet" href="styles.css?v=20261212_v74" />
 </head>
 <body class="min-h-screen flex flex-col mobile-safe-bottom">
 
@@ -1095,43 +1095,51 @@
             </div>
           </div>
 
-          <!-- KHUNG 2: THANH TIỆN ÍCH NGHIỆP VỤ SỔ THEO DÕI (SANG ĐỢT MỚI • LỊCH SỬ • THỐNG KÊ) -->
-          <div class="bg-white px-4 py-2.5 rounded-2xl border border-slate-200 space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-2.5">
-              <div class="flex flex-wrap items-center gap-2">
+          <!-- KHUNG 2: THANH TIỆN ÍCH NGHIỆP VỤ SỔ THEO DÕI (SANG ĐỢT MỚI • LỊCH SỬ • THỐNG KÊ • LIÊN KẾT ĐỢT) -->
+          <div id="classbook-toolbar-card" class="tc-cb-toolbar-card">
+            <div class="tc-cb-toolbar-top">
+              <!-- Nhóm 1: Tác vụ sang đợt mới -->
+              <div class="tc-cb-action-group">
+                <span class="tc-cb-group-label tc-cb-label-emerald">Đợt học phí mới</span>
                 <button
                   type="button"
                   onclick="openRolloverBatchModal()"
-                  class="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white  transition cursor-pointer whitespace-nowrap"
+                  class="tc-cb-cta-btn"
                   title="Lưu toàn bộ đợt hiện tại vào mục Lịch sử và giữ nguyên danh sách học sinh, số tiền để sang tháng / đợt tiếp theo"
                 >
-                  <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+                  <i data-lucide="calendar-plus" class="w-4 h-4 shrink-0"></i>
                   <span>Sang Đợt / Tháng Tiếp Theo (Lưu Lịch Sử)</span>
                 </button>
               </div>
 
-              <div class="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onclick="openHistoryForCurrentClass()"
-                  class="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-900 border border-slate-200 hover:bg-slate-200 transition cursor-pointer whitespace-nowrap"
-                >
-                  <i data-lucide="history" class="w-4 h-4"></i>
-                  <span>Xem Lịch Sử Đợt Cũ</span>
-                </button>
-                <button
-                  type="button"
-                  onclick="switchAdminTab('students')"
-                  class="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl text-xs font-extrabold bg-blue-50 text-blue-800 border border-blue-300 hover:bg-blue-100 transition cursor-pointer whitespace-nowrap"
-                  title="Mở bảng Thống kê Tất cả Học sinh (Bắt đầu học từ khi nào, Đã đóng bao nhiêu đợt)"
-                >
-                  <i data-lucide="user-check" class="w-4 h-4"></i>
-                  <span>Thống Kê &amp; Xem Chi Tiết HS</span>
-                </button>
+              <!-- Nhóm 2: Tra cứu & Tiện ích lớp -->
+              <div class="tc-cb-utility-group">
+                <span class="tc-cb-group-label">Tra cứu &amp; Tiện ích</span>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onclick="openHistoryForCurrentClass()"
+                    class="tc-cb-util-btn tc-cb-util-history"
+                    title="Mở lịch sử các đợt học trước của lớp đang chọn"
+                  >
+                    <i data-lucide="history" class="w-4 h-4 shrink-0"></i>
+                    <span>Xem Lịch Sử Đợt Cũ</span>
+                  </button>
+                  <button
+                    type="button"
+                    onclick="switchAdminTab('students')"
+                    class="tc-cb-util-btn tc-cb-util-students"
+                    title="Mở bảng Thống kê Tất cả Học sinh (Bắt đầu học từ khi nào, Đã đóng bao nhiêu đợt)"
+                  >
+                    <i data-lucide="user-check" class="w-4 h-4 shrink-0"></i>
+                    <span>Thống Kê &amp; Xem Chi Tiết HS</span>
+                  </button>
+                </div>
               </div>
             </div>
+
             <!-- Thanh liên kết nhanh các đợt của lớp đang chọn (Đợt hiện tại ↔ Lịch sử cũ ↔ Thu - Chi) -->
-            <div id="classbook-batch-links-bar" class="hidden pt-2 border-t border-slate-100 flex flex-wrap items-center gap-1.5 text-xs"></div>
+            <div id="classbook-batch-links-bar" class="hidden tc-cb-batch-bar text-xs"></div>
           </div>
 
           <!-- SỔ THEO DÕI LỚP HỌC & QUẢN LÝ HỌC PHÍ - CHUẨN MẪU (MODERN SAAS CARD) -->
@@ -1786,38 +1794,63 @@
         <!-- TAB LỊCH SỬ CÁC ĐỢT / THÁNG ĐÃ HỌC (ARCHIVE & HISTORY)          -->
         <!-- =============================================================== -->
         <div id="admin-tab-history" class="hidden space-y-5">
-          <div class="bg-white p-5 rounded-2xl border border-slate-200  flex flex-wrap items-center justify-between gap-4">
-            <div class="flex items-start gap-3">
-              <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-900 flex items-center justify-center shrink-0">
-                <i data-lucide="history" class="w-5 h-5"></i>
+          <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 space-y-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-900 flex items-center justify-center shrink-0">
+                  <i data-lucide="history" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h3 class="font-extrabold text-slate-900 text-base sm:text-lg">
+                    Lịch Sử Các Đợt / Tháng Đã Học (Phân Theo Khối &amp; Lớp)
+                  </h3>
+                  <p class="text-xs text-slate-500 mt-0.5">
+                    Các đợt cũ của cùng một lớp được gom thành một danh sách gọn gàng theo từng khối và lớp để dễ tra cứu, đối chiếu và mở nhanh.
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 class="font-extrabold text-slate-900 text-base sm:text-lg">
-                  Lịch Sử Các Đợt / Tháng Đã Học (Lưu Trữ Theo Từng Lớp)
-                </h3>
-                <p class="text-xs text-slate-500 mt-0.5">
-                  Khi kết thúc 1 đợt (VD: hết 12 buổi), toàn bộ bảng học phí, danh sách học sinh và lịch điểm danh của đợt cũ được lưu nguyên vẹn tại đây.
-                </p>
+
+              <div class="flex flex-wrap items-center gap-2 min-w-0 w-full sm:w-auto">
+                <span class="text-xs font-bold text-slate-500 uppercase whitespace-nowrap">Lọc theo Lớp:</span>
+                <select
+                  id="history-filter-class"
+                  onchange="handleHistoryClassFilterChange()"
+                  class="w-full sm:w-auto min-w-0 max-w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-slate-700"
+                >
+                  <option value="ALL">Tất cả các lớp</option>
+                </select>
+                <button
+                  type="button"
+                  onclick="openClassbookForHistoryFilter()"
+                  class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                >
+                  <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                  <span>Quay lại Sổ Lớp Hiện Tại</span>
+                </button>
               </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2 min-w-0 w-full sm:w-auto">
-              <span class="text-xs font-bold text-slate-500 uppercase">Lọc theo Lớp:</span>
-              <select
-                id="history-filter-class"
-                onchange="renderAdminHistory()"
-                class="w-full sm:w-auto min-w-0 max-w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-slate-700"
-              >
-                <option value="ALL">Tất cả các lớp</option>
-              </select>
-              <button
-                type="button"
-                onclick="openClassbookForHistoryFilter()"
-                class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 cursor-pointer"
-              >
-                <i data-lucide="arrow-left" class="w-4 h-4"></i>
-                <span>Quay lại Sổ Lớp Hiện Tại</span>
-              </button>
+            <!-- Bộ lọc Khối lớp & Chọn nhanh Lớp -->
+            <div class="pt-3 border-t border-slate-200/80 space-y-2.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-normal text-slate-500 mr-1 shrink-0">
+                  <i data-lucide="layers" class="w-3.5 h-3.5 text-slate-500"></i>
+                  <span>Lọc theo Khối:</span>
+                </span>
+                <div id="history-grade-filters" class="flex flex-wrap items-center gap-1.5">
+                  <!-- Rendered by JS -->
+                </div>
+              </div>
+
+              <div id="history-class-pills-wrap" class="hidden tc-history-class-pills-wrap flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+                <span class="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-normal text-slate-500 mr-1 shrink-0">
+                  <i data-lucide="school" class="w-3.5 h-3.5 text-slate-500"></i>
+                  <span>Lọc nhanh Lớp:</span>
+                </span>
+                <div id="history-class-pills" class="flex flex-wrap items-center gap-1.5">
+                  <!-- Rendered by JS -->
+                </div>
+              </div>
             </div>
           </div>
 
@@ -3007,7 +3040,7 @@
               <table id="finance-transactions-table" class="sheet-table js-sticky-header-table w-full text-left border-collapse">
                 <thead class="sticky-table-thead">
                   <tr class="sheet-navy-header text-xs font-extrabold uppercase tracking-normal whitespace-nowrap">
-                    <th class="py-1.5 px-1 w-7 text-center">
+                    <th class="py-1.5 px-1 w-[32px] text-center">
                       <input
                         id="finance-select-all-cb"
                         type="checkbox"
@@ -3016,15 +3049,15 @@
                         class="w-4 h-4 accent-blue-600 rounded cursor-pointer"
                       />
                     </th>
-                    <th class="py-1.5 px-1 w-8 text-center font-extrabold">STT</th>
-                    <th class="py-1.5 px-1.5 w-[92px] text-left">Mã / Ngày</th>
-                    <th class="py-1.5 px-1 w-[62px] text-center">Loại</th>
-                    <th class="py-1.5 px-1 w-[82px] text-center">Danh mục</th>
-                    <th class="py-1.5 px-1.5 w-[150px] text-left">Học sinh &amp; Đợt</th>
-                    <th class="py-1.5 px-2 min-w-[140px] text-left">Nội dung (Bấm xem)</th>
-                    <th class="py-1.5 px-1.5 w-[80px] text-right">Số tiền</th>
-                    <th class="py-1.5 px-1 w-[68px] text-center">P.Thức</th>
-                    <th class="py-1.5 px-1 w-[96px] text-center">Thao tác</th>
+                    <th class="py-1.5 px-1 w-[38px] text-center font-extrabold">STT</th>
+                    <th class="py-1.5 px-1.5 w-[152px] text-left">Mã / Ngày</th>
+                    <th class="py-1.5 px-1 w-[74px] text-center">Loại</th>
+                    <th class="py-1.5 px-1 w-[88px] text-center">Danh mục</th>
+                    <th class="py-1.5 px-1.5 w-[168px] text-left">Học sinh &amp; Đợt</th>
+                    <th class="py-1.5 px-2 w-auto text-left">Nội dung (Bấm xem)</th>
+                    <th class="py-1.5 px-1.5 w-[96px] text-right">Số tiền</th>
+                    <th class="py-1.5 px-1 w-[74px] text-center">P.Thức</th>
+                    <th class="py-1.5 px-1 w-[104px] text-center">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody id="admin-transactions-tbody" class="divide-y divide-slate-200 text-xs sm:text-sm">
@@ -6224,6 +6257,6 @@
   <div id="toast-container" class="fixed bottom-20 inset-x-0 sm:inset-x-auto sm:right-5 mx-auto sm:mx-0 z-50 space-y-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
   <!-- Main Application Logic -->
-  <script src="app.js?v=20261212_v73"></script>
+  <script src="app.js?v=20261212_v74"></script>
 </body>
 </html>
