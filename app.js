@@ -715,15 +715,18 @@ function purgeDraftDataFromState(state) {
           if (seenReqIds.has(reqId)) return false;
           if (isPaymentRequestMarkedDeleted(r, deletedTxSet)) return false;
           seenReqIds.add(reqId);
-          // Đánh dấu mã GD_SEPAY_<num> tương ứng vào deletedTxSet để Code.gs không tự động tạo lặp lại mỗi 10s
-          const suffix = reqId.replace(/^(?:YC_STK_SEPAY_|YC_SEPAY_|YC_STK_|YC_)+/i, '').trim();
-          if (suffix && /^\d+$/.test(suffix)) {
-            [`GD_${suffix}`, `GD_SEPAY_${suffix}`, `SEPAY_${suffix}`].forEach(k => {
-              if (!deletedTxSet.has(k)) {
-                deletedTxSet.add(k);
-                deletedSetMutated = true;
-              }
-            });
+          // Chỉ đánh dấu mã GD_SEPAY_<num> vào deletedTxSet khi yêu cầu đã xử lý xong (Đã duyệt / Từ chối),
+          // tuyệt đối KHÔNG chặn khi yêu cầu vẫn đang 'Chờ duyệt'
+          if (r.status === 'Đã duyệt' || r.status === 'Từ chối') {
+            const suffix = reqId.replace(/^(?:YC_STK_SEPAY_|YC_SEPAY_|YC_STK_|YC_)+/i, '').trim();
+            if (suffix && /^\d+$/.test(suffix)) {
+              [`GD_${suffix}`, `GD_SEPAY_${suffix}`, `SEPAY_${suffix}`].forEach(k => {
+                if (!deletedTxSet.has(k)) {
+                  deletedTxSet.add(k);
+                  deletedSetMutated = true;
+                }
+              });
+            }
           }
         }
         const cls = String(r.className || '').trim();
@@ -981,7 +984,7 @@ function getInitialDemoState() {
     "teacherPhone": "0905957716",
     "customQrUrl": "",
     "sepayBalance": "0",
-    "autoApproveBankTransfer": "true",
+    "autoApproveBankTransfer": "false",
     "classSchedulesJson": "{\"9 2K12\":{\"className\":\"9 2K12\",\"subject\":\"Toán 9\",\"periodLabel\":\"Tháng 9-10/2026\",\"batchLabel\":\"ĐỢT 3\",\"status\":\"Đang diễn ra\",\"startDate\":\"2026-09-17\",\"endDate\":\"2026-10-10\",\"daysOfWeek\":[2,4,6],\"sessionStates\":{\"2026-09-17\":1,\"2026-09-19\":1,\"2026-09-22\":1,\"2026-09-26\":1,\"2026-10-01\":1,\"2026-10-06\":1,\"2026-10-08\":1,\"2026-10-10\":1}},\"12B 2K9\":{\"className\":\"12B 2K9\",\"subject\":\"Toán 12\",\"periodLabel\":\"Tháng 10/2026\",\"batchLabel\":\"ĐỢT 6\",\"status\":\"Đang diễn ra\",\"startDate\":\"2026-10-22\",\"endDate\":\"2026-11-26\",\"daysOfWeek\":[2,4,6],\"sessionStates\":{\"2026-10-22\":1,\"2026-10-24\":1,\"2026-10-27\":1},\"rolledOverAt\":\"2026-10-28 21:00\"},\"12A 2K9\":{\"className\":\"12A 2K9\",\"subject\":\"Toán 12\",\"periodLabel\":\"Tháng 10/2026\",\"batchLabel\":\"ĐỢT 6\",\"status\":\"Đang diễn ra\",\"startDate\":\"2026-10-23\",\"endDate\":\"2026-11-27\",\"daysOfWeek\":[1,3,5],\"sessionStates\":{},\"rolledOverAt\":\"2026-10-26 11:09\"},\"11B 2K10\":{\"className\":\"11B 2K10\",\"subject\":\"Toán 11\",\"periodLabel\":\"Tháng 9-10/2026\",\"batchLabel\":\"ĐỢT 4\",\"status\":\"Đang diễn ra\",\"startDate\":\"2026-10-03\",\"endDate\":\"2026-10-24\",\"daysOfWeek\":[2,4,6],\"sessionStates\":{\"2026-10-03\":1,\"2026-10-06\":1,\"2026-10-08\":1,\"2026-10-10\":1,\"2026-10-13\":1,\"2026-10-15\":1,\"2026-10-17\":1,\"2026-10-20\":1,\"2026-10-22\":1,\"2026-10-24\":1}},\"11A 2K10\":{\"className\":\"11A 2K10\",\"subject\":\"Toán 11\",\"periodLabel\":\"Tháng 9-10/2026\",\"batchLabel\":\"ĐỢT 4\",\"status\":\"Đang diễn ra\",\"startDate\":\"2026-10-02\",\"endDate\":\"2026-10-23\",\"daysOfWeek\":[1,3,5],\"sessionStates\":{\"2026-10-02\":1,\"2026-10-05\":1,\"2026-10-07\":1,\"2026-10-09\":1,\"2026-10-12\":1,\"2026-10-14\":1,\"2026-10-16\":1,\"2026-10-19\":1,\"2026-10-21\":1,\"2026-10-23\":1}},\"10A 2K11\":{\"className\":\"10A 2K11\",\"subject\":\"Toán 10\",\"periodLabel\":\"Tháng 9-10/2026\",\"batchLabel\":\"ĐỢT 3\",\"status\":\"Đang diễn ra\",\"startDate\":\"2026-09-21\",\"endDate\":\"2026-10-19\",\"daysOfWeek\":[1,3,5],\"sessionStates\":{\"2026-09-21\":1,\"2026-09-25\":1,\"2026-09-28\":1,\"2026-09-30\":1,\"2026-10-02\":1,\"2026-10-05\":1,\"2026-10-07\":1,\"2026-10-09\":1,\"2026-10-12\":1,\"2026-10-14\":1,\"2026-10-16\":1,\"2026-10-19\":1}},\"7 2K14\":{\"className\":\"7 2K14\",\"subject\":\"Toán 7\",\"periodLabel\":\"Tháng 9-10/2026\",\"batchLabel\":\"ĐỢT 3\",\"status\":\"Đang diễn ra\",\"startDate\":\"2026-09-25\",\"endDate\":\"2026-10-09\",\"daysOfWeek\":[1,3,5],\"sessionStates\":{\"2026-09-25\":1,\"2026-09-28\":1,\"2026-09-30\":1,\"2026-10-02\":1,\"2026-10-05\":1,\"2026-10-07\":1,\"2026-10-09\":1}},\"7 Onl\":{\"className\":\"7 Onl\",\"subject\":\"Toán 7\",\"periodLabel\":\"Tháng 9-10/2026\",\"batchLabel\":\"ĐỢT 3\",\"status\":\"Đang diễn ra\",\"startDate\":\"2025-08-22\",\"endDate\":\"2026-01-18\",\"daysOfWeek\":[1,3,5],\"sessionStates\":{\"2025-08-22\":1,\"2025-08-25\":1,\"2025-08-27\":1,\"2025-08-29\":1,\"2025-09-01\":1,\"2025-09-03\":1,\"2025-09-05\":1,\"2025-09-08\":1,\"2025-09-10\":1,\"2025-09-12\":1,\"2025-09-15\":1,\"2025-09-17\":1,\"2025-09-19\":1,\"2025-09-22\":1}},\"12 nháp\":{\"className\":\"12 nháp\",\"subject\":\"Toán 12\",\"periodLabel\":\"Tháng 9-10/2026\",\"batchLabel\":\"ĐỢT SỐ 1\",\"status\":\"Đang diễn ra\",\"startDate\":\"2026-10-01\",\"endDate\":\"2026-11-30\",\"daysOfWeek\":[1,3,5,0],\"sessionStates\":{}},\"10B 2K11\":{\"className\":\"10B 2K11\",\"subject\":\"Toán 10\",\"periodLabel\":\"Tháng 9-10/2026\",\"batchLabel\":\"ĐỢT 3\",\"status\":\"Đang diễn ra\",\"startDate\":\"2026-09-26\",\"endDate\":\"2026-10-20\",\"daysOfWeek\":[2,4,6],\"sessionStates\":{\"2026-09-26\":1,\"2026-09-29\":1,\"2026-10-01\":1,\"2026-10-03\":1,\"2026-10-06\":1,\"2026-10-08\":1,\"2026-10-10\":1,\"2026-10-13\":1,\"2026-10-15\":1,\"2026-10-17\":1,\"2026-10-20\":1}},\"10C 2K11\":{\"className\":\"10C 2K11\",\"subject\":\"Toán 10\",\"periodLabel\":\"Tháng 9-10/2026\",\"batchLabel\":\"ĐỢT 2\",\"status\":\"Đang diễn ra\",\"startDate\":\"2026-09-29\",\"endDate\":\"2026-10-10\",\"daysOfWeek\":[2,4,6],\"sessionStates\":{\"2026-09-29\":1,\"2026-10-01\":1,\"2026-10-03\":1,\"2026-10-06\":1,\"2026-10-08\":1,\"2026-10-10\":1}},\"8A 2K13\":{\"className\":\"8A 2K13\",\"subject\":\"Toán 8\",\"periodLabel\":\"Tháng 9-10/2026\",\"batchLabel\":\"ĐỢT SỐ 1\",\"status\":\"Đang diễn ra\",\"startDate\":\"2026-10-02\",\"endDate\":\"2026-11-30\",\"daysOfWeek\":[1,3,5,0],\"sessionStates\":{}},\"8B 2K13\":{\"className\":\"8B 2K13\",\"subject\":\"Toán 8\",\"periodLabel\":\"Tháng 9-10/2026\",\"batchLabel\":\"ĐỢT SỐ 1\",\"status\":\"Đang diễn ra\",\"startDate\":\"2026-08-01\",\"endDate\":\"2026-10-31\",\"daysOfWeek\":[2,4,6],\"sessionStates\":{}},\"12D\":{\"className\":\"12D\",\"subject\":\"Toán 12\",\"periodLabel\":\"Tháng 9-10/2026\",\"batchLabel\":\"ĐỢT SỐ 1\",\"status\":\"Đang diễn ra\",\"startDate\":\"2026-10-01\",\"endDate\":\"2026-11-30\",\"daysOfWeek\":[1,3,5,0],\"sessionStates\":{}}}",
     "classHistoryJson": "[{\"id\":\"HIST_1792987987983\",\"archivedAt\":\"2026-10-26 11:13\",\"className\":\"12B 2K9\",\"subject\":\"Toán 12\",\"periodLabel\":\"Tháng 9-10/2026\",\"batchLabel\":\"ĐỢT 5\",\"startDate\":\"2026-09-26\",\"endDate\":\"2026-10-22\",\"daysOfWeek\":[2,4,6],\"sessionStates\":{\"2026-09-26\":1,\"2026-09-29\":1,\"2026-10-01\":1,\"2026-10-03\":1,\"2026-10-06\":1,\"2026-10-08\":1,\"2026-10-10\":1,\"2026-10-13\":1,\"2026-10-15\":1,\"2026-10-17\":1,\"2026-10-20\":1,\"2026-10-22\":1},\"checkedSessions\":12,\"totalStudents\":10,\"paidCount\":7,\"totalExpected\":6000000,\"totalCollected\":4200000,\"totalMissing\":1800000,\"studentsSnapshot\":[{\"id\":\"ST_REAL_001\",\"studentCode\":\"HS001\",\"fullName\":\"Quốc Việt\",\"className\":\"12B 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Chưa đóng\",\"receiptUrl\":\"\",\"updatedAt\":\"Sun Oct 25 2026 20:51:00 GMT+0700 (Indochina Time)\",\"note\":\"\"},{\"id\":\"ST_REAL_002\",\"studentCode\":\"HS002\",\"fullName\":\"Đăng Quang\",\"className\":\"12B 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Đã hoàn thành\",\"receiptUrl\":\"\",\"updatedAt\":\"2026-10-26 11:12\",\"note\":\"Đã chuyển khoản học phí\"},{\"id\":\"ST_REAL_003\",\"studentCode\":\"HS003\",\"fullName\":\"Rum\",\"className\":\"12B 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Đã hoàn thành\",\"receiptUrl\":\"\",\"updatedAt\":\"2026-10-26 11:12\",\"note\":\"Đã chuyển khoản học phí\"},{\"id\":\"ST_REAL_004\",\"studentCode\":\"HS004\",\"fullName\":\"Châu Hiểu Nhiên\",\"className\":\"12B 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Chưa đóng\",\"receiptUrl\":\"\",\"updatedAt\":\"Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)\",\"note\":\"\"},{\"id\":\"ST_REAL_005\",\"studentCode\":\"HS005\",\"fullName\":\"Ngọc Uyên\",\"className\":\"12B 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Đã hoàn thành\",\"receiptUrl\":\"\",\"updatedAt\":\"2026-10-26 11:12\",\"note\":\"Đã thanh toán\"},{\"id\":\"ST_REAL_006\",\"studentCode\":\"HS006\",\"fullName\":\"Đặng Hân\",\"className\":\"12B 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Đã hoàn thành\",\"receiptUrl\":\"\",\"updatedAt\":\"2026-10-26 11:12\",\"note\":\"Đã thanh toán\"},{\"id\":\"ST_REAL_007\",\"studentCode\":\"HS007\",\"fullName\":\"Tuệ Nhi\",\"className\":\"12B 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Đã hoàn thành\",\"receiptUrl\":\"\",\"updatedAt\":\"2026-10-26 11:12\",\"note\":\"Đã thanh toán\"},{\"id\":\"ST_REAL_008\",\"studentCode\":\"HS008\",\"fullName\":\"Nhật Phi\",\"className\":\"12B 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Chưa đóng\",\"receiptUrl\":\"\",\"updatedAt\":\"Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)\",\"note\":\"\"},{\"id\":\"ST_REAL_009\",\"studentCode\":\"HS009\",\"fullName\":\"Bảo Thy\",\"className\":\"12B 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Đã hoàn thành\",\"receiptUrl\":\"\",\"updatedAt\":\"Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)\",\"note\":\"Đã chuyển khoản học phí\"},{\"id\":\"ST_REAL_010\",\"studentCode\":\"HS010\",\"fullName\":\"Khánh Vy\",\"className\":\"12B 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Đã hoàn thành\",\"receiptUrl\":\"\",\"updatedAt\":\"2026-10-26 11:12\",\"note\":\"Đã chuyển khoản\"}]},{\"id\":\"HIST_1792987783284\",\"archivedAt\":\"2026-10-26 11:09\",\"className\":\"12A 2K9\",\"subject\":\"Toán 12\",\"periodLabel\":\"Tháng 9-10/2026\",\"batchLabel\":\"ĐỢT 5\",\"startDate\":\"2026-09-23\",\"endDate\":\"2026-10-23\",\"daysOfWeek\":[1,3,5],\"sessionStates\":{\"2026-09-23\":1,\"2026-09-28\":1,\"2026-09-30\":1,\"2026-10-02\":1,\"2026-10-07\":1,\"2026-10-09\":1,\"2026-10-12\":1,\"2026-10-14\":1,\"2026-10-16\":1,\"2026-10-19\":1,\"2026-10-21\":1,\"2026-10-23\":1},\"checkedSessions\":12,\"totalStudents\":6,\"paidCount\":5,\"totalExpected\":3600000,\"totalCollected\":3000000,\"totalMissing\":600000,\"studentsSnapshot\":[{\"id\":\"ST_REAL_011\",\"studentCode\":\"HS011\",\"fullName\":\"Hoàng Như\",\"className\":\"12A 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Đã hoàn thành\",\"receiptUrl\":\"\",\"updatedAt\":\"2026-10-26 11:09\",\"note\":\"\"},{\"id\":\"ST_REAL_012\",\"studentCode\":\"HS012\",\"fullName\":\"Gia Khánh\",\"className\":\"12A 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Đã hoàn thành\",\"receiptUrl\":\"\",\"updatedAt\":\"2026-10-26 11:09\",\"note\":\"\"},{\"id\":\"ST_REAL_013\",\"studentCode\":\"HS013\",\"fullName\":\"Tùng\",\"className\":\"12A 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Đã hoàn thành\",\"receiptUrl\":\"\",\"updatedAt\":\"2026-10-26 11:09\",\"note\":\"\"},{\"id\":\"ST_REAL_014\",\"studentCode\":\"HS014\",\"fullName\":\"Bảo An\",\"className\":\"12A 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Đã hoàn thành\",\"receiptUrl\":\"\",\"updatedAt\":\"2026-10-26 11:09\",\"note\":\"\"},{\"id\":\"ST_REAL_015\",\"studentCode\":\"HS015\",\"fullName\":\"Thủy Tiên\",\"className\":\"12A 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Chưa đóng\",\"receiptUrl\":\"\",\"updatedAt\":\"Sun Oct 25 2026 20:12:00 GMT+0700 (Indochina Time)\",\"note\":\"\"},{\"id\":\"ST_REAL_016\",\"studentCode\":\"HS016\",\"fullName\":\"Lâm Anh\",\"className\":\"12A 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Đã hoàn thành\",\"receiptUrl\":\"\",\"updatedAt\":\"2026-10-26 11:09\",\"note\":\"\"}]}]",
     "studentMetaJson": "{\"HS001\":{\"startDate\":\"2026-09-26\"},\"HS002\":{\"startDate\":\"2026-09-26\"},\"HS003\":{\"startDate\":\"2026-09-26\"},\"HS004\":{\"startDate\":\"2026-09-26\"},\"HS005\":{\"startDate\":\"2026-09-26\"},\"HS006\":{\"startDate\":\"2026-09-26\"},\"HS007\":{\"startDate\":\"2026-09-26\"},\"HS008\":{\"startDate\":\"2026-09-26\"},\"HS009\":{\"startDate\":\"2026-09-26\"},\"HS010\":{\"startDate\":\"2026-09-26\"},\"HS011\":{\"startDate\":\"2026-09-23\"},\"HS012\":{\"startDate\":\"2026-09-23\"},\"HS013\":{\"startDate\":\"2026-09-23\"},\"HS014\":{\"startDate\":\"2026-09-23\"},\"HS015\":{\"startDate\":\"2026-09-23\"},\"HS016\":{\"startDate\":\"2026-09-23\"},\"HS017\":{\"startDate\":\"2026-10-03\"},\"HS018\":{\"startDate\":\"2026-10-03\"},\"HS019\":{\"startDate\":\"2026-10-03\"},\"HS020\":{\"startDate\":\"2026-10-03\"},\"HS021\":{\"startDate\":\"2026-10-03\"},\"HS022\":{\"startDate\":\"2026-10-03\"},\"HS023\":{\"startDate\":\"2026-10-03\"},\"HS024\":{\"startDate\":\"2026-10-03\"},\"HS025\":{\"startDate\":\"2026-10-03\"},\"HS026\":{\"startDate\":\"2026-10-03\"},\"HS027\":{\"startDate\":\"2026-10-03\"},\"HS028\":{\"startDate\":\"2026-10-03\"},\"HS029\":{\"startDate\":\"2026-10-03\"},\"HS030\":{\"startDate\":\"2026-10-03\"},\"HS031\":{\"startDate\":\"2026-10-03\"},\"HS032\":{\"startDate\":\"2026-10-03\"},\"HS033\":{\"startDate\":\"2026-10-03\"},\"HS034\":{\"startDate\":\"2026-10-03\"},\"HS035\":{\"startDate\":\"2026-10-03\"},\"HS036\":{\"startDate\":\"2026-10-03\"},\"HS037\":{\"startDate\":\"2026-10-03\"},\"HS038\":{\"startDate\":\"2026-10-02\"},\"HS039\":{\"startDate\":\"2026-10-02\"},\"HS040\":{\"startDate\":\"2026-10-02\"},\"HS041\":{\"startDate\":\"2026-10-02\"},\"HS042\":{\"startDate\":\"2026-10-02\"},\"HS043\":{\"startDate\":\"2026-10-02\"},\"HS044\":{\"startDate\":\"2026-10-02\"},\"HS045\":{\"startDate\":\"2026-10-02\"},\"HS046\":{\"startDate\":\"2026-10-02\"},\"HS047\":{\"startDate\":\"2026-10-02\"},\"HS048\":{\"startDate\":\"2026-10-02\"},\"HS049\":{\"startDate\":\"2026-10-02\"},\"HS050\":{\"startDate\":\"2026-10-02\"},\"HS051\":{\"startDate\":\"2026-10-02\"},\"HS052\":{\"startDate\":\"2026-09-21\"},\"HS053\":{\"startDate\":\"2026-09-21\"},\"HS054\":{\"startDate\":\"2026-09-21\"},\"HS055\":{\"startDate\":\"2026-09-21\"},\"HS056\":{\"startDate\":\"2026-09-21\"},\"HS057\":{\"startDate\":\"2026-09-21\"},\"HS058\":{\"startDate\":\"2026-09-21\"},\"HS059\":{\"startDate\":\"2026-09-21\"},\"HS060\":{\"startDate\":\"2026-09-21\"},\"HS061\":{\"startDate\":\"2026-09-21\"},\"HS062\":{\"startDate\":\"2026-09-26\"},\"HS063\":{\"startDate\":\"2026-09-26\"},\"HS064\":{\"startDate\":\"2026-09-26\"},\"HS065\":{\"startDate\":\"2026-09-26\"},\"HS066\":{\"startDate\":\"2026-09-26\"},\"HS067\":{\"startDate\":\"2026-09-26\"},\"HS068\":{\"startDate\":\"2026-09-26\"},\"HS069\":{\"startDate\":\"2026-09-26\"},\"HS070\":{\"startDate\":\"2026-09-26\"},\"HS071\":{\"startDate\":\"2026-09-26\"},\"HS072\":{\"startDate\":\"2026-09-26\"},\"HS073\":{\"startDate\":\"2026-09-26\"},\"HS074\":{\"startDate\":\"2026-09-26\"},\"HS075\":{\"startDate\":\"2026-09-26\"},\"HS076\":{\"startDate\":\"2026-09-29\"},\"HS077\":{\"startDate\":\"2026-09-29\"},\"HS078\":{\"startDate\":\"2026-09-29\"},\"HS079\":{\"startDate\":\"2026-09-29\"},\"HS080\":{\"startDate\":\"2026-09-17\"},\"HS081\":{\"startDate\":\"2026-09-17\"},\"HS082\":{\"startDate\":\"2026-01-01\"},\"HS083\":{\"startDate\":\"2026-01-01\"},\"HS084\":{\"startDate\":\"2026-09-25\"},\"HS085\":{\"startDate\":\"2026-09-25\"},\"HS086\":{\"startDate\":\"2026-09-25\"},\"HS087\":{\"startDate\":\"2026-09-25\",\"feeMode\":\"FIXED\"},\"HS088\":{\"startDate\":\"2026-10-23\"},\"HS089\":{\"startDate\":\"2026-07-06\"},\"HS090\":{\"startDate\":\"2026-04-26\"},\"HS091\":{\"startDate\":\"2026-04-26\"},\"HS092\":{\"startDate\":\"2026-04-26\"},\"HS093\":{\"startDate\":\"2026-04-26\"},\"HS094\":{\"startDate\":\"2025-08-22\"},\"HS095\":{\"startDate\":\"2026-05-03\",\"manualPaidBatches\":0},\"HS096\":{\"startDate\":\"2026-10-23\"},\"HS097\":{\"startDate\":\"2026-05-03\"},\"HS098\":{\"startDate\":\"2026-05-03\"},\"HS099\":{\"startDate\":\"2026-05-03\"},\"HS100\":{\"startDate\":\"2026-10-23\",\"manualPaidBatches\":0},\"HS101\":{\"startDate\":\"2026-05-03\",\"manualPaidBatches\":0},\"HS102\":{\"startDate\":\"2026-05-03\"},\"HS103\":{\"startDate\":\"2026-05-05\"},\"HS104\":{\"startDate\":\"2026-05-05\"},\"HS105\":{\"startDate\":\"2026-05-05\"},\"HS106\":{\"startDate\":\"2026-05-05\"},\"HS107\":{\"startDate\":\"2026-05-05\"},\"HS108\":{\"startDate\":\"2026-05-05\"},\"HS109\":{\"startDate\":\"2026-05-05\"},\"HS110\":{\"startDate\":\"2026-05-05\"},\"HS111\":{\"startDate\":\"2026-05-05\"},\"HS112\":{\"startDate\":\"2026-05-05\"},\"HS113\":{\"startDate\":\"2026-05-05\"},\"HS114\":{\"startDate\":\"2026-05-05\"},\"HS115\":{\"startDate\":\"2026-05-05\"},\"HS116\":{\"startDate\":\"2026-05-05\"},\"HS117\":{\"startDate\":\"2026-05-05\"},\"HS118\":{\"startDate\":\"2026-05-05\"},\"HS119\":{\"startDate\":\"2026-05-05\"},\"HS120\":{\"startDate\":\"2026-05-05\"},\"HS121\":{\"startDate\":\"2026-05-05\"},\"HS122\":{\"startDate\":\"2026-05-05\"},\"HS123\":{\"startDate\":\"2026-05-12\"},\"HS124\":{\"startDate\":\"2026-05-12\"},\"HS125\":{\"startDate\":\"2026-05-12\"},\"HS126\":{\"startDate\":\"2026-05-12\"},\"HS127\":{\"startDate\":\"2026-05-06\"},\"HS128\":{\"startDate\":\"2026-05-06\"},\"HS129\":{\"startDate\":\"2026-05-06\"},\"HS130\":{\"startDate\":\"2026-05-06\"},\"HS131\":{\"startDate\":\"2026-10-01\",\"manualPaidBatches\":0,\"transferHistory\":[{\"id\":\"TR_1792952496662\",\"transferredAt\":\"2026-10-26 01:21\",\"mode\":\"NEW_BATCH\",\"fromClass\":\"12 nháp\",\"toClass\":\"12D\",\"startDate\":\"2026-10-01\",\"batchLabel\":\"ĐỢT SỐ 1\",\"periodLabel\":\"Tháng 9-10/2026\",\"dateRange\":\"01/10/2026 → 30/11/2026\",\"tuitionFee\":5000,\"status\":\"Chưa đóng\",\"note\":\"\"}]},\"HS132\":{\"startDate\":\"2026-10-01\",\"manualPaidBatches\":0},\"HS133\":{\"startDate\":\"2026-10-01\",\"manualPaidBatches\":0},\"HS134\":{\"startDate\":\"2026-10-01\",\"manualPaidBatches\":0},\"HS135\":{\"startDate\":\"2026-10-01\",\"manualPaidBatches\":0},\"HS136\":{\"startDate\":\"2026-01-01\",\"manualPaidBatches\":0},\"HS137\":{\"startDate\":\"2026-10-02\",\"manualPaidBatches\":0},\"HS138\":{\"startDate\":\"2026-08-01\",\"manualPaidBatches\":0},\"HS139\":{\"startDate\":\"2025-08-22\",\"manualPaidBatches\":0,\"feeMode\":\"PER_SESSION\",\"perSessionRate\":150000,\"lastSessionCount\":14}}",
@@ -3194,6 +3197,7 @@ function getInitialSandboxDraftState() {
       teacherPhone: '0901234567',
       customQrUrl: '',
       sepayBalance: '45600000',
+      autoApproveBankTransfer: 'false',
       classSchedulesJson: JSON.stringify(sampleClassesConfig),
       classHistoryJson: JSON.stringify(sampleHistory),
       studentMetaJson: JSON.stringify(metaMap)
@@ -3374,8 +3378,8 @@ function updateSandboxModeButtonsUI() {
   if (topBtn) {
     if (isSandboxDraftMode) {
       topBtn.className =
-        'hidden lg:flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-extrabold bg-[#141414] from-[#FF4B16] to-[#141414] text-white  transition cursor-pointer whitespace-nowrap';
-      topBtn.innerHTML = `<i data-lucide="flask-conical" class="w-3.5 h-3.5 shrink-0"></i><span>Tab Nháp</span>`;
+        'hidden lg:flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-extrabold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-400 transition cursor-pointer whitespace-nowrap';
+      topBtn.innerHTML = `<i data-lucide="flask-conical" class="w-3.5 h-3.5 text-amber-600 shrink-0"></i><span>Đang ở Nháp</span>`;
     } else {
       topBtn.className =
         'mode-pill-inactive hidden lg:flex relative items-center gap-1 px-2.5 py-1.5 rounded-full text-xs transition cursor-pointer whitespace-nowrap';
@@ -3398,12 +3402,14 @@ function updateSandboxModeButtonsUI() {
   if (tabBtn && tabLabel) {
     if (isSandboxDraftMode) {
       tabBtn.className =
-        'shrink-0 whitespace-nowrap flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-extrabold transition bg-[#141414] from-[#FF4B16] to-[#141414] text-white cursor-pointer ';
-      tabLabel.textContent = 'Đang ở Tab Nháp (Bấm để về Dữ liệu thật)';
+        'shrink-0 whitespace-nowrap flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold transition bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-400 cursor-pointer';
+      tabLabel.textContent = 'Đang ở Nháp';
+      tabBtn.title = 'Đang ở Tab Nháp (Dùng Thử) — Bấm để quay về Dữ liệu thật';
     } else {
       tabBtn.className =
-        'shrink-0 whitespace-nowrap flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-extrabold transition bg-[#FFF3EE] hover:bg-[#FF4B16] text-[#FF4B16] hover:text-white border border-[#FFD9CC] cursor-pointer ';
-      tabLabel.textContent = 'Tab Nháp (Dùng Thử Cho Bạn Bè)';
+        'shrink-0 whitespace-nowrap flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold transition bg-[#FFF3EE] hover:bg-[#FF4B16] text-[#FF4B16] hover:text-white border border-[#FFD9CC] cursor-pointer';
+      tabLabel.textContent = 'Tab Nháp';
+      tabBtn.title = 'Mở Tab Nháp (Dùng Thử Cho Bạn Bè — tách biệt hoàn toàn với Dữ liệu thật)';
     }
   }
 }
@@ -3758,15 +3764,14 @@ function bootstrapApp() {
         return false;
       }
     })();
-    if (hasDirtySync && isAutoSyncEnabled()) {
-      syncAllToGoogleSheet(false)
-        .catch(() => {})
-        .finally(() => {
-          pollSepayNewResults(false, true).catch(() => {});
-        });
-    } else {
-      pollSepayNewResults(false, true).catch(() => {});
-    }
+    // Luôn kéo & gộp giao dịch/yêu cầu Chờ duyệt mới từ Google Sheet TRƯỚC khi đẩy bản lưu local lên Sheet
+    pollSepayNewResults(false, true)
+      .catch(() => {})
+      .finally(() => {
+        if (hasDirtySync && isAutoSyncEnabled() && isAdminAuthenticated()) {
+          syncAllToGoogleSheet(false, { skipPrePull: true }).catch(() => {});
+        }
+      });
   }
 }
 
@@ -4875,7 +4880,7 @@ async function applyNewAdminPassword(newPassword) {
   // Đẩy mật khẩu mới lên Google Sheet nếu có kết nối
   const gasUrl = getGasUrl();
   if (gasUrl && isAutoSyncEnabled()) {
-    await syncAllToGoogleSheet(false);
+    await syncAllToGoogleSheet(false, { allowUnauthenticated: true });
   }
 }
 
@@ -5154,18 +5159,278 @@ function addDismissedNotifIds(ids, stateObj = appState) {
   }
 }
 
+function normalizeBankAlertMatchKey(rawKey) {
+  const clean = String(rawKey || '')
+    .replace(/^(?:ALERT::|REQ::|REQ_|YC_STK_SEPAY_|YC_SEPAY_|YC_STK_|YC_|GD_SEPAY_|GD_|SEPAY_)+/i, '')
+    .trim();
+  return clean || String(rawKey || '').trim();
+}
+
+function getUnreviewedBankAlertsList(stateObj = appState) {
+  const target = stateObj || appState;
+  const dismissedSet = getDismissedNotifIdsSet(target);
+  const deletedSet = getDeletedTxIdsSet(target);
+  let rawArr = null;
+  try {
+    if (target?.settings?.unreviewedBankAlertsJson !== undefined && target?.settings?.unreviewedBankAlertsJson !== '') {
+      const parsed = JSON.parse(target.settings.unreviewedBankAlertsJson);
+      if (Array.isArray(parsed)) rawArr = parsed;
+    }
+  } catch (e) {}
+
+  // Tương thích ngược: nếu state cũ chưa từng khởi tạo unreviewedBankAlertsJson nhưng có lastBankAlertJson hợp lệ
+  if (rawArr === null) {
+    rawArr = [];
+    if (target?.settings?.lastBankAlertJson) {
+      try {
+        const legacy = JSON.parse(target.settings.lastBankAlertJson);
+        if (legacy && typeof legacy === 'object') {
+          rawArr.push(legacy);
+        }
+      } catch (e) {}
+    }
+  }
+
+  const seenIds = new Set();
+  return rawArr.filter(item => {
+    if (!item || typeof item !== 'object') return false;
+    const aid = String(item.id || item.time || '').trim();
+    if (!aid || seenIds.has(aid)) return false;
+    if (
+      item.isTest ||
+      aid.includes('TEST_STK_') ||
+      aid.includes('SEPAY_STK_') ||
+      isSimulatedBankTestItem(item)
+    ) {
+      return false;
+    }
+    const normKey = normalizeBankAlertMatchKey(aid);
+    if (
+      dismissedSet.has(`ALERT::${aid}`) ||
+      (normKey && dismissedSet.has(`ALERT::${normKey}`)) ||
+      deletedSet.has(aid) ||
+      deletedSet.has(`GD_${aid}`) ||
+      (item.txId && deletedSet.has(String(item.txId).trim()))
+    ) {
+      return false;
+    }
+    seenIds.add(aid);
+    return true;
+  });
+}
+
+function saveUnreviewedBankAlertsList(list, stateObj = appState) {
+  const target = stateObj || appState;
+  if (!target) return;
+  if (!target.settings) target.settings = {};
+  const arr = Array.isArray(list) ? list : [];
+  const deduped = [];
+  const seen = new Set();
+  for (const item of arr) {
+    if (!item || typeof item !== 'object') continue;
+    const aid = String(item.id || item.time || '').trim();
+    if (!aid || seen.has(aid)) continue;
+    seen.add(aid);
+    deduped.push(item);
+    if (deduped.length >= 200) break;
+  }
+  target.settings.unreviewedBankAlertsJson = JSON.stringify(deduped);
+  if (deduped.length > 0) {
+    target.settings.lastBankAlertJson = JSON.stringify(deduped[0]);
+  }
+}
+
+function pushUnreviewedBankAlert(alertItem, stateObj = appState) {
+  const target = stateObj || appState;
+  if (!target || !alertItem || typeof alertItem !== 'object') return false;
+  const aid = String(alertItem.id || alertItem.txId || alertItem.reqId || '').trim();
+  if (!aid) return false;
+  if (
+    alertItem.isTest ||
+    aid.includes('TEST_STK_') ||
+    aid.includes('SEPAY_STK_') ||
+    isSimulatedBankTestItem(alertItem)
+  ) {
+    return false;
+  }
+  const dismissedSet = getDismissedNotifIdsSet(target);
+  const deletedSet = getDeletedTxIdsSet(target);
+  const normKey = normalizeBankAlertMatchKey(aid);
+  if (
+    dismissedSet.has(`ALERT::${aid}`) ||
+    (normKey && dismissedSet.has(`ALERT::${normKey}`)) ||
+    deletedSet.has(aid) ||
+    deletedSet.has(`GD_${aid}`)
+  ) {
+    return false;
+  }
+
+  const currentList = getUnreviewedBankAlertsList(target);
+  const normalizedItem = {
+    id: aid,
+    txId: String(alertItem.txId || '').trim(),
+    reqId: String(alertItem.reqId || '').trim(),
+    time: String(alertItem.time || getCurrentDateTimeSecondsString()).trim(),
+    type: alertItem.type === 'out' ? 'out' : 'in',
+    rawVnd: true,
+    amount: Number(alertItem.amount) || 0,
+    balance: alertItem.balance !== undefined && alertItem.balance !== null ? Number(alertItem.balance) : undefined,
+    content: String(alertItem.content || '').trim(),
+    gateway: String(alertItem.gateway || target.settings?.bankBin || 'BIDV').trim(),
+    accountNumber: String(alertItem.accountNumber || target.settings?.bankAccountNo || '').trim(),
+    studentCode: String(alertItem.studentCode || '').trim(),
+    studentName: String(alertItem.studentName || '').trim(),
+    autoApproved: Boolean(alertItem.autoApproved)
+  };
+
+  const existingIdx = currentList.findIndex(item => {
+    if (!item) return false;
+    const itemId = String(item.id || '').trim();
+    if (itemId === aid) return true;
+    if (normalizedItem.txId && item.txId && item.txId === normalizedItem.txId) return true;
+    if (normalizedItem.reqId && item.reqId && item.reqId === normalizedItem.reqId) return true;
+    return Boolean(normKey && normalizeBankAlertMatchKey(itemId) === normKey);
+  });
+
+  if (existingIdx !== -1) {
+    currentList[existingIdx] = {
+      ...currentList[existingIdx],
+      ...normalizedItem,
+      txId: normalizedItem.txId || currentList[existingIdx].txId || '',
+      reqId: normalizedItem.reqId || currentList[existingIdx].reqId || '',
+      studentCode: normalizedItem.studentCode || currentList[existingIdx].studentCode || '',
+      studentName: normalizedItem.studentName || currentList[existingIdx].studentName || ''
+    };
+  } else {
+    currentList.unshift(normalizedItem);
+  }
+  saveUnreviewedBankAlertsList(currentList, target);
+  return true;
+}
+
+function acknowledgeUnreviewedBankAlert(alertKey, opts = {}) {
+  const target = opts.stateObj || appState;
+  const raw = String(alertKey || '').replace(/^ALERT::/i, '').replace(/^REQ::/i, '').trim();
+  if (!raw || !target) return false;
+  const normTarget = normalizeBankAlertMatchKey(raw);
+  const currentList = getUnreviewedBankAlertsList(target);
+  const removedKeys = new Set([`ALERT::${raw}`]);
+  if (normTarget) removedKeys.add(`ALERT::${normTarget}`);
+
+  const remaining = currentList.filter(item => {
+    if (!item) return false;
+    const iid = String(item.id || '').trim();
+    const match =
+      iid === raw ||
+      String(item.txId || '').trim() === raw ||
+      String(item.reqId || '').trim() === raw ||
+      (normTarget &&
+        (normalizeBankAlertMatchKey(iid) === normTarget ||
+          (item.txId && normalizeBankAlertMatchKey(item.txId) === normTarget) ||
+          (item.reqId && normalizeBankAlertMatchKey(item.reqId) === normTarget)));
+    if (match) {
+      if (iid) removedKeys.add(`ALERT::${iid}`);
+      if (item.txId) removedKeys.add(`ALERT::${item.txId}`);
+      if (item.reqId) removedKeys.add(`ALERT::${item.reqId}`);
+      return false;
+    }
+    return true;
+  });
+
+  addDismissedNotifIds(Array.from(removedKeys), target);
+  saveUnreviewedBankAlertsList(remaining, target);
+
+  if (!opts.silent) {
+    saveStateToLocal();
+    renderHeaderNotificationState();
+    if (typeof renderSepayBalanceBanner === 'function') renderSepayBalanceBanner();
+    if (_tcNotifPopoverOpen) renderTcNotificationPopover();
+  }
+  return remaining.length !== currentList.length;
+}
+
+function acknowledgeAllUnreviewedBankAlerts() {
+  const currentList = getUnreviewedBankAlertsList(appState);
+  const keys = [];
+  currentList.forEach(item => {
+    const iid = String(item?.id || '').trim();
+    if (iid) {
+      keys.push(`ALERT::${iid}`);
+      const nk = normalizeBankAlertMatchKey(iid);
+      if (nk) keys.push(`ALERT::${nk}`);
+    }
+    if (item?.txId) keys.push(`ALERT::${item.txId}`);
+  });
+  if (appState.settings?.lastBankAlertJson) {
+    try {
+      const parsed = JSON.parse(appState.settings.lastBankAlertJson);
+      const aid = String(parsed?.id || parsed?.time || '').trim();
+      if (aid) {
+        keys.push(`ALERT::${aid}`);
+        const nk = normalizeBankAlertMatchKey(aid);
+        if (nk) keys.push(`ALERT::${nk}`);
+      }
+    } catch (e) {}
+  }
+  if (keys.length > 0) {
+    addDismissedNotifIds(keys, appState);
+  }
+  saveUnreviewedBankAlertsList([], appState);
+  const model = _getHeaderNotificationsModel();
+  _tcNotifLastReadSignature = model.currentSig;
+  try {
+    localStorage.setItem('TC_NOTIF_READ_SIG_V1', _tcNotifLastReadSignature);
+  } catch (e) {}
+  saveStateToLocal();
+  renderHeaderNotificationState();
+  if (typeof renderSepayBalanceBanner === 'function') renderSepayBalanceBanner();
+  if (_tcNotifPopoverOpen) renderTcNotificationPopover();
+}
+
+function toggleNotificationPopover(event) {
+  return handleHeaderNotificationClick(event);
+}
+
 function _getHeaderNotificationsModel() {
   const dismissedSet = getDismissedNotifIdsSet(appState);
   const deletedSet = getDeletedTxIdsSet(appState);
-  const pendingReqs = (appState.paymentRequests || []).filter(
-    r =>
-      r &&
-      r.status === 'Chờ duyệt' &&
-      !isSimulatedBankTestItem(r) &&
-      !isPaymentRequestMarkedDeleted(r, deletedSet) &&
-      !dismissedSet.has(r.id) &&
-      !dismissedSet.has('REQ::' + r.id)
-  );
+  const pendingReqs = (appState.paymentRequests || [])
+    .filter(
+      r =>
+        r &&
+        r.status === 'Chờ duyệt' &&
+        !isSimulatedBankTestItem(r) &&
+        !isPaymentRequestMarkedDeleted(r, deletedSet)
+    )
+    .slice()
+    .sort((a, b) =>
+      String(b.sepayReceivedAt || b.submittedAt || b.id || '').localeCompare(
+        String(a.sepayReceivedAt || a.submittedAt || a.id || '')
+      )
+    );
+
+  // Loại trừ các alert đã có mặt trong danh sách Chờ duyệt để không đếm trùng trên chuông
+  const pendingKeySet = new Set();
+  pendingReqs.forEach(r => {
+    const rid = String(r.id || '').trim();
+    if (rid) {
+      pendingKeySet.add(rid);
+      pendingKeySet.add(`REQ_${rid}`);
+      const nk = normalizeBankAlertMatchKey(rid);
+      if (nk) pendingKeySet.add(nk);
+    }
+    if (r.sepayRefKey) pendingKeySet.add(String(r.sepayRefKey).trim());
+  });
+
+  const allUnreviewedAlerts = getUnreviewedBankAlertsList(appState);
+  const unreviewedAlerts = allUnreviewedAlerts.filter(a => {
+    const aid = String(a.id || '').trim();
+    const nk = normalizeBankAlertMatchKey(aid);
+    if (a.reqId && pendingKeySet.has(String(a.reqId).trim())) return false;
+    if (pendingKeySet.has(aid) || (nk && pendingKeySet.has(nk))) return false;
+    return true;
+  });
+
   const recentTxs = (appState.transactions || [])
     .filter(
       t =>
@@ -5176,42 +5441,21 @@ function _getHeaderNotificationsModel() {
     )
     .slice()
     .sort(sortTransactionsNewestFirst)
-    .slice(0, 6);
+    .slice(0, 12);
 
-  let bankAlert = null;
-  if (appState.settings?.lastBankAlertJson) {
-    try {
-      const parsed = JSON.parse(appState.settings.lastBankAlertJson);
-      const aKey = String(parsed?.id || parsed?.time || '').trim();
-      if (
-        parsed &&
-        !parsed.isTest &&
-        !String(parsed.id || '').includes('TEST_STK_') &&
-        !dismissedSet.has('ALERT::' + aKey) &&
-        !dismissedSet.has(aKey) &&
-        !deletedSet.has(aKey) &&
-        !deletedSet.has('GD_' + aKey)
-      ) {
-        bankAlert = parsed;
-      }
-    } catch (e) {}
-  }
-
+  const bankAlert = unreviewedAlerts[0] || null;
   const topTxId = recentTxs[0]?.id || '';
-  const alertId = bankAlert?.id || bankAlert?.time || '';
-  const currentSig = `${pendingReqs.length}::${ pendingReqs.map(r => r.id).join(',') }::${alertId}::${topTxId}`;
+  const alertSig = unreviewedAlerts.map(a => a.id).join(',');
+  const currentSig = `${pendingReqs.length}::${pendingReqs.map(r => r.id).join(',')}::${alertSig}::${topTxId}`;
+  const totalUnreviewedCount = pendingReqs.length + unreviewedAlerts.length;
   const hasUnreadActivity = Boolean(
-    pendingReqs.length > 0 ||
-      ((bankAlert || recentTxs.length > 0) && currentSig !== _tcNotifLastReadSignature)
+    totalUnreviewedCount > 0 || (recentTxs.length > 0 && currentSig !== _tcNotifLastReadSignature)
   );
-  const badgeCount = pendingReqs.length > 0
-    ? pendingReqs.length
-    : hasUnreadActivity
-    ? (bankAlert ? 1 : 0) + Math.min(3, recentTxs.length)
-    : 0;
+  const badgeCount = totalUnreviewedCount;
 
   return {
     pendingReqs,
+    unreviewedAlerts,
     recentTxs,
     bankAlert,
     currentSig,
@@ -5227,8 +5471,8 @@ function renderHeaderNotificationState() {
   const btnEl = document.getElementById('btn-header-notifications');
 
   if (badgeEl) {
-    if (model.pendingReqs.length > 0) {
-      badgeEl.textContent = model.pendingReqs.length > 99 ? '99+' : String(model.pendingReqs.length);
+    if (model.badgeCount > 0) {
+      badgeEl.textContent = model.badgeCount > 99 ? '99+' : String(model.badgeCount);
       badgeEl.classList.remove('hidden');
     } else {
       badgeEl.classList.add('hidden');
@@ -5236,7 +5480,7 @@ function renderHeaderNotificationState() {
   }
 
   if (dotEl) {
-    if (model.pendingReqs.length === 0 && model.hasUnreadActivity) {
+    if (model.badgeCount === 0 && model.hasUnreadActivity) {
       dotEl.classList.remove('hidden');
     } else {
       dotEl.classList.add('hidden');
@@ -5244,13 +5488,41 @@ function renderHeaderNotificationState() {
   }
 
   if (btnEl) {
+    const parts = [];
+    if (model.pendingReqs.length > 0) parts.push(`${model.pendingReqs.length} chờ duyệt`);
+    if (model.unreviewedAlerts.length > 0) parts.push(`${model.unreviewedAlerts.length} CK mới chưa xem`);
     btnEl.setAttribute(
       'title',
-      model.pendingReqs.length > 0
-        ? `Có ${model.pendingReqs.length} yêu cầu chuyển khoản chờ duyệt — Bấm để xem ngay`
+      parts.length > 0
+        ? `Có ${parts.join(' • ')} — Bấm để xem và duyệt`
         : 'Trung tâm thông báo: Duyệt học phí, biến động số dư SePay & giao dịch mới'
     );
   }
+
+  // Đồng bộ toàn bộ badge Chờ duyệt trên thanh Tab (Tổng quan, Thu - Chi), Sidebar và iOS Bar
+  const pendingTotal = model.pendingReqs.length;
+  [
+    'nav-pending-badge',
+    'tab-pending-count',
+    'tab-pending-badge',
+    'sidebar-pending-badge',
+    'sidebar-finance-pending-badge',
+    'tab-finance-pending-count',
+    'ios-finance-pending-badge'
+  ].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (pendingTotal > 0) {
+      el.textContent = pendingTotal > 99 ? '99+' : String(pendingTotal);
+      el.classList.remove('hidden');
+    } else {
+      el.classList.add('hidden');
+    }
+  });
+  const dashPendingBoxBadge = document.getElementById('pending-box-badge');
+  if (dashPendingBoxBadge) dashPendingBoxBadge.textContent = `${pendingTotal} chờ duyệt`;
+  const finPendingBoxBadge = document.getElementById('finance-pending-badge-count');
+  if (finPendingBoxBadge) finPendingBoxBadge.textContent = `${pendingTotal} chờ duyệt`;
 
   if (_tcNotifPopoverOpen) {
     renderTcNotificationPopover();
@@ -5264,9 +5536,15 @@ function renderTcNotificationPopover() {
 
   const model = _getHeaderNotificationsModel();
   if (pillEl) {
-    if (model.pendingReqs.length > 0) {
+    if (model.pendingReqs.length > 0 && model.unreviewedAlerts.length > 0) {
+      pillEl.textContent = `${model.pendingReqs.length} chờ duyệt • ${model.unreviewedAlerts.length} chưa xem`;
+      pillEl.className = 'px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold tabular-nums whitespace-nowrap shrink-0';
+    } else if (model.pendingReqs.length > 0) {
       pillEl.textContent = `${model.pendingReqs.length} chờ duyệt`;
       pillEl.className = 'px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold tabular-nums whitespace-nowrap shrink-0';
+    } else if (model.unreviewedAlerts.length > 0) {
+      pillEl.textContent = `${model.unreviewedAlerts.length} CK chưa xem`;
+      pillEl.className = 'px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold tabular-nums whitespace-nowrap shrink-0';
     } else if (model.hasUnreadActivity) {
       pillEl.textContent = 'Mới';
       pillEl.className = 'px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold tabular-nums whitespace-nowrap shrink-0';
@@ -5278,66 +5556,66 @@ function renderTcNotificationPopover() {
 
   const sections = [];
 
+  // PHẦN 1: TẤT CẢ yêu cầu Chờ duyệt (KHÔNG cắt .slice(0, 6) để không bao giờ ẩn chuyển khoản mới/cũ)
   if (model.pendingReqs.length > 0) {
     const reqItemsHtml = model.pendingReqs
-      .slice(0, 6)
       .map(req => {
         const amt = normalizeStoredVnd(req.amount) || 600000;
         const rowKey = `REQ::${req.id}`;
+        const isBankVer = Boolean(req.bankVerified || isSepayPaymentRequest(req));
+        const timeText = req.sepayReceivedAt || req.submittedAt || 'Vừa gửi';
         return `
           <div
             onclick="openNotificationItem('${escapeAttr(rowKey)}')"
             class="p-3 bg-amber-50/70 hover:bg-amber-100/70 transition cursor-pointer flex items-start justify-between gap-2.5"
           >
             <div class="flex items-start gap-2.5 min-w-0">
-              <span class="w-7 h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0 mt-0.5">
-                <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+              <span class="w-7 h-7 rounded-lg ${isBankVer ? 'bg-emerald-600' : 'bg-amber-500'} text-white flex items-center justify-center shrink-0 mt-0.5">
+                <i data-lucide="${isBankVer ? 'badge-check' : 'clock'}" class="w-3.5 h-3.5"></i>
               </span>
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-1">
-                  <span class="px-1.5 py-0.2 rounded bg-blue-600 text-white text-[10px] font-extrabold tabular-nums">${escapeHtml(
-                    req.studentCode || 'HS'
+                  <span class="px-1.5 py-0.5 rounded bg-blue-600 text-white text-[10px] font-extrabold tabular-nums">${escapeHtml(
+                    req.studentCode || 'Chưa gán'
                   )}</span>
                   <span class="font-extrabold text-slate-900 text-xs truncate">${escapeHtml(
-                    req.studentName || 'Học sinh'
+                    req.studentName || req.payerName || 'Chuyển khoản mới'
                   )}</span>
                 </div>
                 <p class="text-[11px] text-slate-600 truncate mt-0.5">
-                  Lớp ${escapeHtml(req.className || '---')} • ${escapeHtml(req.period || 'Kỳ hiện tại')}
+                  ${req.className ? `Lớp ${escapeHtml(req.className)} • ` : ''}${escapeHtml(req.period || req.note || 'Chờ duyệt CK')}
                 </p>
-                <p class="text-[10px] text-amber-800 font-semibold mt-0.5">
-                  ${escapeHtml(req.submittedAt || 'Vừa gửi')} • Chờ duyệt CK
+                <p class="text-[11px] ${isBankVer ? 'text-emerald-700' : 'text-amber-800'} font-semibold mt-0.5">
+                  ${escapeHtml(timeText)} • ${isBankVer ? 'Đã vào STK — Chờ duyệt' : 'PH xác nhận CK'}
                 </p>
               </div>
             </div>
-            <div class="flex flex-col items-end gap-1 shrink-0" onclick="event.stopPropagation()">
+            <div class="flex flex-col items-end gap-1.5 shrink-0" onclick="event.stopPropagation()">
               <span class="font-black tabular-nums text-xs text-emerald-700">+${formatCurrency(amt)}</span>
               <div class="flex items-center gap-1">
                 <button
                   type="button"
-                  onclick="closeTcNotificationPopover(); editPaymentRequestRecord('${escapeAttr(req.id)}')"
-                  title="Sửa trực tiếp hoặc đổi học sinh cho yêu cầu này"
-                  class="inline-flex items-center gap-0.5 px-2 py-1 rounded-md bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 text-[10px] font-extrabold cursor-pointer transition"
+                  onclick="closeTcNotificationPopover(); openTransactionDetailModal('${escapeAttr(rowKey)}')"
+                  title="Xem chi tiết yêu cầu này"
+                  class="inline-flex items-center gap-0.5 px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-800 text-slate-700 hover:text-white border border-slate-200 text-[11px] font-bold cursor-pointer transition"
                 >
-                  <i data-lucide="pencil" class="w-3 h-3"></i>
+                  <span>Xem</span>
+                </button>
+                <button
+                  type="button"
+                  onclick="closeTcNotificationPopover(); editPaymentRequestRecord('${escapeAttr(req.id)}')"
+                  title="Sửa trực tiếp hoặc đổi học sinh"
+                  class="inline-flex items-center gap-0.5 px-2 py-1 rounded-md bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 text-[11px] font-bold cursor-pointer transition"
+                >
                   <span>Sửa</span>
                 </button>
                 <button
                   type="button"
                   onclick="closeTcNotificationPopover(); handleReviewPaymentRequest('${escapeAttr(req.id)}', 'Đã duyệt')"
-                  class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold cursor-pointer"
+                  class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold cursor-pointer transition"
                 >
                   <i data-lucide="check" class="w-3 h-3"></i>
                   <span>Duyệt</span>
-                </button>
-                <button
-                  type="button"
-                  onclick="deletePaymentRequestDirectly('${escapeAttr(req.id)}')"
-                  title="Xóa trực tiếp yêu cầu này"
-                  class="inline-flex items-center gap-0.5 px-2 py-1 rounded-md bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 text-[10px] font-extrabold cursor-pointer transition"
-                >
-                  <i data-lucide="trash-2" class="w-3 h-3"></i>
-                  <span>Xóa</span>
                 </button>
               </div>
             </div>
@@ -5347,15 +5625,14 @@ function renderTcNotificationPopover() {
       .join('');
     sections.push(`
       <div>
-        <div class="px-3.5 py-1.5 bg-amber-100/80 text-amber-950 text-[10px] font-extrabold uppercase tracking-normal flex items-center justify-between">
-          <span class="inline-flex items-center gap-1"><i data-lucide="clock" class="w-3 h-3"></i> Yêu cầu chờ duyệt (${model.pendingReqs.length})</span>
+        <div class="px-3.5 py-2 bg-amber-100/80 text-amber-950 text-[11px] font-extrabold flex items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-1.5"><i data-lucide="clock" class="w-3.5 h-3.5"></i> Chờ duyệt (${model.pendingReqs.length})</span>
           <button
             type="button"
-            onclick="event.stopPropagation(); clearAllPendingPaymentRequests()"
-            class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-extrabold cursor-pointer transition normal-case"
+            onclick="event.stopPropagation(); openFinanceFromNotifications()"
+            class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/80 hover:bg-white text-amber-900 border border-amber-300 text-[11px] font-bold cursor-pointer transition"
           >
-            <i data-lucide="trash-2" class="w-2.5 h-2.5"></i>
-            <span>Xóa hết chờ duyệt</span>
+            <span>Mở bảng duyệt ↗</span>
           </button>
         </div>
         <div class="divide-y divide-amber-200/60">${reqItemsHtml}</div>
@@ -5363,50 +5640,92 @@ function renderTcNotificationPopover() {
     `);
   }
 
-  if (model.bankAlert) {
-    const isOut = model.bankAlert.type === 'out';
-    const sign = isOut ? '-' : '+';
-    const alertDismissKey = `ALERT::${model.bankAlert.id || model.bankAlert.time || 'CUR'}`;
-    sections.push(`
-      <div
-        onclick="openFinanceFromNotifications()"
-        class="p-3 bg-emerald-50/45 hover:bg-emerald-50 transition cursor-pointer flex items-start justify-between gap-2.5"
-      >
-        <div class="flex items-start gap-2.5 min-w-0">
-          <span class="w-7 h-7 rounded-lg ${
-            isOut ? 'bg-rose-600' : 'bg-emerald-600'
-          } text-white flex items-center justify-center shrink-0 mt-0.5">
-            <i data-lucide="landmark" class="w-3.5 h-3.5"></i>
-          </span>
-          <div class="min-w-0">
-            <div class="flex items-center gap-1.5">
-              <span class="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">SePay 24/7</span>
-              <span class="font-extrabold text-slate-900 text-xs truncate">Biến động số dư ngân hàng</span>
+  // PHẦN 2: TẤT CẢ giao dịch chuyển khoản mới chưa xem (KHÔNG bị ghi đè hay cắt .slice(0, 6))
+  if (model.unreviewedAlerts.length > 0) {
+    const alertItemsHtml = model.unreviewedAlerts
+      .map(alert => {
+        const isOut = alert.type === 'out';
+        const sign = isOut ? '-' : '+';
+        const openKey = alert.txId || `ALERT::${alert.id}`;
+        return `
+          <div
+            onclick="openNotificationItem('${escapeAttr(openKey)}')"
+            class="p-3 bg-emerald-50/50 hover:bg-emerald-50 transition cursor-pointer flex items-start justify-between gap-2.5"
+          >
+            <div class="flex items-start gap-2.5 min-w-0">
+              <span class="w-7 h-7 rounded-lg ${
+                isOut ? 'bg-rose-600' : 'bg-emerald-600'
+              } text-white flex items-center justify-center shrink-0 mt-0.5">
+                <i data-lucide="landmark" class="w-3.5 h-3.5"></i>
+              </span>
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1">
+                  <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">${
+                    alert.autoApproved ? 'SePay • Tự động duyệt' : 'SePay 24/7'
+                  }</span>
+                  ${
+                    alert.studentCode
+                      ? `<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-extrabold tabular-nums">${escapeHtml(
+                          alert.studentCode
+                        )}</span>`
+                      : ''
+                  }
+                  <span class="font-extrabold text-slate-900 text-xs truncate">${escapeHtml(
+                    alert.studentName || 'Biến động số dư ngân hàng'
+                  )}</span>
+                </div>
+                <p class="text-[11px] text-slate-700 font-medium truncate mt-0.5" title="${escapeAttr(alert.content || '')}">
+                  ${escapeHtml(alert.content || 'Giao dịch ngân hàng')}
+                </p>
+                <p class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(alert.time || 'Vừa nhận')}</p>
+              </div>
             </div>
-            <p class="text-[11px] text-slate-700 font-semibold truncate mt-0.5">
-              ${escapeHtml(model.bankAlert.content || 'Giao dịch ngân hàng')}
-            </p>
-            <p class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(model.bankAlert.time || 'Vừa nhận')}</p>
+            <div class="flex flex-col items-end gap-1.5 shrink-0" onclick="event.stopPropagation()">
+              <span class="font-black tabular-nums text-xs ${
+                isOut ? 'text-rose-600' : 'text-emerald-700'
+              }">${sign}${formatCurrency(alert.amount || 0)}</span>
+              <div class="flex items-center gap-1">
+                <button
+                  type="button"
+                  onclick="openNotificationItem('${escapeAttr(openKey)}')"
+                  class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded bg-white hover:bg-slate-900 text-slate-700 hover:text-white border border-slate-200 text-[11px] font-bold cursor-pointer transition"
+                >
+                  <span>Xem</span>
+                </button>
+                <button
+                  type="button"
+                  onclick="acknowledgeUnreviewedBankAlert('${escapeAttr(alert.id)}')"
+                  title="Đánh dấu đã xem riêng giao dịch này"
+                  class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded bg-emerald-100 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-200 text-[11px] font-bold cursor-pointer transition"
+                >
+                  <i data-lucide="check" class="w-3 h-3"></i>
+                  <span>Đã xem</span>
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-        <div class="flex flex-col items-end gap-1 shrink-0" onclick="event.stopPropagation()">
-          <span class="font-black tabular-nums text-xs ${
-            isOut ? 'text-rose-600' : 'text-emerald-700'
-          }">${sign}${formatCurrency(model.bankAlert.amount || 0)}</span>
+        `;
+      })
+      .join('');
+    sections.push(`
+      <div>
+        <div class="px-3.5 py-2 bg-emerald-100/75 text-emerald-950 text-[11px] font-extrabold flex items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-1.5"><i data-lucide="bell-ring" class="w-3.5 h-3.5"></i> CK mới chưa xem (${model.unreviewedAlerts.length})</span>
           <button
             type="button"
-            onclick="dismissNotificationItem('${escapeAttr(alertDismissKey)}')"
-            title="Xóa thông báo này"
-            class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-slate-100 hover:bg-rose-600 text-slate-500 hover:text-white text-[10px] font-bold cursor-pointer transition"
+            onclick="event.stopPropagation(); acknowledgeAllUnreviewedBankAlerts()"
+            class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/80 hover:bg-emerald-600 text-emerald-900 hover:text-white border border-emerald-300 text-[11px] font-bold cursor-pointer transition"
           >
-            <i data-lucide="x" class="w-3 h-3"></i>
-            <span>Xóa</span>
+            <i data-lucide="check-check" class="w-3 h-3"></i>
+            <span>Đã xem hết</span>
           </button>
         </div>
+        <div class="divide-y divide-emerald-200/50">${alertItemsHtml}</div>
       </div>
     `);
   }
 
+  // PHẦN 3: Giao dịch gần đây (nhật ký tham khảo)
   if (model.recentTxs.length > 0) {
     const txHtml = model.recentTxs
       .map(tx => {
@@ -5430,7 +5749,7 @@ function renderTcNotificationPopover() {
                 <div class="flex flex-wrap items-center gap-1">
                   ${
                     compact.studentCode
-                      ? `<span class="px-1.5 py-0.2 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold tabular-nums">${escapeHtml(
+                      ? `<span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold tabular-nums">${escapeHtml(
                           compact.studentCode
                         )}</span>`
                       : ''
@@ -5438,7 +5757,7 @@ function renderTcNotificationPopover() {
                   <span class="font-bold text-slate-900 text-xs truncate">${escapeHtml(compact.headline)}</span>
                 </div>
                 <p class="text-[11px] text-slate-500 truncate mt-0.5">${escapeHtml(compact.subline)}</p>
-                <p class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(tx.date || '')} • Bấm xem chi tiết</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(tx.date || '')}</p>
               </div>
             </div>
             <div class="flex flex-col items-end gap-1 shrink-0" onclick="event.stopPropagation()">
@@ -5448,11 +5767,11 @@ function renderTcNotificationPopover() {
               <button
                 type="button"
                 onclick="dismissNotificationItem('${escapeAttr(tx.id)}')"
-                title="Xóa thông báo cũ này khỏi danh sách"
-                class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-slate-100 hover:bg-rose-600 text-slate-500 hover:text-white text-[10px] font-bold cursor-pointer transition"
+                title="Ẩn thông báo đã xem này khỏi danh sách"
+                class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-700 text-slate-500 hover:text-white text-[11px] font-semibold cursor-pointer transition"
               >
                 <i data-lucide="x" class="w-3 h-3"></i>
-                <span>Xóa TB</span>
+                <span>Ẩn</span>
               </button>
             </div>
           </div>
@@ -5461,16 +5780,8 @@ function renderTcNotificationPopover() {
       .join('');
     sections.push(`
       <div>
-        <div class="px-3.5 py-1.5 bg-slate-100 text-slate-700 text-[10px] font-extrabold uppercase tracking-normal flex items-center justify-between">
-          <span class="inline-flex items-center gap-1"><i data-lucide="receipt" class="w-3 h-3"></i> Giao dịch gần đây (${model.recentTxs.length})</span>
-          <button
-            type="button"
-            onclick="event.stopPropagation(); clearOldNotifications()"
-            class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-200 hover:bg-rose-600 text-slate-700 hover:text-white text-[10px] font-bold cursor-pointer transition normal-case"
-          >
-            <i data-lucide="trash-2" class="w-2.5 h-2.5"></i>
-            <span>Xóa thông báo cũ</span>
-          </button>
+        <div class="px-3.5 py-2 bg-slate-100 text-slate-700 text-[11px] font-extrabold flex items-center justify-between">
+          <span class="inline-flex items-center gap-1.5"><i data-lucide="receipt" class="w-3.5 h-3.5"></i> Giao dịch gần đây (${model.recentTxs.length})</span>
         </div>
         <div class="divide-y divide-slate-100">${txHtml}</div>
       </div>
@@ -5484,7 +5795,7 @@ function renderTcNotificationPopover() {
           <i data-lucide="bell-off" class="w-5 h-5"></i>
         </div>
         <p class="font-bold text-slate-700 text-xs">Chưa có thông báo mới</p>
-        <p class="text-[11px] text-slate-400">Khi phụ huynh xác nhận chuyển khoản hoặc SePay báo số dư, thông báo sẽ hiện ngay tại đây.</p>
+        <p class="text-[11px] text-slate-400">Mọi khoản chuyển khoản của phụ huynh &amp; SePay đều được lưu đầy đủ tại đây cho đến khi bạn duyệt hoặc bấm Đã xem.</p>
       </div>
     `;
   } else {
@@ -5523,13 +5834,8 @@ function closeTcNotificationPopover() {
 }
 
 function markAllNotificationsRead() {
-  const model = _getHeaderNotificationsModel();
-  _tcNotifLastReadSignature = model.currentSig;
-  try {
-    localStorage.setItem('TC_NOTIF_READ_SIG_V1', _tcNotifLastReadSignature);
-  } catch (e) {}
-  renderHeaderNotificationState();
-  showToast('Đã đánh dấu đã đọc tất cả thông báo mới.', 'success');
+  acknowledgeAllUnreviewedBankAlerts();
+  showToast('Đã đánh dấu đã xem các thông báo mới (giữ nguyên toàn bộ yêu cầu Chờ duyệt).', 'success');
 }
 
 function dismissNotificationItem(itemKey) {
@@ -5539,54 +5845,43 @@ function dismissNotificationItem(itemKey) {
     deletePaymentRequestDirectly(key.replace(/^REQ::/, ''));
     return;
   }
-  addDismissedNotifIds([key], appState);
-  if (key.startsWith('ALERT::') && appState.settings) {
-    const rawAlertId = key.replace(/^ALERT::/, '');
-    if (rawAlertId) addDismissedNotifIds([rawAlertId], appState);
-    appState.settings.lastBankAlertJson = '';
+  if (key.startsWith('ALERT::')) {
+    acknowledgeUnreviewedBankAlert(key);
+    return;
   }
+  addDismissedNotifIds([key], appState);
   saveStateToLocal();
   renderHeaderNotificationState();
   renderTcNotificationPopover();
 }
 
 function clearOldNotifications() {
-  const model = _getHeaderNotificationsModel();
+  // Tuyệt đối KHÔNG xóa yêu cầu Chờ duyệt thật và KHÔNG xóa CK mới chưa xem;
+  // chỉ ẩn các dòng giao dịch cũ đã xem trong danh sách "Giao dịch gần đây" và dọn dữ liệu Test thử STK
+  const unreviewedTxIds = new Set(
+    getUnreviewedBankAlertsList(appState)
+      .map(a => String(a.txId || a.id || '').trim())
+      .filter(Boolean)
+  );
   const keysToDismiss = [];
   (appState.transactions || []).forEach(t => {
-    if (t && t.id) keysToDismiss.push(t.id);
+    if (t && t.id && !unreviewedTxIds.has(String(t.id).trim())) {
+      keysToDismiss.push(t.id);
+    }
   });
-  if (model.bankAlert) {
-    const aKey = String(model.bankAlert.id || model.bankAlert.time || 'CUR').trim();
-    keysToDismiss.push(`ALERT::${aKey}`, aKey);
-  }
-  if (appState.settings?.lastBankAlertJson) {
-    try {
-      const parsed = JSON.parse(appState.settings.lastBankAlertJson);
-      const aKey = String(parsed?.id || parsed?.time || '').trim();
-      if (aKey) keysToDismiss.push(`ALERT::${aKey}`, aKey);
-    } catch (e) {}
-    appState.settings.lastBankAlertJson = '';
+
+  // Chỉ dọn bản ghi Test thử STK nếu còn sót (tuyệt đối không đụng vào yêu cầu thật của phụ huynh/SePay)
+  if (Array.isArray(appState.paymentRequests)) {
+    const testPending = appState.paymentRequests.filter(r => r && isSimulatedBankTestItem(r));
+    if (testPending.length > 0) {
+      const testIds = new Set(testPending.map(r => r.id));
+      appState.paymentRequests = appState.paymentRequests.filter(r => r && !testIds.has(r.id));
+    }
   }
 
-  // Đồng thời xóa luôn các yêu cầu chờ duyệt cũ / thử nghiệm đang treo trong thông báo
-  const pendingReqs = (appState.paymentRequests || []).filter(r => r && r.status === 'Chờ duyệt');
-  if (pendingReqs.length > 0) {
-    blockPaymentRequestIdsFromSync(pendingReqs, appState);
-    pendingReqs.forEach(r => {
-      keysToDismiss.push(r.id, `REQ::${r.id}`);
-    });
-    const removeIds = new Set(pendingReqs.map(r => r.id));
-    appState.paymentRequests = (appState.paymentRequests || []).filter(r => r && !removeIds.has(r.id));
-    (appState.students || []).forEach(s => {
-      if (s && s.status === 'Chờ duyệt') {
-        s.status = 'Chưa đóng';
-        if (String(s.note || '').includes('Chờ Quản lý duyệt')) s.note = '';
-      }
-    });
+  if (keysToDismiss.length > 0) {
+    addDismissedNotifIds(keysToDismiss, appState);
   }
-
-  addDismissedNotifIds(keysToDismiss, appState);
   const nextModel = _getHeaderNotificationsModel();
   _tcNotifLastReadSignature = nextModel.currentSig;
   try {
@@ -5597,7 +5892,7 @@ function clearOldNotifications() {
   renderHeaderNotificationState();
   renderTcNotificationPopover();
   renderActiveAdminTab();
-  triggerAutoSyncIfNeeded('Đã xóa toàn bộ thông báo cũ & yêu cầu thử nghiệm!');
+  showToast('Đã dọn các thông báo giao dịch cũ (giữ nguyên toàn bộ yêu cầu Chờ duyệt & CK chưa xem).', 'info');
 }
 
 function openFinanceFromNotifications() {
@@ -5614,9 +5909,38 @@ function openFinanceFromNotifications() {
 
 function openNotificationItem(itemKey) {
   closeTcNotificationPopover();
-  markAllNotificationsRead();
-  if (typeof openTransactionDetailModal === 'function' && itemKey) {
-    openTransactionDetailModal(itemKey);
+  const key = String(itemKey || '').trim();
+  if (!key) {
+    openFinanceFromNotifications();
+    return;
+  }
+  // Tuyệt đối KHÔNG gọi markAllNotificationsRead() — chỉ đánh dấu đã xem đúng 1 mục đang mở (và giữ nguyên yêu cầu Chờ duyệt)
+  if (key.startsWith('REQ::')) {
+    if (typeof openTransactionDetailModal === 'function') {
+      openTransactionDetailModal(key);
+    } else {
+      openFinanceFromNotifications();
+    }
+    return;
+  }
+  if (key.startsWith('ALERT::')) {
+    const rawId = key.replace(/^ALERT::/i, '').trim();
+    const matchedAlert = getUnreviewedBankAlertsList(appState).find(
+      a => a && (a.id === rawId || normalizeBankAlertMatchKey(a.id) === normalizeBankAlertMatchKey(rawId))
+    );
+    acknowledgeUnreviewedBankAlert(rawId);
+    if (matchedAlert?.txId && typeof openTransactionDetailModal === 'function') {
+      openTransactionDetailModal(matchedAlert.txId);
+    } else if (matchedAlert?.reqId && typeof openTransactionDetailModal === 'function') {
+      openTransactionDetailModal(`REQ::${matchedAlert.reqId}`);
+    } else {
+      openFinanceFromNotifications();
+    }
+    return;
+  }
+  acknowledgeUnreviewedBankAlert(key);
+  if (typeof openTransactionDetailModal === 'function') {
+    openTransactionDetailModal(key);
   } else {
     openFinanceFromNotifications();
   }
@@ -5723,7 +6047,7 @@ function handleParentSearch(showNotification = true) {
       </h3>
       <span class="text-xs text-slate-500">Bấm vào nút Thanh toán để lấy mã QR & gửi biên lai</span>
     </div>
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div class="${matched.length === 1 ? 'grid grid-cols-1 max-w-2xl mx-auto gap-4' : 'grid grid-cols-1 md:grid-cols-2 gap-4'}">
       ${matched.map(s => renderParentStudentCard(s)).join('')}
     </div>
   `;
@@ -6336,17 +6660,31 @@ async function submitParentPaymentConfirm(event) {
   }
 
   if (!appState.paymentRequests) appState.paymentRequests = [];
-  const existingReqIdx = appState.paymentRequests.findIndex(
-    r =>
-      r &&
-      r.status === 'Chờ duyệt' &&
-      !isSimulatedBankTestItem(r) &&
-      (r.studentRecordId === student.id ||
-        (r.studentCode && student.studentCode && r.studentCode === student.studentCode))
-  );
+  const nowMs = Date.now();
+  const normSubmitAmt = normalizeStoredVnd(amount);
+  const normSubmitPeriod = String(student.period || '').trim();
+  // Chỉ chống bấm đúp trong vòng 2 phút với đúng 1 yêu cầu thủ công chưa đối soát cùng HS + cùng số tiền + cùng kỳ;
+  // tuyệt đối KHÔNG ghi đè yêu cầu Chờ duyệt cũ khác đợt / khác số tiền / đã đối soát SePay
+  const existingReqIdx = appState.paymentRequests.findIndex(r => {
+    if (!r || r.status !== 'Chờ duyệt' || isSimulatedBankTestItem(r)) return false;
+    if (r.bankVerified || /^YC_(?:SEPAY|STK_SEPAY)_/i.test(String(r.id || ''))) return false;
+    const sameStu =
+      r.studentRecordId === student.id ||
+      (r.studentCode && student.studentCode && r.studentCode === student.studentCode);
+    if (!sameStu) return false;
+    if (normalizeStoredVnd(r.amount) !== normSubmitAmt) return false;
+    if (String(r.period || '').trim() !== normSubmitPeriod) return false;
+    const subMs = Date.parse(String(r.submittedAt || '').replace(' ', 'T'));
+    const idTsMatch = String(r.id || '').match(/(\d{13})/);
+    const refMs = isFinite(subMs) ? subMs : idTsMatch ? Number(idTsMatch[1]) : 0;
+    return refMs > 0 && Math.abs(nowMs - refMs) <= 2 * 60 * 1000;
+  });
 
   const newRequest = {
-    id: existingReqIdx !== -1 ? appState.paymentRequests[existingReqIdx].id : 'YC_STK_' + Date.now(),
+    id:
+      existingReqIdx !== -1
+        ? appState.paymentRequests[existingReqIdx].id
+        : `YC_STK_${nowMs}_${Math.floor(Math.random() * 1000)}`,
     submittedAt: nowStr,
     studentRecordId: student.id,
     studentCode: student.studentCode,
@@ -6378,6 +6716,23 @@ async function submitParentPaymentConfirm(event) {
     appState.paymentRequests.splice(existingReqIdx, 1);
   }
   appState.paymentRequests.unshift(newRequest);
+
+  if (typeof pushUnreviewedBankAlert === 'function') {
+    pushUnreviewedBankAlert(
+      {
+        id: `REQ_${newRequest.id}`,
+        reqId: newRequest.id,
+        time: nowStr,
+        type: 'in',
+        amount,
+        content: newRequest.note || `PH xác nhận CK cho ${student.fullName}`,
+        studentCode: student.studentCode,
+        studentName: student.fullName,
+        autoApproved: shouldAutoApproveNow
+      },
+      appState
+    );
+  }
 
   // 2. CHỈ tự động ghi Phiếu Thu vào Sổ Thu - Chi khi ĐÃ CÓ kết quả chuyển tiền thành công & được duyệt
   if (shouldAutoApproveNow) {
@@ -6417,19 +6772,24 @@ async function submitParentPaymentConfirm(event) {
     ? `Đã xác thực chuyển tiền thành công vào STK & tự động duyệt học phí cho em ${student.fullName} (+${formatCurrency(amount)})!`
     : hasVerifiedBankTx
     ? `Đã ghi nhận kết quả chuyển tiền vào STK của em ${student.fullName}! Yêu cầu đang chờ Quản lý bấm nút Duyệt.`
-    : `Đã gửi thông tin xác nhận chuyển khoản của em ${student.fullName}! Hệ thống sẽ tự động duyệt ngay khi ngân hàng ghi nhận chuyển tiền thành công vào STK (hoặc do Quản lý kiểm tra & duyệt).`;
+    : `Đã gửi thông tin xác nhận chuyển khoản của em ${student.fullName}! Yêu cầu đã được lưu vào hàng chờ duyệt của Quản lý.`;
 
   const feedbackType = shouldAutoApproveNow ? 'success' : 'info';
 
-  // 3. Nếu có cấu hình Google Sheet -> Tự động đồng bộ toàn bộ lên Sheet & Google Drive
-  if (gasUrl) {
+  // 3. Nếu có cấu hình Google Sheet -> CHỈ gọi submitParentPayment (append an toàn, TUYỆT ĐỐI KHÔNG gọi syncAllToGoogleSheet từ cổng Phụ huynh để tránh ghi đè yêu cầu của phụ huynh khác!)
+  const gasUrl = getGasUrl();
+  if (gasUrl && !isSandboxDraftMode) {
     try {
-      await postToGas(gasUrl, {
+      const submitRes = await postToGas(gasUrl, {
         action: 'submitParentPayment',
         request: newRequest,
         autoApprove: shouldAutoApproveNow
       });
-      await syncAllToGoogleSheet(false);
+      if (submitRes && submitRes.receiptUrl) {
+        newRequest.receiptUrl = submitRes.receiptUrl;
+        student.receiptUrl = submitRes.receiptUrl;
+        saveStateToLocal();
+      }
       showToast(feedbackMsg, feedbackType);
     } catch (err) {
       console.warn('Lỗi gửi lên Sheet, đã lưu cục bộ:', err);
@@ -6613,7 +6973,8 @@ function renderAdminDashboard() {
   // 5. CARD E - Giao dịch gần đây (Banking & Transactions)
   const recentTxContainer = document.getElementById('bento-recent-transactions');
   if (recentTxContainer) {
-    const pendingReqsForRows = requests.filter(r => r.status === 'Chờ duyệt').slice(0, 2);
+    const allPendingForCardE = requests.filter(r => r && r.status === 'Chờ duyệt');
+    const pendingReqsForRows = allPendingForCardE.slice(0, 2);
     const recentTxRows = [];
 
     pendingReqsForRows.forEach(req => {
@@ -6752,7 +7113,17 @@ function renderAdminDashboard() {
           </div>
         `;
       })
-      .join('');
+      .join('') +
+      (allPendingForCardE.length > 2
+        ? `<button
+            type="button"
+            onclick="document.getElementById('dashboard-pending-approvals-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })"
+            class="w-full mt-1 py-2 px-3 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-extrabold transition cursor-pointer flex items-center justify-center gap-1.5"
+          >
+            <i data-lucide="clock" class="w-3.5 h-3.5 text-amber-600"></i>
+            <span>Xem tất cả ${allPendingForCardE.length} chờ duyệt →</span>
+          </button>`
+        : '');
   }
 
   // 6. CARD F - Dự báo tài chính (Financial Forecasting)
@@ -6946,6 +7317,9 @@ async function deletePaymentRequestDirectly(requestId) {
   const reqBatchInfo = req ? resolveTransactionBatchInfo(req, appState) : null;
   blockPaymentRequestIdsFromSync(req || cleanId, appState);
   addDismissedNotifIds([cleanId, 'REQ::' + cleanId], appState);
+  if (typeof acknowledgeUnreviewedBankAlert === 'function') {
+    acknowledgeUnreviewedBankAlert(cleanId, { silent: true });
+  }
   appState.paymentRequests = (appState.paymentRequests || []).filter(r => r && r.id !== cleanId);
 
   if (req) {
@@ -6984,12 +7358,24 @@ async function clearAllPendingPaymentRequests() {
     showToast('Hiện không có yêu cầu chờ duyệt nào để xóa.', 'info');
     return;
   }
+  const confirmed = await appConfirm(
+    `Bạn có chắc chắn muốn xóa toàn bộ ${pendingReqs.length} yêu cầu chuyển khoản đang Chờ duyệt không?\n• Các học sinh liên quan sẽ quay về trạng thái Chưa đóng.\n• Bạn vẫn có thể Hoàn tác (Ctrl + Z) nếu thao tác nhầm.`,
+    {
+      title: 'Xác nhận xóa toàn bộ Chờ duyệt',
+      tone: 'rose',
+      okText: `Xóa ${pendingReqs.length} yêu cầu`
+    }
+  );
+  if (!confirmed) return;
   if (typeof pushUndoSnapshot === 'function') {
     pushUndoSnapshot(`Xóa tất cả ${pendingReqs.length} yêu cầu chờ duyệt`);
   }
   blockPaymentRequestIdsFromSync(pendingReqs, appState);
   pendingReqs.forEach(r => {
     addDismissedNotifIds([r.id, 'REQ::' + r.id], appState);
+    if (typeof acknowledgeUnreviewedBankAlert === 'function') {
+      acknowledgeUnreviewedBankAlert(r.id, { silent: true });
+    }
     if (typeof selectedFinanceItemIds !== 'undefined' && selectedFinanceItemIds instanceof Set) {
       selectedFinanceItemIds.delete('REQ::' + r.id);
       selectedFinanceItemIds.delete(r.id);
@@ -7003,9 +7389,6 @@ async function clearAllPendingPaymentRequests() {
       if (String(s.note || '').includes('Chờ Quản lý duyệt')) s.note = '';
     }
   });
-  if (appState.settings) {
-    appState.settings.lastBankAlertJson = '';
-  }
 
   saveStateToLocal();
   renderHeaderNotificationState();
@@ -7032,6 +7415,10 @@ async function handleReviewPaymentRequest(requestId, decision) {
   req.status = decision;
   req.reviewedAt = approvalTime;
   addDismissedNotifIds([req.id, 'REQ::' + req.id], appState);
+  if (typeof acknowledgeUnreviewedBankAlert === 'function') {
+    acknowledgeUnreviewedBankAlert(req.id, { silent: true });
+    if (req.sepayRefKey) acknowledgeUnreviewedBankAlert(req.sepayRefKey, { silent: true });
+  }
 
   const reqSuffix = String(req.id || '').replace(/^(?:YC_STK_SEPAY_|YC_SEPAY_|YC_STK_|YC_)+/i, '').trim();
   if (decision === 'Từ chối') {
@@ -8906,28 +9293,18 @@ function renderAdminStudents() {
           <td class="py-1.5 px-1 text-center tabular-nums font-bold text-xs text-blue-700 whitespace-nowrap">
             ${escapeHtml(s.studentCode)}
           </td>
-          <td class="py-1.5 px-2 min-w-[135px] max-w-[195px]">
-            <div class="w-full flex items-center justify-between gap-1">
-              <button
-                type="button"
-                onclick="openStudentDetailModal('${s.id}')"
-                class="font-bold text-slate-900 hover:text-blue-600 hover:underline text-left cursor-pointer truncate text-xs sm:text-[13px]"
-                title="Bấm để xem Hồ sơ chi tiết của học sinh ${escapeAttr(s.fullName)}"
-              >
-                ${escapeHtml(s.fullName)}
-              </button>
-              <button
-                type="button"
-                onclick="openStudentDetailModal('${s.id}')"
-                title="Xem hồ sơ chi tiết của học sinh ${escapeAttr(s.fullName)}"
-                class="stu-detail-inline-btn shrink-0 ml-auto px-1.5 py-0.2 rounded bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white text-[10px] font-extrabold border border-blue-200 transition cursor-pointer whitespace-nowrap"
-              >
-                Hồ sơ
-              </button>
-            </div>
+          <td class="py-1.5 px-2 min-w-[140px] max-w-[216px]">
+            <button
+              type="button"
+              onclick="openStudentDetailModal('${s.id}')"
+              class="font-bold text-slate-900 hover:text-blue-600 hover:underline text-left cursor-pointer truncate block max-w-full text-[13px]"
+              title="Bấm để xem Hồ sơ chi tiết của học sinh ${escapeAttr(s.fullName)}"
+            >
+              ${escapeHtml(s.fullName)}
+            </button>
             ${
               s.parentPhone && s.parentPhone !== '1234567890'
-                ? `<div class="text-[10px] text-slate-500 tabular-nums mt-0.5">SĐT: ${escapeHtml(s.parentPhone)}</div>`
+                ? `<div class="text-[11px] text-slate-500 tabular-nums mt-0.5">SĐT: ${escapeHtml(s.parentPhone)}</div>`
                 : ''
             }
             ${
@@ -8937,7 +9314,7 @@ function renderAdminStudents() {
                   )}</span></span></div>`
                 : ''
             }
-            ${s.note ? `<div class="text-[10px] text-slate-500 italic mt-0.5 line-clamp-1" title="${escapeAttr(s.note)}">${escapeHtml(s.note)}</div>` : ''}
+            ${s.note ? `<div class="text-[11px] text-slate-500 italic mt-0.5 line-clamp-1" title="${escapeAttr(s.note)}">${escapeHtml(s.note)}</div>` : ''}
           </td>
           <td class="py-1.5 px-1 text-center whitespace-nowrap">
             <button
@@ -8969,19 +9346,19 @@ function renderAdminStudents() {
                   : 'bg-slate-100 border-slate-300 text-slate-600'
               }"
             >
-              <div class="inline-flex items-center gap-0.5">
+              <div class="inline-flex items-center gap-1">
                 <button
                   type="button"
                   onclick="adjustStudentPaidBatches('${s.id}', -1)"
                   title="Giảm 1 đợt đã đóng"
-                  class="w-3.5 h-3.5 rounded bg-white hover:bg-rose-100 text-rose-700 border border-slate-300 font-black text-[10px] leading-none flex items-center justify-center cursor-pointer transition"
+                  class="w-[22px] h-[22px] rounded bg-white hover:bg-rose-100 text-rose-700 border border-slate-300 font-black text-xs leading-none flex items-center justify-center cursor-pointer transition"
                 >−</button>
                 <span class="text-[11px] font-extrabold min-w-[26px] text-center">${stats.paidBatchesCount}đ</span>
                 <button
                   type="button"
                   onclick="adjustStudentPaidBatches('${s.id}', 1)"
                   title="Tăng 1 đợt đã đóng"
-                  class="w-3.5 h-3.5 rounded bg-white hover:bg-emerald-100 text-emerald-700 border border-slate-300 font-black text-[10px] leading-none flex items-center justify-center cursor-pointer transition"
+                  class="w-[22px] h-[22px] rounded bg-white hover:bg-emerald-100 text-emerald-700 border border-slate-300 font-black text-xs leading-none flex items-center justify-center cursor-pointer transition"
                 >+</button>
               </div>
               <span class="text-[10px] font-extrabold mt-0.5">${formatCompactVnd(stats.totalPaidAmount)}</span>
@@ -10712,14 +11089,16 @@ function renderLinkedStudentBatchCellHtml(batchInfo, isIncome, isTestTx) {
         ? ' (Ngoài DS)'
         : '';
     return `
-      <div class="tc-linked-stu-box ${batchInfo.isHistorical ? 'is-old-batch' : 'is-current-batch'} max-w-[164px]">
-        <div class="flex items-center gap-1 flex-wrap">
-          <span class="px-1 py-0.2 rounded bg-blue-600 text-white tabular-nums font-extrabold text-[10px] leading-none shrink-0">${escapeHtml(code)}</span>
-          <span class="font-extrabold text-[11px] text-slate-900 dark:text-slate-100 truncate max-w-[96px]" title="${escapeAttr(name)}">${escapeHtml(name)}</span>
-          ${renderClickableBatchBadgeHtml(batchInfo)}
+      <div class="tc-linked-stu-box ${batchInfo.isHistorical ? 'is-old-batch' : 'is-current-batch'} w-full min-w-0">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="px-1.5 py-0.5 rounded bg-blue-600 text-white tabular-nums font-extrabold text-[10px] leading-none shrink-0">${escapeHtml(code)}</span>
+          <span class="flex-1 min-w-0 font-bold text-xs text-slate-900 dark:text-slate-100 truncate" title="${escapeAttr(name)}">${escapeHtml(name)}</span>
         </div>
-        <div class="text-[10px] text-slate-600 dark:text-slate-300 font-semibold truncate mt-0.5" title="${escapeAttr((cls ? 'Lớp ' + cls : '') + (period ? ' • ' + period : '') + targetTag)}">
-          ${cls ? `Lớp ${escapeHtml(formatShortClassLabel(cls))}` : 'Đã gán HS'}${period ? ` • ${escapeHtml(formatShortPeriodLabel(period))}` : ''}${targetTag}
+        <div class="flex items-center gap-1.5 mt-0.5 min-w-0">
+          <span class="text-[11px] text-slate-500 dark:text-slate-300 font-medium truncate min-w-0" title="${escapeAttr((cls ? 'Lớp ' + cls : '') + (period ? ' • ' + period : '') + targetTag)}">
+            ${cls ? escapeHtml(formatShortClassLabel(cls)) : 'Đã gán HS'}${targetTag}
+          </span>
+          ${renderClickableBatchBadgeHtml(batchInfo)}
         </div>
       </div>
     `;
@@ -11529,106 +11908,90 @@ function renderFinancePendingApprovalsCard() {
         <div
           onclick="openTransactionDetailModal('REQ::${escapeAttr(req.id)}')"
           title="Bấm để xem chi tiết, sửa trực tiếp hoặc đổi học sinh"
-          class="p-3 rounded-xl bg-white border-2 cursor-pointer ${
+          class="px-3 py-2 rounded-xl bg-white border cursor-pointer ${
           isTestReq ? 'border-amber-300 bg-amber-50/40' : 'border-amber-200 hover:border-amber-400'
-        } flex flex-col gap-2.5 transition"
+        } flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition"
         >
-          <div class="flex items-start gap-3 min-w-0 w-full">
+          <div class="flex items-center gap-2.5 min-w-0 flex-1">
             ${
               req.receiptUrl
                 ? `<img
                     onclick="event.stopPropagation(); openReceiptViewer('${escapeAttr(req.receiptUrl)}', 'Biên lai ${escapeAttr(req.studentName)}')"
                     src="${escapeAttr(req.receiptUrl)}"
                     alt="Biên lai"
-                    class="w-12 h-14 rounded-lg object-cover border border-amber-300 cursor-pointer shrink-0 bg-white"
+                    class="w-10 h-10 rounded-lg object-cover border border-amber-300 cursor-pointer shrink-0 bg-white"
                     title="Bấm để xem ảnh biên lai"
                   />`
-                : `<div class="w-12 h-14 rounded-lg bg-amber-50 border border-amber-200 flex flex-col items-center justify-center text-xs text-amber-700 font-bold shrink-0 text-center p-1">
-                    <i data-lucide="qr-code" class="w-4 h-4 mb-0.5 text-amber-600"></i>QR Web
+                : `<div class="w-10 h-10 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 shrink-0">
+                    <i data-lucide="${isBankVerified ? 'badge-check' : 'qr-code'}" class="w-4 h-4"></i>
                   </div>`
             }
-            <div class="space-y-1 text-xs min-w-0 flex-1">
-              <div class="flex flex-wrap items-center gap-1.5">
-                <span class="px-2 py-0.5 rounded-md bg-blue-600 text-white tabular-nums font-extrabold text-[11px]">${escapeHtml(
-                  reqBatchInfo.studentCode || req.studentCode || 'Chưa gán HS'
+            <div class="min-w-0 flex-1 space-y-0.5 text-xs">
+              <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                <span class="px-1.5 py-0.5 rounded bg-blue-600 text-white tabular-nums font-extrabold text-[11px] shrink-0">${escapeHtml(
+                  reqBatchInfo.studentCode || req.studentCode || 'Chưa gán'
                 )}</span>
-                <span class="font-extrabold text-slate-900 text-sm">${escapeHtml(reqBatchInfo.studentName || req.studentName || 'Chưa gán học sinh')}</span>
-                <span class="text-slate-500 font-semibold">• Lớp ${escapeHtml(reqBatchInfo.className || req.className || '---')}</span>
+                <span class="font-extrabold text-slate-900 text-xs sm:text-[13px] truncate">${escapeHtml(reqBatchInfo.studentName || req.studentName || 'Chưa gán học sinh')}</span>
+                ${reqBatchInfo.className || req.className ? `<span class="text-slate-500 font-semibold text-[11px]">• ${escapeHtml(formatShortClassLabel(reqBatchInfo.className || req.className))}</span>` : ''}
                 ${renderClickableBatchBadgeHtml(reqBatchInfo)}
-                <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-[11px]">${escapeHtml(
-                  reqBatchInfo.periodLabel || req.period || 'Kỳ hiện tại'
-                )}</span>
                 ${
                   isDraftReq
-                    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-200 text-amber-950 border border-amber-400 font-extrabold text-xs"><i data-lucide="tag" class="w-3 h-3"></i><span>STK Nháp</span></span>`
+                    ? `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-200 text-amber-950 font-extrabold text-[10px]">STK Nháp</span>`
+                    : ''
+                }
+                ${
+                  req.isOlderThanCutoff
+                    ? `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200 font-extrabold text-[10px]">Đợt cũ</span>`
                     : ''
                 }
                 ${
                   isBankVerified
-                    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 font-extrabold text-xs"><i data-lucide="check-circle-2" class="w-3 h-3"></i><span>Đã vào STK</span></span>`
-                    : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 font-extrabold text-xs"><i data-lucide="clock" class="w-3 h-3"></i><span>Chờ duyệt CK</span></span>`
+                    ? `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 font-extrabold text-[11px]"><i data-lucide="check-circle-2" class="w-3 h-3"></i><span>Đã vào STK</span></span>`
+                    : `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 font-extrabold text-[11px]"><i data-lucide="clock" class="w-3 h-3"></i><span>Chờ duyệt CK</span></span>`
                 }
               </div>
-              <div class="text-slate-700">
-                Người chuyển: <strong>${escapeHtml(req.payerName || 'Phụ huynh')}</strong>${
-        req.parentPhone ? ` (${escapeHtml(req.parentPhone)})` : ''
-      }
-                - Số tiền: <strong class="text-emerald-700 tabular-nums text-sm">${formatCurrency(amtVal)}</strong>
-              </div>
-              <div class="text-[11px] text-slate-500 break-words line-clamp-2" title="${escapeAttr(cleanNote || '')}">
-                ${escapeHtml(cleanNote || 'Phụ huynh mở QR chuyển khoản trên web')} • <span class="text-slate-400">${escapeHtml(
-        req.submittedAt || ''
-      )}</span>
+              <div class="text-[11px] text-slate-600 truncate" title="${escapeAttr(cleanNote || '')}">
+                <strong class="text-emerald-700 tabular-nums font-extrabold">+${formatCurrency(amtVal)}</strong>
+                • ${escapeHtml(req.payerName || 'Phụ huynh')} • ${escapeHtml(cleanNote || 'Xác nhận CK')} • <span class="text-slate-400 tabular-nums">${escapeHtml(req.sepayReceivedAt || req.submittedAt || '')}</span>
               </div>
             </div>
           </div>
 
-          <div class="pt-2 border-t border-amber-200/70 flex flex-wrap items-center justify-end gap-1.5 w-full" onclick="event.stopPropagation()">
-            ${
-              req.receiptUrl
-                ? `<button
-                    type="button"
-                    onclick="openReceiptViewer('${escapeAttr(req.receiptUrl)}', 'Biên lai ${escapeAttr(req.studentName)}')"
-                    class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
-                  >
-                    <i data-lucide="image" class="w-3.5 h-3.5"></i>
-                    <span>Ảnh</span>
-                  </button>`
-                : ''
-            }
+          <div class="flex flex-wrap items-center justify-end gap-1.5 shrink-0" onclick="event.stopPropagation()">
             <button
               type="button"
-              onclick="editPaymentRequestRecord('${escapeAttr(req.id)}')"
-              title="Sửa trực tiếp thông tin card chuyển khoản này hoặc đổi sang học sinh khác"
-              class="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 text-xs font-extrabold flex items-center gap-1 cursor-pointer transition shrink-0 whitespace-nowrap"
+              onclick="handleReviewPaymentRequest('${escapeAttr(req.id)}', 'Đã duyệt')"
+              class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer transition shrink-0 whitespace-nowrap"
             >
-              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-              <span>Sửa / Đổi HS</span>
+              <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+              <span>Duyệt</span>
             </button>
             <button
               type="button"
-              onclick="deletePaymentRequestDirectly('${escapeAttr(req.id)}')"
-              title="Xóa trực tiếp yêu cầu này và chặn tự động tạo lại"
-              class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 text-xs font-extrabold flex items-center gap-1 cursor-pointer transition shrink-0 whitespace-nowrap"
+              onclick="editPaymentRequestRecord('${escapeAttr(req.id)}')"
+              title="Sửa trực tiếp hoặc đổi học sinh"
+              class="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition shrink-0 whitespace-nowrap"
             >
-              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-              <span>Xóa</span>
+              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              <span>Sửa</span>
             </button>
             <button
               type="button"
               onclick="handleReviewPaymentRequest('${escapeAttr(req.id)}', 'Từ chối')"
-              class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 text-xs font-extrabold flex items-center gap-1 cursor-pointer transition shrink-0 whitespace-nowrap"
+              title="Từ chối yêu cầu chuyển khoản này"
+              class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-amber-50 text-slate-700 hover:text-amber-800 border border-slate-300 text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition shrink-0 whitespace-nowrap"
             >
               <i data-lucide="x-circle" class="w-3.5 h-3.5"></i>
               <span>Từ chối</span>
             </button>
             <button
               type="button"
-              onclick="handleReviewPaymentRequest('${escapeAttr(req.id)}', 'Đã duyệt')"
-              class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1 cursor-pointer transition shrink-0 whitespace-nowrap"
+              onclick="deletePaymentRequestDirectly('${escapeAttr(req.id)}')"
+              title="Xóa trực tiếp yêu cầu này"
+              class="px-2 py-1.5 rounded-lg bg-transparent hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition shrink-0 whitespace-nowrap"
             >
-              <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
-              <span>Duyệt (Đã nhận tiền)</span>
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              <span>Xóa</span>
             </button>
           </div>
         </div>
@@ -11785,18 +12148,11 @@ function renderAdminTransactions() {
               </div>
             </div>
           </td>
-          <td class="py-1.5 px-2 text-right tabular-nums font-extrabold text-xs whitespace-nowrap align-middle text-amber-700" title="${escapeAttr('+' + formatCurrency(amtVal))}">
-            <div class="inline-flex flex-col items-end leading-tight">
-              <span class="text-[10px] font-sans font-extrabold text-amber-900 bg-amber-200/80 px-1 py-0.2 rounded border border-amber-400">
-                Chờ duyệt
-              </span>
-              <span class="text-xs font-black text-emerald-700 mt-0.5">
-                +${formatCompactVnd(amtVal)}
-              </span>
-            </div>
+          <td class="py-1.5 px-2 text-right tabular-nums font-extrabold text-xs whitespace-nowrap align-middle text-emerald-700" title="${escapeAttr('+' + formatCurrency(amtVal))}">
+            +${formatCompactVnd(amtVal)}
           </td>
           <td class="py-1.5 px-1.5 text-center whitespace-nowrap align-middle">
-            <div class="tc-method-pill tc-method-draft text-[10px] font-extrabold">
+            <div class="tc-method-pill tc-method-draft text-[11px] font-bold">
               QR / CK
             </div>
           </td>
@@ -11811,42 +12167,32 @@ function renderAdminTransactions() {
                 <i data-lucide="check" class="w-3 h-3"></i>
                 <span>Duyệt</span>
               </button>
-              <button
-                type="button"
-                onclick="editPaymentRequestRecord('${escapeAttr(req.id)}')"
-                title="Sửa trực tiếp hoặc đổi học sinh khác cho card này"
-                class="tc-tx-action-btn bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200"
-              >
-                <i data-lucide="pencil" class="w-3 h-3"></i>
-                <span>Sửa</span>
-              </button>
-              <button
-                type="button"
-                onclick="openTransactionDetailModal('${escapeAttr(rowKey)}')"
-                title="Xem đầy đủ thông tin yêu cầu chuyển khoản"
-                class="tc-tx-action-btn bg-slate-100 hover:bg-slate-900 text-slate-900 hover:text-white border border-slate-200"
-              >
-                <i data-lucide="eye" class="w-3 h-3"></i>
-                <span>Xem</span>
-              </button>
-              <button
-                type="button"
-                onclick="handleReviewPaymentRequest('${escapeAttr(req.id)}', 'Từ chối')"
-                title="Từ chối / Đóng yêu cầu chờ duyệt này"
-                class="tc-tx-action-btn bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200"
-              >
-                <i data-lucide="x" class="w-3 h-3"></i>
-                <span>Hủy</span>
-              </button>
-              <button
-                type="button"
-                onclick="deletePaymentRequestDirectly('${escapeAttr(req.id)}')"
-                title="Xóa trực tiếp yêu cầu chờ duyệt này"
-                class="tc-tx-action-btn bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200"
-              >
-                <i data-lucide="trash-2" class="w-3 h-3"></i>
-                <span>Xóa</span>
-              </button>
+              <div class="col-span-2 grid grid-cols-3 gap-1">
+                <button
+                  type="button"
+                  onclick="editPaymentRequestRecord('${escapeAttr(req.id)}')"
+                  title="Sửa trực tiếp hoặc đổi học sinh"
+                  class="tc-tx-action-btn bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200"
+                >
+                  <span>Sửa</span>
+                </button>
+                <button
+                  type="button"
+                  onclick="handleReviewPaymentRequest('${escapeAttr(req.id)}', 'Từ chối')"
+                  title="Từ chối yêu cầu chờ duyệt này"
+                  class="tc-tx-action-btn bg-white hover:bg-amber-50 text-slate-700 hover:text-amber-800 border border-slate-300"
+                >
+                  <span>Hủy</span>
+                </button>
+                <button
+                  type="button"
+                  onclick="deletePaymentRequestDirectly('${escapeAttr(req.id)}')"
+                  title="Xóa trực tiếp yêu cầu chờ duyệt này"
+                  class="tc-tx-action-btn bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200"
+                >
+                  <span>Xóa</span>
+                </button>
+              </div>
             </div>
           </td>
         </tr>
@@ -16191,7 +16537,7 @@ async function pollSepayNewResults(showUserToast = false, force = false) {
       }
     })();
     if ((resMerge.changed || showUserToast || hasDirtySync) && isAutoSyncEnabled()) {
-      await syncAllToGoogleSheet(false);
+      await syncAllToGoogleSheet(false, { skipPrePull: true });
     }
     return resMerge;
   } catch (err) {
@@ -16214,8 +16560,8 @@ async function syncFromGoogleSheet(showUserToast = true) {
   return await pollSepayNewResults(showUserToast, true);
 }
 
-// Đẩy toàn bộ dữ liệu từ Web App lên Google Sheet (Push)
-async function syncAllToGoogleSheet(showUserToast = true) {
+// Đẩy toàn bộ dữ liệu từ Web App lên Google Sheet (Push) — luôn bảo vệ kéo-trước-khi-đẩy để không bao giờ ghi đè yêu cầu mới của phụ huynh/SePay
+async function syncAllToGoogleSheet(showUserToast = true, opts = {}) {
   if (isSandboxDraftMode) {
     if (showUserToast) {
       showToast(
@@ -16223,6 +16569,10 @@ async function syncAllToGoogleSheet(showUserToast = true) {
         'success'
       );
     }
+    return;
+  }
+
+  if (!opts?.allowUnauthenticated && typeof isAdminAuthenticated === 'function' && !isAdminAuthenticated()) {
     return;
   }
 
@@ -16239,6 +16589,31 @@ async function syncAllToGoogleSheet(showUserToast = true) {
   const pushStartedAtMs = lastLocalMutationAtMs;
   try {
     if (showUserToast) showToast('Đang đồng bộ dữ liệu lên Google Sheet...', 'info');
+    // Pull-before-push: hợp nhất yêu cầu Chờ duyệt & giao dịch SePay mới trên Sheet trước khi đẩy để vô hiệu hóa nguy cơ clearContent() làm mất yêu cầu chưa kịp tải về
+    if (!opts?.skipPrePull) {
+      try {
+        const preRes = await fetch(`${gasUrl}?action=getAll&t=${Date.now()}`, {
+          method: 'GET',
+          cache: 'no-store',
+          redirect: 'follow'
+        });
+        const preJson = await preRes.json();
+        if (preJson && preJson.data) {
+          const preMerge = ingestNewSepayOnlyFromServerData(preJson.data);
+          if (preMerge.changed) {
+            isSilentServerSync = true;
+            try {
+              saveStateToLocal();
+            } finally {
+              isSilentServerSync = false;
+            }
+          }
+        }
+      } catch (preErr) {
+        console.warn('Không thể kiểm tra yêu cầu mới trước khi đẩy Sheet:', preErr);
+      }
+    }
+
     const json = await postToGas(gasUrl, {
       action: 'syncAllToSheet',
       students: appState.students,
@@ -16408,9 +16783,11 @@ function reconcileSepaySheetTransactions(state, rawClassSheets) {
   const nowStr = getCurrentDateTimeString();
   const todayDate = new Date().toISOString().slice(0, 10);
   const autoApproveOn =
-    state.settings.autoApproveBankTransfer === undefined ||
-    state.settings.autoApproveBankTransfer === '' ||
-    String(state.settings.autoApproveBankTransfer) !== 'false';
+    typeof isAutoApprovePaymentEnabled === 'function'
+      ? isAutoApprovePaymentEnabled(state)
+      : state.settings.autoApproveBankTransfer === true ||
+        state.settings.autoApproveBankTransfer === 'true' ||
+        state.settings.autoApproveBankTransfer === '1';
 
   if (!Array.isArray(state.transactions)) state.transactions = [];
   if (!Array.isArray(state.paymentRequests)) state.paymentRequests = [];
@@ -16574,8 +16951,12 @@ function reconcileSepaySheetTransactions(state, rawClassSheets) {
         } catch (e) {}
       }
 
-      // Chỉ cập nhật thông báo biến động mới nhất nếu chưa bị người dùng xóa khỏi Trung tâm thông báo
-      if (!dismissedNotifSet.has(sepayTxId) && !dismissedNotifSet.has(`ALERT::${sepayTxId}`)) {
+      // Chỉ cập nhật lastBankAlertJson mặc định nếu chưa từng có thông báo; giao dịch MỚI thực sự sẽ được đưa vào hàng đợi unreviewedBankAlertsJson (không ghi đè giao dịch chưa xem trước đó)
+      if (
+        !state.settings.lastBankAlertJson &&
+        !dismissedNotifSet.has(sepayTxId) &&
+        !dismissedNotifSet.has(`ALERT::${sepayTxId}`)
+      ) {
         state.settings.lastBankAlertJson = JSON.stringify({
           id: sepayTxId,
           time: alertTime,
@@ -16861,6 +17242,25 @@ function reconcileSepaySheetTransactions(state, rawClassSheets) {
             };
             state.transactions.unshift(newAutoSepayTx);
             recordEditedTransactionOverride(state, newAutoSepayTx, newAutoSepayTx);
+            if (typeof pushUnreviewedBankAlert === 'function') {
+              pushUnreviewedBankAlert(
+                {
+                  id: sepayTxId,
+                  txId: sepayTxId,
+                  time: sepayRecvTime,
+                  type: 'in',
+                  amount,
+                  balance: accumVal !== null && accumVal > 0 ? accumVal : undefined,
+                  content: rawContent || combinedContent,
+                  gateway,
+                  accountNumber: accNum,
+                  studentCode: matchedStu.studentCode,
+                  studentName: matchedStu.fullName,
+                  autoApproved: true
+                },
+                state
+              );
+            }
           } else {
             const sepayPendingRecvTime = rawDateCell || alertTime;
             if (matchedStu.status !== 'Đã hoàn thành') {
@@ -16869,32 +17269,37 @@ function reconcileSepaySheetTransactions(state, rawClassSheets) {
             matchedStu.updatedAt = sepayPendingRecvTime;
             matchedStu.note = `${draftDescPrefix}SePay đã ghi nhận +${formatCurrency(amount)} vào STK - Chờ Quản lý duyệt`;
 
-            let updatedPending = false;
-            state.paymentRequests.forEach(req => {
-              if (
+            // CHỈ gắn xác thực SePay vào 1 yêu cầu THỦ CÔNG chưa xác thực từ Phụ huynh;
+            // nếu học sinh đã có yêu cầu SePay trước đó (chuyển khoản lần 2), LUÔN tạo card Chờ duyệt mới riêng biệt
+            const manualPendingReq = state.paymentRequests.find(
+              req =>
                 req &&
                 req.status === 'Chờ duyệt' &&
                 !isSimulatedBankTestItem(req) &&
+                !req.bankVerified &&
+                !/^YC_(?:SEPAY|STK_SEPAY)_/i.test(String(req.id || '')) &&
                 (req.studentRecordId === matchedStu.id ||
                   String(req.studentCode || '').toUpperCase() === String(matchedStu.studentCode || '').toUpperCase())
-              ) {
-                req.bankVerified = true;
-                req.sepayReceivedAt = sepayPendingRecvTime || req.sepayReceivedAt || '';
-                if (isDraftSepayAcc) req.isDraftBank = true;
-                if (matchedBatchLabel && !req.batchLabel) req.batchLabel = matchedBatchLabel;
-                if (!String(req.note || '').includes('SePay đã ghi nhận')) {
-                  req.note = `${req.note ? req.note + ' • ' : ''}${draftDescPrefix}SePay đã ghi nhận +${formatCurrency(amount)} vào STK`;
-                }
-                updatedPending = true;
+            );
+            let linkedReqId = '';
+            if (manualPendingReq) {
+              manualPendingReq.bankVerified = true;
+              manualPendingReq.sepayReceivedAt = sepayPendingRecvTime || manualPendingReq.sepayReceivedAt || '';
+              manualPendingReq.sepayRefKey = cleanKey;
+              if (isDraftSepayAcc) manualPendingReq.isDraftBank = true;
+              if (matchedBatchLabel && !manualPendingReq.batchLabel) manualPendingReq.batchLabel = matchedBatchLabel;
+              if (!String(manualPendingReq.note || '').includes('SePay đã ghi nhận')) {
+                manualPendingReq.note = `${manualPendingReq.note ? manualPendingReq.note + ' • ' : ''}${draftDescPrefix}SePay đã ghi nhận +${formatCurrency(amount)} vào STK`;
               }
-            });
-            if (!updatedPending) {
+              linkedReqId = manualPendingReq.id;
+            } else {
               const autoReqId = `YC_SEPAY_${cleanKey}`;
               if (amount < 20000) recordExactSmallAmount(state, autoReqId, matchedStu.studentCode, amount);
               state.paymentRequests.unshift({
                 id: autoReqId,
                 submittedAt: sepayPendingRecvTime,
                 sepayReceivedAt: sepayPendingRecvTime,
+                sepayRefKey: cleanKey,
                 studentRecordId: matchedStu.id,
                 studentCode: matchedStu.studentCode,
                 studentName: matchedStu.fullName,
@@ -16908,10 +17313,91 @@ function reconcileSepaySheetTransactions(state, rawClassSheets) {
                 receiptUrl: '',
                 bankVerified: true,
                 isDraftBank: isDraftSepayAcc,
+                bankAccountNo: accNum,
                 status: 'Chờ duyệt',
                 reviewedAt: ''
               });
+              linkedReqId = autoReqId;
             }
+            if (typeof pushUnreviewedBankAlert === 'function') {
+              pushUnreviewedBankAlert(
+                {
+                  id: sepayTxId,
+                  reqId: linkedReqId,
+                  time: sepayPendingRecvTime,
+                  type: 'in',
+                  amount,
+                  balance: accumVal !== null && accumVal > 0 ? accumVal : undefined,
+                  content: rawContent || combinedContent,
+                  gateway,
+                  accountNumber: accNum,
+                  studentCode: matchedStu.studentCode,
+                  studentName: matchedStu.fullName,
+                  autoApproved: false
+                },
+                state
+              );
+            }
+          }
+          reconciledAny = true;
+          continue;
+        }
+
+        // Khi TẮT Duyệt tự động: mọi giao dịch tiền VÀO chưa khớp HS hoặc trước ngày chốt đợt ĐỀU vào hàng Chờ duyệt thay vì bỏ qua sang Sổ Thu Chi
+        if (!autoApproveOn) {
+          const autoReqId = `YC_SEPAY_${cleanKey}`;
+          const sepayPendingRecvTime = rawDateCell || alertTime || txDateOnly;
+          const isPreCutoffMatched = Boolean(matchedStu && isOlderThanManualOrRollover);
+          if (amount < 20000) {
+            recordExactSmallAmount(state, autoReqId, isPreCutoffMatched ? matchedStu.studentCode : '', amount);
+          }
+          state.paymentRequests.unshift({
+            id: autoReqId,
+            submittedAt: sepayPendingRecvTime,
+            sepayReceivedAt: sepayPendingRecvTime,
+            sepayRefKey: cleanKey,
+            studentRecordId: isPreCutoffMatched ? matchedStu.id : '',
+            studentCode: isPreCutoffMatched ? matchedStu.studentCode : '',
+            studentName: isPreCutoffMatched ? matchedStu.fullName : '',
+            className: isPreCutoffMatched ? matchedStu.className : '',
+            period: isPreCutoffMatched ? matchedStu.period : '',
+            batchLabel: '',
+            amount,
+            parentPhone: isPreCutoffMatched ? matchedStu.parentPhone || '' : '',
+            payerName: isDraftSepayAcc
+              ? 'Chuyển khoản STK Nháp (SePay)'
+              : isPreCutoffMatched
+              ? 'Chuyển khoản STK (SePay • Đợt cũ)'
+              : 'Chuyển khoản STK (Chưa khớp HS)',
+            note: `${draftDescPrefix}SePay đã ghi nhận +${formatCurrency(amount)} (${accNum}) | ND: ${rawContent || 'Giao dịch ngân hàng'}${
+              isPreCutoffMatched ? ' [Trước ngày chốt đợt — vui lòng chọn đúng đợt]' : ' — Chờ gán HS & duyệt'
+            }`,
+            receiptUrl: '',
+            bankVerified: true,
+            isDraftBank: isDraftSepayAcc,
+            isOlderThanCutoff: isPreCutoffMatched,
+            bankAccountNo: accNum,
+            status: 'Chờ duyệt',
+            reviewedAt: ''
+          });
+          if (typeof pushUnreviewedBankAlert === 'function') {
+            pushUnreviewedBankAlert(
+              {
+                id: sepayTxId,
+                reqId: autoReqId,
+                time: sepayPendingRecvTime,
+                type: 'in',
+                amount,
+                balance: accumVal !== null && accumVal > 0 ? accumVal : undefined,
+                content: rawContent || combinedContent,
+                gateway,
+                accountNumber: accNum,
+                studentCode: isPreCutoffMatched ? matchedStu.studentCode : '',
+                studentName: isPreCutoffMatched ? matchedStu.fullName : '',
+                autoApproved: false
+              },
+              state
+            );
           }
           reconciledAny = true;
           continue;
@@ -16933,6 +17419,23 @@ function reconcileSepaySheetTransactions(state, rawClassSheets) {
         receiptUrl: '',
         createdBy: 'Tự động từ STK (SePay)'
       });
+      if (typeof pushUnreviewedBankAlert === 'function') {
+        pushUnreviewedBankAlert(
+          {
+            id: sepayTxId,
+            txId: sepayTxId,
+            time: rawDateCell || alertTime || txDateOnly,
+            type: isOut ? 'out' : 'in',
+            amount,
+            balance: accumVal !== null && accumVal > 0 ? accumVal : undefined,
+            content: rawContent || combinedContent,
+            gateway,
+            accountNumber: accNum,
+            autoApproved: false
+          },
+          state
+        );
+      }
       reconciledAny = true;
     }
   }
@@ -17004,9 +17507,11 @@ function ingestNewSepayOnlyFromServerData(serverData) {
   } catch (e) {}
 
   const autoApproveOn =
-    appState.settings.autoApproveBankTransfer === undefined ||
-    appState.settings.autoApproveBankTransfer === '' ||
-    String(appState.settings.autoApproveBankTransfer) !== 'false';
+    typeof isAutoApprovePaymentEnabled === 'function'
+      ? isAutoApprovePaymentEnabled(appState)
+      : appState.settings.autoApproveBankTransfer === true ||
+        appState.settings.autoApproveBankTransfer === 'true' ||
+        appState.settings.autoApproveBankTransfer === '1';
   const deletedSet = getDeletedTxIdsSet(appState);
   const dismissedNotifSet = getDismissedNotifIdsSet(appState);
   const processedSepaySet = getProcessedSepayTxIdsSet(appState);
@@ -17155,6 +17660,72 @@ function ingestNewSepayOnlyFromServerData(serverData) {
         }
       }
 
+      // Khi TẮT Duyệt tự động: giao dịch tiền VÀO từ SePay trên Sheet SoThuChi được điều hướng sang Chờ duyệt (không tự ý ghi thẳng vào Sổ Thu Chi bỏ qua kiểm duyệt)
+      if (!autoApproveOn && !isOut) {
+        const pendingReqId = rawSuffix ? `YC_SEPAY_${rawSuffix}` : `YC_SEPAY_${tid.replace(/[^A-Za-z0-9_-]/g, '')}`;
+        const alreadyHasPendingReq = appState.paymentRequests.some(r => {
+          if (!r) return false;
+          const rid = String(r.id || '').trim();
+          if (rid === pendingReqId) return true;
+          return Boolean(rawSuffix && String(r.sepayRefKey || '').trim() === rawSuffix);
+        });
+        if (!alreadyHasPendingReq && !isPaymentRequestMarkedDeleted({ id: pendingReqId }, deletedSet)) {
+          const curBatchForPending =
+            matchedStu && !isOlderThanCutoff
+              ? formatBatchDisplayLabel(scheduleMap[matchedStu.className]?.batchLabel || '')
+              : resolvedBatchLabel;
+          if (matchedStu && !isOlderThanCutoff && matchedStu.status !== 'Đã hoàn thành') {
+            matchedStu.status = 'Chờ duyệt';
+            matchedStu.updatedAt = sepayRecvStr;
+            matchedStu.note = `${isDraftTx ? '[STK Nháp 5801434567] ' : ''}SePay đã ghi nhận +${formatCurrency(amt)} vào STK - Chờ Quản lý duyệt`;
+          }
+          appState.paymentRequests.unshift({
+            id: pendingReqId,
+            submittedAt: sepayRecvStr,
+            sepayReceivedAt: sepayRecvStr,
+            sepayRefKey: rawSuffix,
+            studentRecordId: matchedStu ? matchedStu.id : '',
+            studentCode: matchedStu ? matchedStu.studentCode : String(stx.studentCode || '').trim(),
+            studentName: matchedStu ? matchedStu.fullName : '',
+            className: matchedStu ? matchedStu.className : '',
+            period: matchedStu ? matchedStu.period : '',
+            batchLabel: curBatchForPending,
+            amount: amt,
+            parentPhone: matchedStu ? matchedStu.parentPhone || '' : '',
+            payerName: isDraftTx
+              ? 'Chuyển khoản STK Nháp (SePay)'
+              : matchedStu
+              ? 'Chuyển khoản STK (SePay)'
+              : 'Chuyển khoản STK (Chưa khớp HS)',
+            note: String(stx.description || '').trim() || `SePay đã ghi nhận +${formatCurrency(amt)} vào STK - Chờ Quản lý duyệt`,
+            receiptUrl: stx.receiptUrl || '',
+            bankVerified: true,
+            isDraftBank: isDraftTx,
+            isOlderThanCutoff: Boolean(isOlderThanCutoff),
+            status: 'Chờ duyệt',
+            reviewedAt: ''
+          });
+          if (typeof pushUnreviewedBankAlert === 'function') {
+            pushUnreviewedBankAlert(
+              {
+                id: tid,
+                reqId: pendingReqId,
+                time: sepayRecvStr,
+                type: 'in',
+                amount: amt,
+                content: String(stx.description || '').trim(),
+                studentCode: matchedStu ? matchedStu.studentCode : String(stx.studentCode || '').trim(),
+                studentName: matchedStu ? matchedStu.fullName : '',
+                autoApproved: false
+              },
+              appState
+            );
+          }
+          changed = true;
+        }
+        continue;
+      }
+
       const newIngestedTx = {
         id: tid,
         date: txDateStr,
@@ -17178,11 +17749,27 @@ function ingestNewSepayOnlyFromServerData(serverData) {
       if (resolvedApprovedAt) {
         recordEditedTransactionOverride(appState, newIngestedTx, newIngestedTx);
       }
+      if (typeof pushUnreviewedBankAlert === 'function') {
+        pushUnreviewedBankAlert(
+          {
+            id: tid,
+            txId: tid,
+            time: sepayRecvStr,
+            type: isOut ? 'out' : 'in',
+            amount: amt,
+            content: String(stx.description || '').trim(),
+            studentCode: newIngestedTx.studentCode,
+            studentName: matchedStu ? matchedStu.fullName : '',
+            autoApproved: Boolean(resolvedApprovedAt)
+          },
+          appState
+        );
+      }
       changed = true;
     }
   }
 
-  // 3. Nhận yêu cầu Chờ duyệt mới phát sinh từ SePay (khi tắt Duyệt tự động)
+  // 3. Nhận TẤT CẢ yêu cầu Chờ duyệt mới phát sinh trên Google Sheet (cả Phụ huynh gửi xác nhận thủ công LẪN SePay chờ duyệt)
   const existingReqIds = new Set(appState.paymentRequests.map(r => String(r?.id || '').trim()).filter(Boolean));
   if (Array.isArray(serverData.paymentRequests)) {
     for (const rq of serverData.paymentRequests) {
@@ -17191,14 +17778,16 @@ function ingestNewSepayOnlyFromServerData(serverData) {
       if (!rid || rq.status !== 'Chờ duyệt') continue;
       const isSepayPendingReq =
         /^YC_(?:SEPAY|STK_SEPAY)_/i.test(rid) ||
+        Boolean(rq.bankVerified === true || rq.bankVerified === 'true') ||
         (/^YC_STK_/i.test(rid) && /sepay|ghi nhận.*stk/i.test(`${rq.payerName || ''} ${rq.note || ''}`));
-      if (!isSepayPendingReq) continue;
 
       const reqSuffix = rid.replace(/^(?:YC_STK_SEPAY_|YC_SEPAY_|YC_STK_|YC_)+/i, '').trim();
       if (
         existingReqIds.has(rid) ||
         isPaymentRequestMarkedDeleted(rq, deletedSet) ||
-        (reqSuffix && (processedSepaySet.has(reqSuffix) || existingTxIds.has(`GD_${reqSuffix}`) || existingTxIds.has(`GD_SEPAY_${reqSuffix}`)))
+        (isSepayPendingReq &&
+          reqSuffix &&
+          (processedSepaySet.has(reqSuffix) || existingTxIds.has(`GD_${reqSuffix}`) || existingTxIds.has(`GD_SEPAY_${reqSuffix}`)))
       ) {
         continue;
       }
@@ -17211,6 +17800,7 @@ function ingestNewSepayOnlyFromServerData(serverData) {
 
       const codeUpper = String(rq.studentCode || '').trim().toUpperCase();
       const matchedStu =
+        (rq.studentRecordId && appState.students.find(s => s && s.id === rq.studentRecordId)) ||
         (codeUpper &&
           (appState.students.find(
             s => s && String(s.studentCode || '').trim().toUpperCase() === codeUpper && s.status !== 'Đã hoàn thành'
@@ -17228,49 +17818,71 @@ function ingestNewSepayOnlyFromServerData(serverData) {
             : stuManualCutoff
           : clsRolloverCutoff || stuManualCutoff;
       const isOlderThanCutoff = Boolean(latestCutoff && isTxDateOlderThanAction(subTime, latestCutoff));
-      if (isOlderThanCutoff) continue;
 
-      const curBatchLabel = matchedStu
-        ? formatBatchDisplayLabel(scheduleMap[matchedStu.className]?.batchLabel || '')
-        : formatBatchDisplayLabel(rq.batchLabel || '');
+      const curBatchLabel =
+        matchedStu && !isOlderThanCutoff
+          ? formatBatchDisplayLabel(scheduleMap[matchedStu.className]?.batchLabel || '')
+          : formatBatchDisplayLabel(rq.batchLabel || '');
       const isDraftReq = /5801434567|962478SJJ2|STK\s*Nh[aá]p/i.test(`${rq.payerName || ''} ${rq.note || ''}`);
 
-      if (matchedStu && matchedStu.status !== 'Đã hoàn thành') {
+      // Không tự đổi trạng thái học sinh đợt mới nếu yêu cầu có thời điểm trước ngày chốt đợt, nhưng VẪN giữ nguyên yêu cầu trong danh sách Chờ duyệt
+      if (matchedStu && !isOlderThanCutoff && matchedStu.status !== 'Đã hoàn thành') {
         matchedStu.status = 'Chờ duyệt';
         matchedStu.updatedAt = subTime;
-        matchedStu.note = `${isDraftReq ? '[STK Nháp 5801434567] ' : ''}SePay đã ghi nhận +${formatCurrency(amt)} vào STK - Chờ Quản lý duyệt`;
+        matchedStu.note = isSepayPendingReq
+          ? `${isDraftReq ? '[STK Nháp 5801434567] ' : ''}SePay đã ghi nhận +${formatCurrency(amt)} vào STK - Chờ Quản lý duyệt`
+          : `${isDraftReq ? '[STK Nháp 5801434567] ' : ''}Phụ huynh gửi xác nhận CK ${formatCurrency(amt)} - Chờ Quản lý duyệt`;
       }
       if (amt < 20000) {
         recordExactSmallAmount(appState, rid, matchedStu ? matchedStu.studentCode : rq.studentCode || '', amt);
       }
 
-      appState.paymentRequests.unshift({
+      const mergedReq = {
         id: rid,
         submittedAt: subTime,
-        sepayReceivedAt: String(rq.sepayReceivedAt || subTime).trim(),
+        sepayReceivedAt: isSepayPendingReq ? String(rq.sepayReceivedAt || subTime).trim() : '',
+        sepayRefKey: isSepayPendingReq ? reqSuffix : '',
         studentRecordId: matchedStu ? matchedStu.id : rq.studentRecordId || '',
         studentCode: matchedStu ? matchedStu.studentCode : rq.studentCode || '',
         studentName: matchedStu ? matchedStu.fullName : rq.studentName || '',
         className: matchedStu ? matchedStu.className : rq.className || '',
-        period: matchedStu ? matchedStu.period : rq.period || '',
+        period: matchedStu && !isOlderThanCutoff ? matchedStu.period : rq.period || '',
         batchLabel: curBatchLabel,
         amount: amt,
         parentPhone: matchedStu ? matchedStu.parentPhone || '' : rq.parentPhone || '',
-        payerName: rq.payerName || 'Chuyển khoản STK (SePay)',
+        payerName: rq.payerName || (isSepayPendingReq ? 'Chuyển khoản STK (SePay)' : 'Phụ huynh xác nhận CK'),
         note: rq.note || '',
         receiptUrl: rq.receiptUrl || '',
-        bankVerified: true,
+        bankVerified: Boolean(isSepayPendingReq),
         isDraftBank: isDraftReq,
+        isOlderThanCutoff: Boolean(isOlderThanCutoff),
         status: 'Chờ duyệt',
         reviewedAt: ''
-      });
+      };
+      appState.paymentRequests.unshift(mergedReq);
       existingReqIds.add(rid);
-      if (reqSuffix) markSepayTxIdsProcessed(appState, [rid, reqSuffix]);
+      if (isSepayPendingReq && reqSuffix) markSepayTxIdsProcessed(appState, [rid, reqSuffix]);
+      if (typeof pushUnreviewedBankAlert === 'function') {
+        pushUnreviewedBankAlert(
+          {
+            id: `REQ_${rid}`,
+            reqId: rid,
+            time: subTime,
+            type: 'in',
+            amount: amt,
+            content: mergedReq.note || mergedReq.payerName,
+            studentCode: mergedReq.studentCode,
+            studentName: mergedReq.studentName,
+            autoApproved: false
+          },
+          appState
+        );
+      }
       changed = true;
     }
   }
 
-  // 4. Cập nhật trạng thái kết nối / số dư thực tế từ SePay (không chạm tới bất kỳ cấu hình lớp/đợt/lịch học nào của Web)
+  // 4. Cập nhật trạng thái kết nối / số dư thực tế từ SePay (đưa vào hàng đợi unreviewedBankAlertsJson thay vì ghi đè đơn lẻ)
   const hasLiveSepaySheet = Boolean(appState.settings._sepaySheetConnected);
   if (serverData.settings && typeof serverData.settings === 'object') {
     const sStg = serverData.settings;
@@ -17290,11 +17902,14 @@ function ingestNewSepayOnlyFromServerData(serverData) {
           !aid.includes('SEPAY_STK_') &&
           !deletedSet.has(aid) &&
           !deletedSet.has(`GD_${aid}`) &&
-          !dismissedNotifSet.has(aid) &&
           !dismissedNotifSet.has(`ALERT::${aid}`)
         ) {
-          appState.settings.lastBankAlertJson = sStg.lastBankAlertJson;
-          changed = true;
+          if (typeof pushUnreviewedBankAlert === 'function') {
+            if (pushUnreviewedBankAlert(alertObj, appState)) changed = true;
+          } else {
+            appState.settings.lastBankAlertJson = sStg.lastBankAlertJson;
+            changed = true;
+          }
         }
       } catch (e) {}
     }
@@ -18484,25 +19099,15 @@ function renderAdminClassbook() {
           <tr data-student-id="${escapeAttr(s.id)}" data-student-code="${escapeAttr(s.studentCode || '')}" class="${rowStatusClass} transition">
             <td class="py-1.5 px-1 text-center font-semibold text-slate-600 text-xs">${idx + 1}</td>
             <td class="py-1.5 px-2">
-              <div class="w-full flex items-center justify-between gap-1">
-                <button
-                  type="button"
-                  onclick="openStudentDetailModal('${s.id}')"
-                  title="Bấm để xem thông tin chi tiết của học sinh ${escapeAttr(s.fullName)}"
-                  class="font-bold text-slate-900 hover:text-blue-600 hover:underline text-left cursor-pointer truncate text-xs sm:text-[13px]"
-                >
-                  ${escapeHtml(s.fullName)}
-                </button>
-                <button
-                  type="button"
-                  onclick="openStudentDetailModal('${s.id}')"
-                  title="Xem hồ sơ chi tiết của học sinh ${escapeAttr(s.fullName)}"
-                  class="stu-detail-inline-btn shrink-0 ml-auto px-1.5 py-0.2 rounded bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white text-[10px] font-extrabold border border-blue-200 transition cursor-pointer whitespace-nowrap"
-                >
-                  Hồ sơ
-                </button>
-              </div>
-              <div class="text-[10px] text-slate-500 flex flex-wrap items-center gap-1 mt-0.5">
+              <button
+                type="button"
+                onclick="openStudentDetailModal('${s.id}')"
+                title="Bấm để xem thông tin chi tiết của học sinh ${escapeAttr(s.fullName)}"
+                class="font-bold text-slate-900 hover:text-blue-600 hover:underline text-left cursor-pointer truncate block max-w-full text-[13px]"
+              >
+                ${escapeHtml(s.fullName)}
+              </button>
+              <div class="text-[11px] text-slate-500 flex flex-wrap items-center gap-1.5 mt-0.5">
                 <span class="tabular-nums text-slate-400 font-semibold">${escapeHtml(s.studentCode)}</span>
                 <span>• Từ: <strong class="text-slate-700">${escapeHtml(formatCompactDateVN(stats.startDateIso))}</strong></span>
                 <div class="inline-flex items-center rounded border ${
@@ -18512,21 +19117,21 @@ function renderAdminClassbook() {
                     type="button"
                     onclick="adjustStudentPaidBatches('${s.id}', -1)"
                     title="Giảm 1 đợt đã đóng"
-                    class="w-3.5 h-3.5 flex items-center justify-center font-black text-slate-600 hover:bg-rose-100 hover:text-rose-700 transition cursor-pointer select-none leading-none"
+                    class="w-5 h-5 flex items-center justify-center font-black text-slate-600 hover:bg-rose-100 hover:text-rose-700 transition cursor-pointer select-none leading-none"
                   >−</button>
-                  <span class="px-1 py-0.1 ${
+                  <span class="px-1.5 text-[11px] ${
                     stats.paidBatchesCount > 0 ? 'text-emerald-700 font-bold' : 'text-slate-500 font-semibold'
                   }">${stats.paidBatchesCount}đ</span>
                   <button
                     type="button"
                     onclick="adjustStudentPaidBatches('${s.id}', 1)"
                     title="Tăng 1 đợt đã đóng"
-                    class="w-3.5 h-3.5 flex items-center justify-center font-black text-slate-600 hover:bg-emerald-100 hover:text-emerald-700 transition cursor-pointer select-none leading-none"
+                    class="w-5 h-5 flex items-center justify-center font-black text-slate-600 hover:bg-emerald-100 hover:text-emerald-700 transition cursor-pointer select-none leading-none"
                   >+</button>
                 </div>
                 ${
                   stats.previousClasses && stats.previousClasses.length > 0
-                    ? `<span class="inline-flex items-center gap-0.5 px-1 py-0.1 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-[10px]" title="Lịch sử lớp học trước đây"><i data-lucide="arrow-right-left" class="w-2.5 h-2.5"></i><span>Lớp cũ: ${escapeHtml(
+                    ? `<span class="inline-flex items-center gap-0.5 px-1 py-0.2 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-[10px]" title="Lịch sử lớp học trước đây"><i data-lucide="arrow-right-left" class="w-2.5 h-2.5"></i><span>Lớp cũ: ${escapeHtml(
                         stats.previousClasses.join(', ')
                       )}</span></span>`
                     : ''
@@ -20352,13 +20957,13 @@ function renderAdminAttendance() {
         classStudents.every(stu => attMap?.[cfg.className]?.[sess.dateKey]?.[stu.id] === 1);
 
       const timeBadge = isToday
-        ? `<span class="px-1.5 py-0.2 rounded bg-amber-300 text-slate-950 text-xs font-black uppercase">Hôm nay</span>`
+        ? `<span class="px-1.5 py-0.5 rounded bg-amber-300 text-slate-950 text-[10px] font-black uppercase">Hôm nay</span>`
         : isPast
-        ? `<span class="px-1.5 py-0.2 rounded bg-emerald-400/25 text-emerald-200 text-xs font-bold">Đã qua</span>`
-        : `<span class="px-1.5 py-0.2 rounded bg-white/10 text-blue-200 text-xs font-semibold">Sắp tới</span>`;
+        ? `<span class="px-1.5 py-0.5 rounded bg-emerald-400/25 text-emerald-200 text-[10px] font-bold">Đã qua</span>`
+        : `<span class="px-1.5 py-0.5 rounded bg-white/10 text-blue-200 text-[10px] font-semibold">Sắp tới</span>`;
 
       return `
-        <th class="py-2.5 px-2 text-center min-w-[96px] border-l border-blue-800/50 whitespace-nowrap">
+        <th class="py-2.5 px-1.5 text-center min-w-[82px] border-l border-blue-800/50 whitespace-nowrap">
           <div class="flex flex-col items-center gap-1">
             <div class="flex items-center gap-1">
               <span class="text-[11px] font-black text-amber-300 uppercase">Buổi ${sess.sessionNumber}</span>
@@ -20426,16 +21031,17 @@ function renderAdminAttendance() {
 
   thead.innerHTML = `
     <tr class="sheet-navy-header text-xs font-extrabold whitespace-nowrap">
-      <th class="py-3 px-2.5 w-11 text-center">STT</th>
-      <th class="py-3 px-3 text-left min-w-[190px]">Học Sinh Trong Lớp</th>
+      <th class="py-3 px-2 text-center att-sticky-col-left" style="left:0;width:44px;min-width:44px;">STT</th>
+      <th class="py-3 px-3 text-left att-sticky-col-left" style="left:44px;min-width:170px;">Học Sinh Trong Lớp</th>
       <th class="py-3 px-2.5 text-center w-32">Chuyên cần</th>
       <th class="py-3 px-2 text-center w-24">Chọn nhanh</th>
       ${sessionHeaderColsHtml}
     </tr>
     <tr class="bg-slate-100 border-b-2 border-slate-300 text-xs font-extrabold whitespace-nowrap">
-      <td colspan="4" class="py-2 px-3 text-left uppercase tracking-normal text-slate-800">
-        SĨ SỐ TỪNG BUỔI (${classStudents.length} HỌC SINH)
+      <td colspan="2" class="py-2 px-3 text-left uppercase tracking-normal text-slate-800 att-sticky-col-left bg-slate-100" style="left:0;">
+        SĨ SỐ TỪNG BUỔI (${classStudents.length} HS)
       </td>
+      <td colspan="2" class="py-2 px-2 bg-slate-100"></td>
       ${sessionSummaryColsHtml}
     </tr>
   `;
@@ -20510,9 +21116,9 @@ function renderAdminAttendance() {
 
       return `
         <tr class="hover:bg-slate-50/90 transition border-b border-slate-200/80">
-          <td class="py-2.5 px-2 text-center font-bold text-slate-500">${idx + 1}</td>
-          <td class="py-2.5 px-3">
-            <div class="font-extrabold text-slate-900 text-xs sm:text-sm whitespace-nowrap truncate max-w-[200px]" title="${escapeAttr(stu.fullName)}">
+          <td class="py-2 px-1.5 text-center font-bold text-slate-500 att-sticky-col-left bg-white dark:bg-slate-900" style="left:0;width:44px;min-width:44px;">${idx + 1}</td>
+          <td class="py-2 px-2.5 att-sticky-col-left bg-white dark:bg-slate-900" style="left:44px;min-width:170px;">
+            <div class="font-extrabold text-slate-900 text-xs sm:text-sm whitespace-nowrap truncate max-w-[180px]" title="${escapeAttr(stu.fullName)}">
               ${escapeHtml(stu.fullName)}
             </div>
             <div class="text-[11px] text-slate-400 tabular-nums whitespace-nowrap">
@@ -22040,55 +22646,55 @@ function renderHistoryBatchRowHtml(hist, batchIndexInClass, totalInClass) {
             </span>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onclick="captureHistoryScheduleToClipboard('${escapeAttr(hist.id)}', this)"
+              title="Chụp hình bảng Số buổi học của đợt này lưu vào bộ nhớ tạm (chỉ việc nhấn Ctrl+V để dán)"
+              class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition cursor-pointer flex items-center gap-1"
+            >
+              <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+              <span>Chụp số buổi</span>
+            </button>
             <button
               type="button"
               onclick="openFinanceForBatch('${escapeAttr(hist.className)}', '${escapeAttr(hist.batchLabel || '')}', '${escapeAttr(hist.id)}')"
               title="Mở Sổ Thu - Chi lọc đúng các giao dịch của ${escapeAttr(hist.batchLabel || 'đợt cũ này')}"
-              class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition cursor-pointer flex items-center gap-1"
+              class="px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs font-bold transition cursor-pointer flex items-center gap-1"
             >
               <i data-lucide="wallet" class="w-3.5 h-3.5"></i>
-              <span>Thu - Chi đợt này</span>
+              <span>Thu - Chi</span>
             </button>
             <button
               type="button"
               onclick="openClassbookForClass('${escapeAttr(hist.className)}')"
               title="Chuyển về đợt đang học hiện tại của Lớp ${escapeAttr(hist.className)}"
-              class="px-3 py-1 rounded-lg bg-indigo-500/80 hover:bg-indigo-600 text-white text-xs font-extrabold transition cursor-pointer flex items-center gap-1"
+              class="px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs font-bold transition cursor-pointer flex items-center gap-1"
             >
               <i data-lucide="book-open-check" class="w-3.5 h-3.5"></i>
-              <span>Lớp học hiện tại</span>
+              <span>Lớp hiện tại</span>
             </button>
             <button
               type="button"
-              onclick="captureHistoryScheduleToClipboard('${escapeAttr(hist.id)}', this)"
-              title="Chụp hình bảng Số buổi học của đợt này lưu vào bộ nhớ tạm (chỉ việc nhấn Ctrl+V để dán)"
-              class="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition cursor-pointer flex items-center gap-1"
+              onclick="restoreHistoryBatch('${escapeAttr(hist.id)}')"
+              class="px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs font-bold transition cursor-pointer flex items-center gap-1"
+              title="Khôi phục lại đợt này làm đợt đang học hiện tại của lớp"
             >
-              <i data-lucide="camera" class="w-3.5 h-3.5"></i>
-              <span>Chụp hình Số buổi học (Chỉ việc dán)</span>
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+              <span>Khôi phục</span>
             </button>
             <button
               type="button"
               onclick="toggleHistoryBatchDetail('${escapeAttr(hist.id)}')"
-              class="px-3 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition cursor-pointer flex items-center gap-1"
+              class="px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs font-bold transition cursor-pointer flex items-center gap-1"
             >
               <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
               <span>Thu gọn</span>
             </button>
             <button
               type="button"
-              onclick="restoreHistoryBatch('${escapeAttr(hist.id)}')"
-              class="px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition cursor-pointer flex items-center gap-1"
-              title="Khôi phục lại đợt này làm đợt đang học hiện tại của lớp"
-            >
-              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-              <span>Khôi phục đợt này</span>
-            </button>
-            <button
-              type="button"
               onclick="deleteHistoryBatch('${escapeAttr(hist.id)}')"
-              class="px-2.5 py-1 rounded-lg bg-rose-500/30 hover:bg-rose-600 text-white text-xs font-bold transition cursor-pointer flex items-center gap-1"
+              class="px-2.5 py-1.5 rounded-lg bg-transparent hover:bg-rose-600 text-rose-200 hover:text-white border border-rose-400/35 text-xs font-bold transition cursor-pointer flex items-center gap-1"
               title="Xóa bản lưu lịch sử này"
             >
               <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
@@ -22799,10 +23405,34 @@ function getCurrentActiveBankProfile() {
   return isSandboxDraftMode ? list[1] : list[0];
 }
 
-function isAutoApprovePaymentEnabled() {
-  const raw = appState.settings?.autoApproveBankTransfer;
-  if (raw === undefined || raw === null || raw === '') return true;
+function isAutoApprovePaymentEnabled(stateObj = appState) {
+  const raw = (stateObj || appState)?.settings?.autoApproveBankTransfer;
+  if (raw === undefined || raw === null || raw === '') return false;
   return raw === true || raw === 'true' || raw === '1';
+}
+
+function toggleSepayBannerDetails(forceOpen) {
+  const drawer = document.getElementById('sepay-banner-details');
+  const btn = document.getElementById('btn-toggle-sepay-details');
+  if (!drawer) return false;
+  const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : drawer.classList.contains('hidden');
+  drawer.classList.toggle('hidden', !shouldOpen);
+  if (btn) {
+    btn.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+    btn.textContent = shouldOpen ? 'Thu gọn ▴' : 'Mở rộng STK ▾';
+  }
+  return shouldOpen;
+}
+
+function toggleCompactClassPills(containerId, btnEl) {
+  const container = document.getElementById(containerId);
+  if (!container) return false;
+  const isNowHidden = container.classList.toggle('hidden');
+  if (btnEl) {
+    btnEl.setAttribute('aria-expanded', isNowHidden ? 'false' : 'true');
+    btnEl.textContent = isNowHidden ? 'Hiện thẻ lớp ▾' : 'Thu gọn thẻ lớp ▴';
+  }
+  return !isNowHidden;
 }
 
 function updateAutoApprovePaymentUI() {
@@ -22813,12 +23443,13 @@ function updateAutoApprovePaymentUI() {
     document.getElementById('sepay-auto-approve-label') ||
     document.getElementById('sepay-auto-approve-text');
   if (bannerBtn && bannerText) {
-    bannerText.textContent = isEnabled
-      ? 'Tự động duyệt khi CK thành công: ĐANG BẬT'
-      : 'Tự động duyệt: ĐANG TẮT (Chờ Quản lý bấm Duyệt)';
+    bannerText.textContent = isEnabled ? 'Tự duyệt: BẬT' : 'Tự duyệt: TẮT';
+    bannerBtn.title = isEnabled
+      ? 'Tự động duyệt khi CK thành công vào STK: ĐANG BẬT (Bấm để chuyển sang Duyệt thủ công)'
+      : 'Tự động duyệt: ĐANG TẮT — Mọi khoản CK nằm ở Chờ duyệt để Quản lý kiểm tra & duyệt (Bấm để bật)';
     bannerBtn.className = isEnabled
-      ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white border border-emerald-300/60 text-[11px] font-extrabold cursor-pointer transition max-w-full '
-      : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 border border-amber-200 text-[11px] font-extrabold cursor-pointer transition max-w-full ';
+      ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white border border-emerald-300/60 text-[11px] font-extrabold cursor-pointer transition whitespace-nowrap shrink-0'
+      : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 border border-amber-200 text-[11px] font-extrabold cursor-pointer transition whitespace-nowrap shrink-0';
   }
 
   const dashBtn = document.getElementById('btn-dashboard-auto-approve-toggle');
@@ -23367,6 +23998,23 @@ function renderSepayBalanceBanner() {
       alertTextEl.textContent = isRealConnected
         ? `Đang lắng nghe giao dịch thực tế SePay cho ${curBin} • ${effectiveVaAcc}...`
         : `Chưa có giao dịch từ my.sepay.vn đẩy về Google Sheet. Bấm nút vàng "Chưa nhận dữ liệu từ SePay" ở trên để kết nối trong 1 phút!`;
+    }
+  }
+  const unreviewedPill = document.getElementById('sepay-unreviewed-pill');
+  if (unreviewedPill && typeof _getHeaderNotificationsModel === 'function') {
+    const nModel = _getHeaderNotificationsModel();
+    const pCnt = nModel.pendingReqs.length;
+    const uCnt = nModel.unreviewedAlerts.length;
+    const totCnt = pCnt + uCnt;
+    if (totCnt > 0) {
+      const parts = [];
+      if (pCnt > 0) parts.push(`${pCnt} chờ duyệt`);
+      if (uCnt > 0) parts.push(`${uCnt} chưa xem`);
+      unreviewedPill.textContent = `${parts.join(' • ')} • Xem hết`;
+      unreviewedPill.classList.remove('hidden');
+    } else {
+      unreviewedPill.textContent = '';
+      unreviewedPill.classList.add('hidden');
     }
   }
   if (typeof renderHeaderNotificationState === 'function') {
