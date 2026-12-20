@@ -3272,6 +3272,9 @@ const MAX_UNDO_HISTORY = 5;
 appState = isOpenedViaFriendSandboxUrl ? loadSandboxDraftStateFromLocal() : loadStateFromLocal();
 try {
   syncAllTransactionsBatchWithClassbook(appState);
+  if (refreshSplitCredits(appState)) {
+    safeWriteLocalStorage(isOpenedViaFriendSandboxUrl ? STORAGE_KEYS.SANDBOX_STATE : STORAGE_KEYS.STATE, JSON.stringify(appState));
+  }
 } catch (err) {
   console.warn('Cảnh báo đồng bộ đợt giao dịch lúc khởi động:', err);
 }
@@ -3426,6 +3429,7 @@ function enterSandboxDraftMode(silent = false) {
   }
 
   appState = loadSandboxDraftStateFromLocal();
+  refreshSplitCredits(appState);
   lastCommittedStateJson = JSON.stringify(appState);
   actionUndoStack = [];
   actionRedoStack = [];
@@ -3666,7 +3670,7 @@ function initStandaloneIosLifecycle() {
 
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && window.location?.protocol?.startsWith('http')) {
     navigator.serviceWorker
-      .register('./sw.js?v=20261115_v72', { updateViaCache: 'none' })
+      .register('./sw.js?v=20261220_v79', { updateViaCache: 'none' })
       .then(reg => {
         if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
       })
@@ -4009,8 +4013,8 @@ function repairCorruptedStatusAndPeriodV58(state) {
             const paid = h.studentsSnapshot.filter(x => x && x.status === 'Đã hoàn thành');
             if (paid.length !== h.paidCount) {
               h.paidCount = paid.length;
-              h.totalCollected = paid.reduce((sum, x) => sum + (Number(x.tuitionFee) || 0), 0);
-              h.totalMissing = Math.max(0, (Number(h.totalExpected) || 0) - h.totalCollected);
+              h.totalCollected = h.studentsSnapshot.reduce((sum, s) => sum + collectedFee(s), 0);
+              h.totalMissing = missingFees(h.studentsSnapshot);
               fixedHist = true;
             }
           }
@@ -4355,6 +4359,7 @@ let inFlightSheetPushCount = 0;
 let lastLocalMutationAtMs = 0;
 
 function saveStateToLocal() {
+  refreshSplitCredits(appState);
   if (!isSilentServerSync && appState && appState.settings) {
     appState.settings._lastSavedAtMs = Date.now();
   }
@@ -6149,7 +6154,7 @@ function renderParentStudentCard(s) {
           </div>
           <div class="col-span-2 pt-2 border-t border-slate-200/70 flex items-center justify-between">
             <span class="text-slate-500 font-medium">Số tiền học phí cần đóng:</span>
-            <span class="text-base sm:text-lg font-extrabold text-slate-900">${formatCurrency(s.tuitionFee)}</span>
+            <span class="text-base sm:text-lg font-extrabold text-slate-900">${formatCurrency(outstandingFee(s))}</span>
           </div>
         </div>
 
@@ -6166,7 +6171,7 @@ function renderParentStudentCard(s) {
 function applyMatchedStudentToPaymentModal(student, updateFullnameInput = false) {
   if (!student) return;
   const stg = appState.settings || {};
-  const feeAmount = normalizeStoredVnd(student.tuitionFee) || 600000;
+  const feeAmount = outstandingFee(student) || 600000;
   const memo = buildTransferMemo(student);
   const qrUrl = stg.customQrUrl
     ? stg.customQrUrl
@@ -6225,7 +6230,7 @@ function openPaymentModal(studentRecordId = '') {
   if (suggestBox) suggestBox.classList.add('hidden');
 
   const stg = appState.settings;
-  const feeAmount = student ? normalizeStoredVnd(student.tuitionFee) : 600000;
+  const feeAmount = student ? outstandingFee(student) : 600000;
   const memo = student ? buildTransferMemo(student) : 'HP HOC SINH';
   const qrUrl = stg.customQrUrl
     ? stg.customQrUrl
@@ -6293,7 +6298,7 @@ function handleParentTypedStudentName(typedName) {
       suggestBox.innerHTML = candidates
         .slice(0, 8)
         .map(s => {
-          const fee = normalizeStoredVnd(s.tuitionFee) || 600000;
+          const fee = outstandingFee(s) || 600000;
           return `
             <button
               type="button"
@@ -6486,7 +6491,7 @@ function compressImageFile(file, maxDimension, quality, callback) {
 
 // Kiểm tra xem học sinh đã có giao dịch chuyển tiền THẬT thành công được ngân hàng / SePay ghi nhận kết quả hay chưa (Loại trừ các lần bấm Test thử STK)
 function checkHasVerifiedBankTransfer(student, typedStudentName = '') {
-  if (!student) return false;
+  if (!student || (student.splitPaid && student.status !== 'Đã hoàn thành')) return false;
   const code = String(student.studentCode || '').trim().toUpperCase();
   if (!code) return false;
   const period = String(student.period || '').trim();
@@ -6584,7 +6589,7 @@ async function submitParentPaymentConfirm(event) {
   const parentPhone = document.getElementById('pay-form-phone').value.trim() || (student ? student.parentPhone : '');
   const amount =
     fromShortMoney(document.getElementById('pay-form-amount').value) ||
-    (student ? normalizeStoredVnd(student.tuitionFee) : 600000);
+    (student ? outstandingFee(student) : 600000);
   const note = document.getElementById('pay-form-note').value.trim();
   const nowStr = getCurrentDateTimeString();
   const todayDate = new Date().toISOString().slice(0, 10);
@@ -6897,12 +6902,11 @@ function renderAdminDashboard() {
   const unpaidCount = students.filter(s => s.status === 'Chưa đóng').length;
 
   const totalExpectedTuition = students.reduce((sum, s) => sum + (Number(s.tuitionFee) || 0), 0);
-  const paidStudentTuition = students
-    .filter(s => s.status === 'Đã hoàn thành')
-    .reduce((sum, s) => sum + (Number(s.tuitionFee) || 0), 0);
+  const paidStudentTuition = students.reduce((sum, s) => sum + collectedFee(s), 0);
   const txTuitionSum = incomeList
     .filter(t => t.category === 'Thu học phí')
-    .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+    .reduce((sum, t) => sum + (t.batchParts
+      ? t.batchParts.find(p => !p.historyId)?.amount || 0 : Number(t.amount) || 0), 0);
 
   const collectedTuition = Math.max(paidStudentTuition, txTuitionSum);
   const remainingTuition = Math.max(0, totalExpectedTuition - collectedTuition);
@@ -7397,7 +7401,7 @@ async function clearAllPendingPaymentRequests() {
 }
 
 // Quản lý bấm Duyệt hoặc Từ chối yêu cầu chuyển khoản của Phụ huynh
-async function handleReviewPaymentRequest(requestId, decision) {
+async function handleReviewPaymentRequest(requestId, decision, split = null) {
   const req = (appState.paymentRequests || []).find(r => r.id === requestId);
   if (!req) return;
 
@@ -7532,7 +7536,14 @@ async function handleReviewPaymentRequest(requestId, decision) {
       recordEditedTransactionOverride(appState, createdTransaction, createdTransaction);
     }
 
-    if (resolvedTargetType === 'history' && resolvedHistId) {
+    if (split) {
+      const { student: selected, parts, previous, linked } = split;
+      Object.assign(req, { studentRecordId: selected.id, studentCode: selected.studentCode,
+        studentName: selected.fullName, className: selected.className });
+      createdTransaction.description = `${isDraftReq ? '[STK Nháp 5801434567] ' : ''}Thu học phí - ${selected.studentCode ? `${selected.studentCode} ` : ''}${selected.fullName} (${req.payerName || 'Phụ huynh'})`;
+      createdTransaction.sourceRequestId = req.id;
+      allocateTransfer(createdTransaction, selected, parts, previous, linked);
+    } else if (resolvedTargetType === 'history' && resolvedHistId) {
       applyStudentAssignmentToHistoryBatch(
         resolvedHistId,
         student || reqBatchInfo,
@@ -7563,7 +7574,7 @@ async function handleReviewPaymentRequest(requestId, decision) {
 
   // Đồng bộ toàn bộ (bao gồm danh sách chặn deletedTxIdsJson) lên Google Sheet để không bao giờ bị tự động tạo lại
   await triggerAutoSyncIfNeeded(
-    decision === 'Đã duyệt'
+    split ? 'Đã duyệt và tách tiền cho ' + split.parts.length + ' đợt của ' + req.studentName + '.' : decision === 'Đã duyệt'
       ? `Đã duyệt học phí em ${req.studentName} & đồng bộ lên Google Sheet!`
       : `Đã từ chối & xóa yêu cầu của ${req.studentName} (Chưa đóng).`
   );
@@ -8174,6 +8185,7 @@ function getStudentStatistics(s, ctx = null) {
       return cleanName && hsNameClean === cleanName;
     });
     if (matchedInHist) {
+      if (matchedInHist.status !== 'Đã hoàn thành') totalPaidAmount += collectedFee(matchedInHist);
       const histCls = (hist.className || matchedInHist.className || s.className || '').trim();
       if (histCls && histCls !== s.className) {
         previousClassesSet.add(histCls);
@@ -8186,7 +8198,7 @@ function getStudentStatistics(s, ctx = null) {
         if (!countedBatchKeys.has(bKey)) {
           countedBatchKeys.add(bKey);
           historyPaidCount++;
-          totalPaidAmount += normalizeStoredVnd(matchedInHist.tuitionFee) || 0;
+          totalPaidAmount += collectedFee(matchedInHist);
           paidBatchLabels.push(
             histCls && histCls !== s.className
               ? `${hist.batchLabel || hist.periodLabel || 'Đợt cũ'} (Lớp ${histCls})`
@@ -8231,6 +8243,7 @@ function getStudentStatistics(s, ctx = null) {
     const isSameStu =
       (hs.studentCode && s.studentCode && hs.studentCode === s.studentCode && (!cleanName || hsNameClean === cleanName)) ||
       (cleanName && hsNameClean === cleanName && hs.className === s.className);
+    if (isSameStu && hs.status !== 'Đã hoàn thành') totalPaidAmount += collectedFee(hs);
     if (isSameStu && hs.status === 'Đã hoàn thành') {
       const clsCfg = scheduleMap[hs.className];
       const label = clsCfg?.batchLabel ? `${clsCfg.batchLabel} (${hs.period})` : hs.period || 'Đợt hiện tại';
@@ -8238,7 +8251,7 @@ function getStudentStatistics(s, ctx = null) {
       if (!countedBatchKeys.has(bKey)) {
         countedBatchKeys.add(bKey);
         currentPaidCount++;
-        totalPaidAmount += normalizeStoredVnd(hs.tuitionFee) || 0;
+        totalPaidAmount += collectedFee(hs);
         paidBatchLabels.push(label);
       }
     }
@@ -8263,7 +8276,7 @@ function getStudentStatistics(s, ctx = null) {
   let autoPaidBatches = historyPaidCount + currentPaidCount;
   // Nếu học sinh hiện tại đang ở trạng thái "Chưa đóng" / "Chờ duyệt" và chưa từng đóng đợt nào trong lịch sử,
   // thì số đợt tự động bắt buộc là 0 (tránh đếm nhầm giao dịch cũ)
-  if (s.status === 'Đã hoàn thành' && studentIncomeTxs.length > autoPaidBatches) {
+  if (s.status === 'Đã hoàn thành' && !studentIncomeTxs.some(t => t.batchParts) && studentIncomeTxs.length > autoPaidBatches) {
     const extraTxCount = studentIncomeTxs.length - autoPaidBatches;
     autoPaidBatches = studentIncomeTxs.length;
     const txSum = studentIncomeTxs.reduce((sum, t) => sum + (normalizeStoredVnd(t.amount) || 0), 0);
@@ -8284,7 +8297,7 @@ function getStudentStatistics(s, ctx = null) {
       ? normalizeStoredVnd(s.tuitionFee)
       : 600000;
 
-  if (paidBatchesCount === 0) {
+  if (paidBatchesCount === 0 && !studentIncomeTxs.some(t => t.batchParts)) {
     totalPaidAmount = 0;
   } else if (paidBatchesCount !== autoPaidBatches) {
     totalPaidAmount = Math.max(0, totalPaidAmount + (paidBatchesCount - autoPaidBatches) * unitFee);
@@ -9459,6 +9472,10 @@ function renderAdminStudents() {
 function quickChangeStudentStatus(studentId, newStatus) {
   const student = appState.students.find(s => s.id === studentId);
   if (!student) return;
+  if (student.splitPaid && newStatus !== student.status) {
+    renderActiveAdminTab();
+    return showToast('Hãy sửa phân bổ ở Sổ Thu - Chi để thay đổi trạng thái của đợt này.', 'warning');
+  }
 
   const oldStatus = student.status;
   const nowStr = getCurrentDateTimeString();
@@ -9997,7 +10014,7 @@ function handleCreateBatchPeriod(event) {
     if (clsStudents.length > 0) {
       const paidStudents = clsStudents.filter(s => s.status === 'Đã hoàn thành');
       const totalExpected = clsStudents.reduce((sum, s) => sum + (Number(s.tuitionFee) || 0), 0);
-      const totalCollected = paidStudents.reduce((sum, s) => sum + (Number(s.tuitionFee) || 0), 0);
+      const totalCollected = clsStudents.reduce((sum, s) => sum + collectedFee(s), 0);
       historyList.unshift({
         id: 'HIST_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         archivedAt: nowStr,
@@ -10014,12 +10031,12 @@ function handleCreateBatchPeriod(event) {
         paidCount: paidStudents.length,
         totalExpected,
         totalCollected,
-        totalMissing: Math.max(0, totalExpected - totalCollected),
+        totalMissing: missingFees(clsStudents),
         studentsSnapshot: clsStudents.map(st => ({ ...st }))
       });
     }
     if (oldCfg) {
-      freezeCompletedBatchOnTransactions(cls, oldCfg.batchLabel, oldCfg.periodLabel, appState);
+      freezeCompletedBatchOnTransactions(cls, oldCfg.batchLabel, oldCfg.periodLabel, appState, clsStudents.length ? historyList[0].id : '');
       oldCfg.periodLabel = newPeriod;
       oldCfg.rolledOverAt = nowStr;
     }
@@ -10421,6 +10438,9 @@ function syncAllTransactionsBatchWithClassbook(stateObj = appState) {
     if (!t) return;
     const tsOv = editedMap[t.id];
     if (tsOv) {
+      if (!t.batchParts && tsOv.batchParts?.length && tsOv.amount === t.amount) {
+        assignBatchParts(t, tsOv.batchParts);
+      }
       if (!t.sepayReceivedAt && tsOv.sepayReceivedAt) t.sepayReceivedAt = tsOv.sepayReceivedAt;
       if (!t.approvedAt && tsOv.approvedAt) t.approvedAt = tsOv.approvedAt;
       if (!t.approvalMode && tsOv.approvalMode) t.approvalMode = tsOv.approvalMode;
@@ -10605,6 +10625,16 @@ function freezeCompletedBatchOnTransactions(
       (tCode && targetCodes.has(tCode)) ||
       (tCls && tCls === cls.toLowerCase());
     if (!belongsToClass) return;
+    if (t.batchParts && archiveRecordId) {
+      const parts = t.batchParts.map(p => p.historyId ? p : {
+        ...p, historyId: archiveRecordId, batchLabel: frozenBatch, periodLabel: frozenPeriod
+      });
+      assignBatchParts(t, parts);
+      editedMap[t.id] = { ...editedMap[t.id], batchParts: parts, historyBatchId: t.historyBatchId,
+        batchTargetType: 'history', batchLabel: t.batchLabel, period: t.period };
+      editedChanged = true;
+      return;
+    }
 
     // Không ghi đè giao dịch đã chốt vào một đợt lịch sử cũ hơn trước đó
     if (t.historyBatchId && t.historyBatchId !== archiveRecordId) return;
@@ -11380,7 +11410,11 @@ function populateFinanceBatchFilterDropdown(forceValue = null) {
 function matchesFinanceBatchFilter(item, batchFilterVal = '') {
   const val = String(batchFilterVal || 'ALL').trim();
   if (!val || val === 'ALL') return true;
-  const bInfo = resolveTransactionBatchInfo(item, appState);
+  return paymentSlices(item).some(info => matchesBatchInfo(info, val));
+}
+
+function matchesBatchInfo(bInfo, val) {
+  if (val === 'ALL') return true;
   if (val === 'SCOPE::CURRENT') return bInfo.targetType === 'current';
   if (val === 'SCOPE::HISTORY') return bInfo.targetType === 'history' || bInfo.isHistorical;
   if (val.startsWith('CURRENT::')) {
@@ -11389,7 +11423,8 @@ function matchesFinanceBatchFilter(item, batchFilterVal = '') {
   }
   if (val.startsWith('HIST::')) {
     const histId = val.slice(6).trim();
-    if (bInfo.historyId === histId) return true;
+    if (bInfo.targetType === 'current') return false;
+    if (bInfo.historyId) return bInfo.historyId === histId;
     const histList = readCachedJsonSetting(appState, 'classHistoryJson', []);
     const hist = (Array.isArray(histList) ? histList : []).find(h => h && h.id === histId);
     if (!hist) return false;
@@ -11819,7 +11854,11 @@ function getFilteredTransactions() {
   const catFilter = document.getElementById('filter-trans-category')?.value || 'ALL';
   const batchFilter = document.getElementById('filter-trans-batch')?.value || 'ALL';
 
-  const filtered = (appState.transactions || []).filter(t => {
+  const filtered = (appState.transactions || []).map(t => {
+    if (!t.batchParts) return t;
+    const visibleParts = paymentSlices(t).filter(p => matchesBatchInfo(p, batchFilter));
+    return { ...t, visibleParts, amount: visibleParts.reduce((sum, p) => sum + p.amount, 0) };
+  }).filter(t => {
     if (typeFilter === 'PENDING') return false;
     if (typeFilter === 'EXCLUDED') {
       if (!isTransactionExcludedFromSystem(t)) return false;
@@ -11829,12 +11868,12 @@ function getFilteredTransactions() {
       return false;
     }
     if (catFilter !== 'ALL' && t.category !== catFilter) return false;
-    if (!matchesFinanceBatchFilter(t, batchFilter)) return false;
+    if (t.visibleParts ? !t.visibleParts.length : !matchesFinanceBatchFilter(t, batchFilter)) return false;
     if (q) {
       const txTag = getTransactionTagLabel(t);
       const bInfo = resolveTransactionBatchInfo(t, appState);
       const hay = removeVietnameseTones(
-        `${t.id} ${t.description} ${t.category} ${t.studentCode} ${txTag} ${bInfo.batchLabel} ${bInfo.studentName} ${bInfo.className}`.toLowerCase()
+        `${t.id} ${t.description} ${t.category} ${t.studentCode} ${txTag} ${t.visibleParts?.map(p => p.batchLabel).join(' ') || bInfo.batchLabel} ${bInfo.studentName} ${bInfo.className}`.toLowerCase()
       );
       if (!hay.includes(q)) return false;
     }
@@ -12312,7 +12351,10 @@ function renderAdminTransactions() {
             </span>
           </td>
           <td class="py-1.5 px-1.5 align-middle">
-            ${renderLinkedStudentBatchCellHtml(compact.batchInfo, isIncome, isTestTx)}
+            ${t.visibleParts
+              ? `<div class="tc-split-cell"><b>${escapeHtml([compact.studentCode, compact.batchInfo.studentName].filter(Boolean).join(' · '))}</b>
+                   ${t.visibleParts.map(p => `<div>${renderClickableBatchBadgeHtml(p)} <span>${formatCurrency(p.amount)}</span></div>`).join('')}</div>`
+              : renderLinkedStudentBatchCellHtml(compact.batchInfo, isIncome, isTestTx)}
           </td>
           <td class="py-1.5 px-2 align-middle tc-fin-desc-cell">
             <div class="tc-fin-desc-wrap w-full min-w-0 space-y-0.5">
@@ -12600,6 +12642,7 @@ function recordEditedTransactionOverride(stateObj, oldTx, updatedTx) {
     batchLabel: String(updatedTx.batchLabel || ''),
     historyBatchId: String(updatedTx.historyBatchId || ''),
     batchTargetType: String(updatedTx.batchTargetType || ''),
+    batchParts: updatedTx.batchParts,
     method: updatedTx.method || 'Chuyển khoản',
     isExcluded: Boolean(updatedTx.isExcluded),
     customTag: String(updatedTx.customTag || ''),
@@ -12713,6 +12756,10 @@ function buildCompactTransactionInfo(tx, stateObj = appState) {
       ? `ND CK: ${bankMemo}`
       : `${tx.category || 'Sổ quỹ'} • ${tx.createdBy || tx.method || 'Ghi nhận trên hệ thống'}`;
   }
+  if (tx.batchParts) {
+    headline = [liveName, liveClass, 'Đã tách ' + tx.batchParts.length + ' đợt'].filter(Boolean).join(' • ');
+    subline = 'Đã tách ' + tx.batchParts.length + ' đợt • ' + formatCurrency(tx.batchParts.reduce((n, p) => n + p.amount, 0));
+  }
 
   return {
     shortId: formatCompactTxId(tx.id),
@@ -12760,12 +12807,12 @@ function recalcHistoryRecordTotals(hist) {
   const students = hist.studentsSnapshot.filter(Boolean);
   const paidStudents = students.filter(s => s.status === 'Đã hoàn thành');
   const totalExpected = students.reduce((sum, s) => sum + (Number(s.tuitionFee) || 0), 0);
-  const totalCollected = paidStudents.reduce((sum, s) => sum + (Number(s.tuitionFee) || 0), 0);
+  const totalCollected = students.reduce((sum, s) => sum + collectedFee(s), 0);
   hist.totalStudents = students.length;
   hist.paidCount = paidStudents.length;
   hist.totalExpected = totalExpected;
   hist.totalCollected = totalCollected;
-  hist.totalMissing = Math.max(0, totalExpected - totalCollected);
+  hist.totalMissing = missingFees(students);
 }
 
 function hasOtherActivePaymentForBatchTarget(studentOrInfo, targetInfo, excludedItemId = '', stateObj = appState) {
@@ -12783,6 +12830,8 @@ function hasOtherActivePaymentForBatchTarget(studentOrInfo, targetInfo, excluded
     return Boolean((targetId && iRecId && iRecId === targetId) || (targetCode && iCode && iCode === targetCode));
   };
   const sameTarget = item => {
+    if (item.batchParts) return item.batchParts.some(p => targetType === 'current'
+      ? !p.historyId : targetType === 'history' && p.historyId === targetHistId);
     const bInfo = resolveTransactionBatchInfo(item, stateObj);
     if (targetType === 'current') return bInfo.targetType === 'current';
     if (targetType === 'history') {
@@ -12855,7 +12904,7 @@ function applyStudentAssignmentToHistoryBatch(
       excludedTxId,
       stateObj
     );
-    if (hs.status === 'Đã hoàn thành' && !hadOtherTx && !hs._prevManualPaid && !String(hs.note || '').includes('Đã nhận CK:')) {
+    if (hs.status === 'Đã hoàn thành' && !hadOtherTx && !hs.splitPaid && !hs._prevManualPaid && !String(hs.note || '').includes('Đã nhận CK:')) {
       hs._prevManualPaid = true;
       hs._prevNote = hs.note || '';
     }
@@ -13162,6 +13211,318 @@ function adjustTransactionItemBatch(itemKey, delta = 1) {
   setTransactionItemBatch(key, `ĐỢT ${nextNum}`);
 }
 
+// Một mã ngân hàng, nhiều phần học phí. Mỗi phần dùng ID bản lưu, không dựa vào tên đợt.
+function paymentSlices(tx, state = appState) {
+  const base = resolveTransactionBatchInfo(tx, state);
+  if (!tx.batchParts?.length) return [{ ...base, amount: Number(tx.amount) }];
+  const options = getAvailableBatchesForClass(tx.className || base.className, state);
+  return tx.batchParts.map(part => {
+    const option = options.find(o => o.historyId === part.historyId);
+    return { ...base, ...part, ...option, isHistorical: Boolean(part.historyId),
+      targetType: part.historyId ? 'history' : 'current' };
+  });
+}
+
+function assignBatchParts(tx, parts) {
+  const first = parts[0];
+  tx.batchLabel = first.batchLabel;
+  tx.period = first.periodLabel;
+  tx.historyBatchId = first.historyId;
+  tx.batchTargetType = first.historyId ? 'history' : 'current';
+  if (parts.length > 1) tx.batchParts = parts;
+  else delete tx.batchParts;
+}
+
+function linkPaymentSlices(tx, student, slices, active) {
+  for (const info of slices) {
+    syncPaymentLinkAcrossBatches({
+      oldStu: active ? null : student, oldBatchInfo: active ? null : info,
+      newStu: active ? student : null, newBatchInfo: active ? info : null,
+      amountVnd: info.amount, isActiveIncome: active, itemId: tx.id,
+      dateStr: tx.date, receiptUrl: tx.receiptUrl
+    });
+  }
+}
+
+function allocateTransfer(tx, student, parts, previous, previousStudent) {
+  const original = { ...tx };
+  if (previousStudent) {
+    const removed = previous.filter(p => previousStudent.id !== student.id ||
+      !parts.some(part => part.historyId === p.historyId));
+    linkPaymentSlices(tx, previousStudent, removed, false);
+  }
+  Object.assign(tx, { studentRecordId: student.id, studentCode: student.studentCode,
+    studentName: student.fullName, className: student.className });
+  assignBatchParts(tx, parts);
+  recordEditedTransactionOverride(appState, original, tx);
+  linkPaymentSlices(tx, student, paymentSlices(tx), true);
+}
+
+function collectedFee(student) {
+  const fee = Number(student.tuitionFee) || 0;
+  return student.splitPaid || (student.status === 'Đã hoàn thành' ? fee : 0);
+}
+
+function missingFees(students) {
+  return students.reduce((sum, s) => sum + Math.max(0, (Number(s.tuitionFee) || 0) - collectedFee(s)), 0);
+}
+
+function outstandingFee(student) {
+  const fee = normalizeStoredVnd(student.tuitionFee);
+  return student.splitPaid && student.status !== 'Đã hoàn thành' ? Math.max(0, fee - student.splitPaid) : fee;
+}
+
+// Cộng cả những lần đóng bổ sung, chỉ đánh dấu hoàn thành khi đủ học phí của chính đợt đó.
+function refreshSplitCredits(state) {
+  const txs = state.transactions || [];
+  const active = t => t.type === 'Thu' && !isSimulatedBankTestItem(t) && !isTransactionExcludedFromSystem(t, state);
+  const targets = new Map();
+  const codes = new Set();
+  const ids = new Set();
+  const history = readCachedJsonSetting(state, 'classHistoryJson', []);
+  const byId = new Map(history.map(h => [h.id, h]));
+
+  // Dùng đúng bản ghi học sinh của đợt đã lưu, kể cả khi mã nội bộ đã thay đổi.
+  function targetFor(student, historyId) {
+    if (!historyId) return student;
+    return findStudentInHistorySnapshot(byId.get(historyId), student);
+  }
+  function track(student) {
+    if (!student) return;
+    if (student.studentCode) codes.add(student.studentCode);
+    if (student.id) ids.add(student.id);
+    if (!targets.has(student)) targets.set(student, []);
+  }
+  function credit(student, tx, amount) {
+    targets.get(student)?.push({ id: tx.id, date: tx.date || tx.sepayReceivedAt || '', amount });
+  }
+  // Khi gỡ phần tách cuối cùng, vẫn phải đối chiếu các phiếu thu khác của đợt cũ.
+  for (const hist of history) {
+    for (const st of hist.studentsSnapshot || []) {
+      if (st.splitPaid || st.splitReceipts) track(st);
+    }
+  }
+  for (const tx of txs) {
+    if (!tx.batchParts || !active(tx)) continue;
+    for (const p of paymentSlices(tx, state)) {
+      const student = p.matchedStu || { ...tx, id: tx.studentRecordId };
+      const target = targetFor(student, p.historyId);
+      track(target);
+      credit(target, tx, p.amount);
+    }
+  }
+  if (targets.size) {
+    for (const tx of txs) {
+      if (tx.batchParts || (!codes.has(tx.studentCode) && !ids.has(tx.studentRecordId)) || !active(tx)) continue;
+      const info = resolveTransactionBatchInfo(tx, state);
+      if (!['current', 'history'].includes(info.targetType)) continue;
+      const student = info.matchedStu || { ...tx, id: tx.studentRecordId };
+      credit(targetFor(student, info.historyId), tx, Number(tx.amount));
+    }
+  }
+
+  const pendingStuIds = new Set();
+  const pendingStuCodes = new Set();
+  for (const rq of state.paymentRequests || []) {
+    if (!rq || rq.status !== 'Chờ duyệt' || isSimulatedBankTestItem(rq) || rq.isOlderThanCutoff) continue;
+    if (rq.studentRecordId) pendingStuIds.add(rq.studentRecordId);
+    const rqCode = String(rq.studentCode || '').trim().toUpperCase();
+    if (rqCode) pendingStuCodes.add(rqCode);
+  }
+
+  function update(st, archived) {
+    const receipts = targets.get(st) || [];
+    const amount = receipts.reduce((sum, r) => sum + r.amount, 0);
+    if (!amount) {
+      if (st.splitPaid == null && !st.splitReceipts) return false;
+      delete st.splitPaid;
+      delete st.splitReceipts;
+      return true;
+    }
+    const paid = amount >= Number(st.tuitionFee) || st._prevManualPaid;
+    const hasPendingReq = !archived && st.status === 'Chờ duyệt' && (
+      (st.id && pendingStuIds.has(st.id)) ||
+      (st.studentCode && pendingStuCodes.has(String(st.studentCode).trim().toUpperCase()))
+    );
+    const status = paid ? 'Đã hoàn thành' : hasPendingReq ? 'Chờ duyệt' : 'Chưa đóng';
+    const changed = st.splitPaid !== amount || st.status !== status;
+    st.splitPaid = amount;
+    st.status = status;
+    if (!paid) st.completedAt = st.paidAt = '';
+    if (!archived) return changed;
+
+    // Ghi từng phần vào lịch sử, thay cho ghi chú tự động chỉ chứa lần thu gần nhất.
+    receipts.sort(sortTransactionsNewestFirst);
+    const note = String(st.note || '').replace(/(?:\s*•\s*)?Đã nhận CK:\s*\+[\d.,\s]+₫\s*\([^)]*\)/gi, '').trim();
+    const paidDate = paid ? receipts[0].date.slice(0, 10) : '';
+    if (!changed && note === st.note && st.paidAt === paidDate &&
+        JSON.stringify(st.splitReceipts) === JSON.stringify(receipts)) return false;
+    st.splitReceipts = receipts;
+    st.note = note;
+    st.completedAt = st.paidAt = paidDate;
+    return true;
+  }
+  (state.students || []).forEach(st => update(st, false));
+  let changed = false;
+  for (const hist of history) {
+    let dirty = false;
+    for (const st of hist.studentsSnapshot || []) {
+      if (update(st, true)) dirty = true;
+    }
+    if (dirty) {
+      recalcHistoryRecordTotals(hist);
+      changed = true;
+    }
+  }
+  if (changed) state.settings.classHistoryJson = JSON.stringify(history);
+  return changed;
+}
+
+function splitAmount(raw) {
+  const text = raw.trim();
+  if (!text) return 0;
+  if (!/^(?:\d+|\d{1,3}(?:[., ]\d{3})+)$/.test(text)) return NaN;
+  const value = Number(text.replace(/[., ]/g, ''));
+  const amount = /^\d{1,4}$/.test(text) && value < 3000 ? value * 1000 : value;
+  return Number.isSafeInteger(amount) && amount > 0 && amount % 1000 === 0 ? amount : NaN;
+}
+
+function splitTransferButton(item, pending = false) {
+  if (isSimulatedBankTestItem(item) || !(item.amount > 0)) return '';
+  if (!pending && (item.type !== 'Thu' || /tiền mặt/i.test(item.method) || isTransactionExcludedFromSystem(item))) return '';
+  return '<button type="button" class="tc-split-action" onclick="openTransferSplit()">' +
+    '<i data-lucide="split" class="w-4 h-4"></i>' +
+    (item.batchParts ? 'Sửa phân bổ' : 'Tách tiền theo đợt') + '</button>';
+}
+
+function paymentBreakdownHtml(slices) {
+  return slices.map(p => `<div class="tc-split-line">
+    <span>${renderClickableBatchBadgeHtml(p)} ${escapeHtml(p.periodLabel)} · ${p.historyId ? 'Đợt cũ' : 'Hiện tại'}</span>
+    <strong>${formatCurrency(p.amount)}</strong>
+  </div>`).join('');
+}
+
+function openTransferSplit() {
+  const key = _activeDetailTxKey;
+  const pending = key.startsWith('REQ::');
+  const id = pending ? key.slice(5) : key;
+  const findItem = () => (pending ? appState.paymentRequests : appState.transactions).find(t => t.id === id);
+  const item = findItem();
+  if (!item || !splitTransferButton(item, pending) || (pending && item.status !== 'Chờ duyệt')) return;
+  const before = JSON.stringify(item);
+  const total = normalizeStoredVnd(item.amount);
+  const previous = paymentSlices(item);
+  const linked = previous[0].matchedStu;
+  const body = document.getElementById('tx-detail-body');
+  const footer = document.getElementById('tx-detail-footer');
+  document.getElementById('tx-detail-title').textContent = 'Tách tiền theo đợt';
+  body.innerHTML = `
+    <div class="tc-split-editor">
+      <div class="tc-split-heading"><span>Tiền chuyển khoản</span><strong>${formatCurrency(total)}</strong></div>
+      <label>Học sinh
+        <select id="split-student">
+          <option value="">Chọn học sinh để xem các đợt thu</option>
+          ${(appState.students || []).map(s => `<option value="${escapeAttr(s.id)}" ${s.id === linked?.id ? 'selected' : ''}>
+            ${escapeHtml([s.studentCode, s.fullName, s.className].filter(Boolean).join(' · '))}
+          </option>`).join('')}
+        </select>
+      </label>
+      <p>Nhập tiền cho từng đợt, để trống các đợt khác. Ví dụ, 600 hoặc 600.000 đều là 600.000 ₫.</p>
+      <div id="split-rows"></div>
+    </div>`;
+  body.scrollTop = 0;
+  footer.innerHTML = `
+    <div class="tc-split-total" role="status" aria-live="polite"></div>
+    <div class="tc-split-buttons">
+      <button type="button" id="split-cancel">Quay lại</button>
+      <button type="button" id="split-save" disabled></button>
+    </div>`;
+  const select = body.querySelector('#split-student');
+  const rows = body.querySelector('#split-rows');
+  const save = footer.querySelector('#split-save');
+  const summary = footer.querySelector('.tc-split-total');
+  footer.querySelector('#split-cancel').onclick = () => openTransactionDetailModal(key);
+  let options = [];
+  function readParts() {
+    const parts = [];
+    let sum = 0;
+    for (const input of rows.querySelectorAll('input')) {
+      const amount = splitAmount(input.value);
+      const option = options[Number(input.dataset.index)];
+      input.setAttribute('aria-invalid', String(!Number.isFinite(amount)));
+      if (amount === 0) continue;
+      sum += amount;
+      const { historyId, batchLabel, periodLabel } = option;
+      parts.push({ historyId, batchLabel, periodLabel, amount });
+    }
+    const merging = item.batchParts && parts.length === 1;
+    const valid = (parts.length >= 2 || merging) && Number.isSafeInteger(sum) && total === sum;
+    save.disabled = !valid;
+    save.textContent = pending ? 'Duyệt và tách tiền' : merging ? 'Gộp vào một đợt' : 'Lưu phân bổ';
+    summary.classList.toggle('is-error', !Number.isFinite(sum) || sum > total);
+    summary.textContent = !Number.isFinite(sum) ? 'Nhập số tiền dương theo bội số 1.000 ₫.'
+      : sum > total ? 'Vượt ' + formatCurrency(sum - total)
+      : sum < total ? 'Còn lại ' + formatCurrency(total - sum)
+      : !valid ? 'Chọn ít nhất hai đợt.'
+      : 'Đã phân bổ đủ ' + formatCurrency(sum);
+    return valid ? parts : null;
+  }
+  function renderRows() {
+    const student = appState.students.find(s => s.id === select.value);
+    options = student ? getAvailableBatchesForClass(student.className) : [];
+    rows.innerHTML = options.map((o, index) => {
+      const hist = o.historyId && getClassHistoryList().find(h => h.id === o.historyId);
+      const st = hist ? findStudentInHistorySnapshot(hist, student) : student;
+      const assigned = linked === student && previous.find(p => p.historyId === o.historyId);
+      const value = assigned && item.batchParts ? assigned.amount.toLocaleString('vi-VN') : '';
+      const label = o.batchLabel + ' · ' + (o.historyId ? 'Đợt cũ' : 'Hiện tại');
+      const note = !st ? 'Sẽ thêm học sinh vào đợt này' : st.status === 'Đã hoàn thành' && !assigned
+        ? 'Đã đóng' : 'Học phí ' + formatCurrency(st.tuitionFee);
+      return `<div class="tc-split-row">
+        <label for="split-amount-${index}"><b>${escapeHtml(label)}</b>
+          <small>${escapeHtml(o.periodLabel)} · ${escapeHtml(note)}</small></label>
+        <div><input id="split-amount-${index}" data-index="${index}" inputmode="numeric" autocomplete="off"
+          placeholder="0" value="${value}" /><span>₫</span></div>
+        <button type="button" data-fill="${index}" aria-label="Điền số còn lại cho ${escapeAttr(label)}">Còn lại</button>
+      </div>`;
+    }).join('');
+    if (student && options.length < 2 && !item.batchParts) {
+      rows.insertAdjacentHTML('beforeend', '<p>Lớp này chưa có đủ hai đợt thu. Các đợt đã lưu trong Lịch sử sẽ hiện ở đây.</p>');
+    }
+    readParts();
+  }
+  rows.oninput = readParts;
+  rows.onclick = event => {
+    const button = event.target.closest('button[data-fill]');
+    if (!button) return;
+    const inputs = [...rows.querySelectorAll('input')];
+    const input = inputs[Number(button.dataset.fill)];
+    const rest = total - inputs.reduce((sum, el) => sum + (el === input ? 0 : splitAmount(el.value)), 0);
+    if (rest >= 0) input.value = rest ? rest.toLocaleString('vi-VN') : '';
+    readParts();
+  };
+  select.onchange = renderRows;
+  renderRows();
+  save.onclick = () => {
+    const parts = readParts();
+    if (!parts || key !== _activeDetailTxKey) return;
+    const student = appState.students.find(s => s.id === select.value);
+    if (!student || item !== findItem() || JSON.stringify(item) !== before ||
+        JSON.stringify(options) !== JSON.stringify(getAvailableBatchesForClass(student.className))) {
+      showToast('Giao dịch hoặc đợt thu đã thay đổi. Vui lòng mở lại phiếu.', 'warning');
+      return;
+    }
+    save.disabled = true;
+    closeTransactionDetailModal();
+    if (pending) {
+      return handleReviewPaymentRequest(id, 'Đã duyệt', { student, parts, previous, linked });
+    }
+    allocateTransfer(item, student, parts, previous, linked);
+    refreshAllViewsAfterStudentLinkChange();
+    triggerAutoSyncIfNeeded('Đã phân bổ ' + formatCurrency(total) + ' cho ' + parts.length + ' đợt của ' + student.fullName + '.');
+  };
+}
+
 function openTransactionDetailModal(itemKey) {
   const modal = document.getElementById('transaction-detail-modal');
   const headerEl = document.getElementById('tx-detail-header');
@@ -13224,6 +13585,7 @@ function openTransactionDetailModal(itemKey) {
               <span>Đang chờ duyệt</span>
             </span>
           </div>
+          ${splitTransferButton(req, true)}
           <div class="grid grid-cols-2 gap-2 text-xs">
             <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
               <span class="tc-detail-label">Mã yêu cầu</span>
@@ -13499,6 +13861,7 @@ function openTransactionDetailModal(itemKey) {
             }
           </div>
         </div>
+        ${splitTransferButton(tx)}
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
           <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
@@ -13557,6 +13920,7 @@ function openTransactionDetailModal(itemKey) {
 
       <div class="md:col-span-7 space-y-2.5">
         ${
+          tx.batchParts ? paymentBreakdownHtml(paymentSlices(tx)) :
           compact.matchedStu || compact.studentCode || compact.batchInfo?.studentName
             ? (() => {
                 const bInfo = compact.batchInfo || resolveTransactionBatchInfo(tx, appState);
@@ -14966,6 +15330,10 @@ function closeBulkEditTransactionsModal() {
 async function saveBulkEditTransactionsForm(event) {
   event.preventDefault();
   const txIds = Array.from(selectedFinanceItemIds).filter(k => !k.startsWith('REQ::'));
+  if (appState.transactions.some(t => txIds.includes(t.id) && t.batchParts)) {
+    showToast('Hãy bỏ chọn phiếu đã tách hoặc mở từng phiếu để sửa phân bổ.', 'warning');
+    return;
+  }
   if (txIds.length === 0) {
     closeBulkEditTransactionsModal();
     return;
@@ -15077,15 +15445,7 @@ async function handleBulkDeleteTransactions() {
     appState.transactions = (appState.transactions || []).filter(t => !idSet.has(t.id));
     removedMeta.forEach(({ tx, oldBatchInfo }) => {
       if (tx && tx.type === 'Thu' && !isTransactionExcludedFromSystem(tx, appState)) {
-        syncPaymentLinkAcrossBatches({
-          oldStu: oldBatchInfo.matchedStu,
-          oldBatchInfo,
-          newStu: null,
-          newBatchInfo: null,
-          isActiveIncome: false,
-          itemId: tx.id,
-          stateObj: appState
-        });
+        linkPaymentSlices(tx, oldBatchInfo.matchedStu, paymentSlices(tx), false);
       }
     });
   }
@@ -15140,6 +15500,10 @@ function editPaymentRequestRecord(reqId) {
 }
 
 function editTransactionRecord(transId) {
+  if (appState.transactions.find(t => t.id === transId)?.batchParts) {
+    openTransactionDetailModal(transId);
+    return openTransferSplit();
+  }
   const raw = String(transId || '').trim();
   if (raw.startsWith('REQ::')) {
     return editPaymentRequestRecord(raw);
@@ -15925,18 +16289,7 @@ async function toggleTransactionExcludedFromSystem(transId, customTagLabel = '')
   setTransactionExcludedInState(tx, nextExcluded, finalTag, appState);
   recordEditedTransactionOverride(appState, oldTx, tx);
   if (tx.type === 'Thu' && (oldBatchInfo.matchedStu || oldBatchInfo.studentCode)) {
-    syncPaymentLinkAcrossBatches({
-      oldStu: oldBatchInfo.matchedStu,
-      oldBatchInfo,
-      newStu: oldBatchInfo.matchedStu,
-      newBatchInfo: oldBatchInfo,
-      isActiveIncome: !nextExcluded,
-      amountVnd: tx.amount,
-      dateStr: tx.date,
-      receiptUrl: tx.receiptUrl,
-      itemId: tx.id,
-      stateObj: appState
-    });
+    linkPaymentSlices(tx, oldBatchInfo.matchedStu, paymentSlices(tx), !nextExcluded);
   }
 
   refreshAllViewsAfterStudentLinkChange();
@@ -15962,18 +16315,7 @@ async function saveTransactionTagFromDetailModal(transId, forceExcluded = true, 
   setTransactionExcludedInState(tx, Boolean(forceExcluded), rawTag, appState);
   recordEditedTransactionOverride(appState, oldTx, tx);
   if (tx.type === 'Thu' && (oldBatchInfo.matchedStu || oldBatchInfo.studentCode)) {
-    syncPaymentLinkAcrossBatches({
-      oldStu: oldBatchInfo.matchedStu,
-      oldBatchInfo,
-      newStu: oldBatchInfo.matchedStu,
-      newBatchInfo: oldBatchInfo,
-      isActiveIncome: !forceExcluded,
-      amountVnd: tx.amount,
-      dateStr: tx.date,
-      receiptUrl: tx.receiptUrl,
-      itemId: tx.id,
-      stateObj: appState
-    });
+    linkPaymentSlices(tx, oldBatchInfo.matchedStu, paymentSlices(tx), !forceExcluded);
   }
 
   refreshAllViewsAfterStudentLinkChange();
@@ -16005,18 +16347,7 @@ async function handleBulkToggleExcludeTransactions(shouldExclude = true) {
     );
     recordEditedTransactionOverride(appState, oldCopy, tx);
     if (tx.type === 'Thu' && (oldBatchInfo.matchedStu || oldBatchInfo.studentCode)) {
-      syncPaymentLinkAcrossBatches({
-        oldStu: oldBatchInfo.matchedStu,
-        oldBatchInfo,
-        newStu: oldBatchInfo.matchedStu,
-        newBatchInfo: oldBatchInfo,
-        isActiveIncome: !shouldExclude,
-        amountVnd: tx.amount,
-        dateStr: tx.date,
-        receiptUrl: tx.receiptUrl,
-        itemId: tx.id,
-        stateObj: appState
-      });
+      linkPaymentSlices(tx, oldBatchInfo.matchedStu, paymentSlices(tx), !shouldExclude);
     }
     count++;
   });
@@ -16092,15 +16423,7 @@ async function deleteTransactionRecord(transId) {
   selectedFinanceItemIds.delete(transId);
   appState.transactions = appState.transactions.filter(t => t.id !== transId);
   if (targetTx && targetTx.type === 'Thu' && !isTransactionExcludedFromSystem(targetTx, appState) && oldBatchInfo) {
-    syncPaymentLinkAcrossBatches({
-      oldStu: oldBatchInfo.matchedStu,
-      oldBatchInfo,
-      newStu: null,
-      newBatchInfo: null,
-      isActiveIncome: false,
-      itemId: targetTx.id,
-      stateObj: appState
-    });
+    linkPaymentSlices(targetTx, oldBatchInfo.matchedStu, paymentSlices(targetTx), false);
   }
   refreshAllViewsAfterStudentLinkChange();
   triggerAutoSyncIfNeeded('Đã xóa vĩnh viễn giao dịch khỏi Sổ Thu - Chi.');
@@ -17450,6 +17773,7 @@ function reconcileSepaySheetTransactions(state, rawClassSheets) {
     state.settings._sepaySheetConnected = sepaySheetFound;
   }
   if (reconciledAny) {
+    if (typeof refreshSplitCredits === 'function') refreshSplitCredits(state);
     state._sepayAutoReconciled = true;
   }
   return state;
@@ -17930,6 +18254,9 @@ function ingestNewSepayOnlyFromServerData(serverData) {
   const newPendingReqs = appState.paymentRequests.filter(
     r => r && r.id && r.status === 'Chờ duyệt' && !prevPendingReqIds.has(String(r.id).trim())
   );
+  if ((changed || newTxs.length > 0) && typeof refreshSplitCredits === 'function') {
+    refreshSplitCredits(appState);
+  }
   const newlyPaid = appState.students.filter(
     s => s && s.status === 'Đã hoàn thành' && !prevPaidStudentKeys.has(String(s.id || s.studentCode || ''))
   );
@@ -17994,8 +18321,7 @@ function exportTransactionsCSV() {
     'Phương Thức',
     'Người Tạo'
   ];
-  const rows = (appState.transactions || []).map(t => {
-    const bInfo = resolveTransactionBatchInfo(t, appState);
+  const rows = (appState.transactions || []).flatMap(t => paymentSlices(t).map(bInfo => {
     const stuClassText = bInfo.studentName
       ? `${bInfo.studentName}${bInfo.className ? ` (${bInfo.className})` : ''}`
       : bInfo.className || '';
@@ -18010,12 +18336,12 @@ function exportTransactionsCSV() {
       batchText,
       stuClassText,
       bInfo.studentCode || t.studentCode || '',
-      t.amount,
+      bInfo.amount,
       t.description,
       t.method,
       t.createdBy
     ];
-  });
+  }));
   downloadCsvFile('So_Thu_Chi_Lop_Hoc.csv', headers, rows);
 }
 
@@ -19036,8 +19362,8 @@ function renderAdminClassbook() {
   const paidRate = totalCount > 0 ? ((paidCount / totalCount) * 100).toFixed(1).replace('.', ',') + '%' : '0%';
 
   const totalExpected = classStudents.reduce((sum, s) => sum + (Number(s.tuitionFee) || 0), 0);
-  const totalCollected = paidStudents.reduce((sum, s) => sum + (Number(s.tuitionFee) || 0), 0);
-  const totalMissing = Math.max(0, totalExpected - totalCollected);
+  const totalCollected = classStudents.reduce((sum, s) => sum + collectedFee(s), 0);
+  const totalMissing = missingFees(classStudents);
 
   // Cập nhật 4 ô KPI lớn
   document.getElementById('cb-kpi-total-students').textContent = totalCount;
@@ -19148,6 +19474,7 @@ function renderAdminClassbook() {
                 <option value="PER_SESSION">⚡ Theo buổi...</option>
                 <option value="CUSTOM">+ Khác...</option>
               </select>
+              ${s.splitPaid && !isPaid ? '<small class="block text-amber-700">Thiếu ' + formatCurrency(outstandingFee(s)) + '</small>' : ''}
               ${
                 stats.feeMode === 'PER_SESSION' && stats.perSessionRate > 0
                   ? `<button type="button" onclick="handleClassbookFeeSelect('${s.id}', 'PER_SESSION')" title="Đang tính học phí theo số buổi dạy của lớp (Bấm để đổi đơn giá/buổi)" class="block ml-auto mt-0.5 px-1 py-0.2 rounded bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-extrabold cursor-pointer whitespace-nowrap">${toShortMoney(
@@ -22274,8 +22601,8 @@ async function confirmRolloverClassBatch(event) {
 
   const totalExpected = classStudents.reduce((s, item) => s + (Number(item.tuitionFee) || 0), 0);
   const paidStudents = classStudents.filter(item => item.status === 'Đã hoàn thành');
-  const totalCollected = paidStudents.reduce((s, item) => s + (Number(item.tuitionFee) || 0), 0);
-  const totalMissing = Math.max(0, totalExpected - totalCollected);
+  const totalCollected = classStudents.reduce((sum, s) => sum + collectedFee(s), 0);
+  const totalMissing = missingFees(classStudents);
   const checkedSessions = countCheckedSessionsInConfig(oldCfg);
   const nowStr = getCurrentDateTimeString();
 
@@ -22475,6 +22802,20 @@ function toggleHistoryBatchDetail(histId) {
   renderAdminHistory();
 }
 
+function historyPaymentNotes(st) {
+  const receipts = st.splitReceipts || [];
+  const links = receipts.map(r => {
+    const date = formatDisplayDateTime(r.date).date || r.date;
+    return `<button type="button" class="block text-left text-indigo-700 dark:text-indigo-300 font-bold hover:underline cursor-pointer"
+      data-receipt-id="${escapeAttr(r.id)}" onclick="openTransactionDetailModal(this.dataset.receiptId)"
+      title="Xem phiếu ${escapeAttr(r.id)}">
+      <span class="whitespace-nowrap">${formatCurrency(r.amount)}</span>
+      <span class="whitespace-nowrap">${escapeHtml(date)} ↗</span>
+    </button>`;
+  });
+  return links.join('') + escapeHtml(st.note || '');
+}
+
 function renderHistoryBatchRowHtml(hist, batchIndexInClass, totalInClass) {
   const isExpanded = expandedHistoryIds.has(hist.id);
   const dateRangeText =
@@ -22487,8 +22828,8 @@ function renderHistoryBatchRowHtml(hist, batchIndexInClass, totalInClass) {
   const paidCount = paidStudents.length;
   const paidRate = totalCount > 0 ? ((paidCount / totalCount) * 100).toFixed(1).replace('.', ',') + '%' : '0%';
   const totalExpected = students.reduce((s, item) => s + (Number(item.tuitionFee) || 0), 0);
-  const totalCollected = paidStudents.reduce((s, item) => s + (Number(item.tuitionFee) || 0), 0);
-  const totalMissing = Math.max(0, totalExpected - totalCollected);
+  const totalCollected = students.reduce((sum, s) => sum + collectedFee(s), 0);
+  const totalMissing = missingFees(students);
 
   if (!isExpanded) {
     return `
@@ -22608,7 +22949,11 @@ function renderHistoryBatchRowHtml(hist, batchIndexInClass, totalInClass) {
               s.parentPhone || '---'
             )}</div>
                 </td>
-                <td class="py-2 px-2.5 text-right font-bold text-slate-800">${formatCurrency(s.tuitionFee)}</td>
+                <td class="py-2 px-2.5 text-right font-bold text-slate-800">
+                  ${formatCurrency(s.tuitionFee)}
+                  ${s.splitPaid ? '<small class="block whitespace-nowrap text-emerald-700">Đã thu ' + formatCurrency(s.splitPaid) + '</small>' : ''}
+                  ${s.splitPaid && !isPaid ? '<small class="block whitespace-nowrap text-amber-700">Thiếu ' + formatCurrency(outstandingFee(s)) + '</small>' : ''}
+                </td>
                 <td class="py-2 px-2 text-center">
                   <input
                     type="checkbox"
@@ -22621,9 +22966,9 @@ function renderHistoryBatchRowHtml(hist, batchIndexInClass, totalInClass) {
                 <td class="py-2 px-2 text-center font-bold text-xs ${
                   isPaid ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-50 text-rose-700'
                 }">
-                  ${escapeHtml(s.status)}
+                  ${s.splitPaid && !isPaid ? 'Đã đóng một phần' : escapeHtml(s.status)}
                 </td>
-                <td class="py-2 px-2.5 text-xs text-slate-600">${escapeHtml(s.note || '')}</td>
+                <td class="py-2 px-2.5 text-xs text-slate-600">${historyPaymentNotes(s)}</td>
               </tr>
             `;
           })
@@ -23142,6 +23487,10 @@ async function toggleHistoryStudentPaid(histId, studentIdx, isChecked) {
 
   const st = hist.studentsSnapshot[studentIdx];
   const formattedBatch = formatBatchDisplayLabel(hist.batchLabel);
+  if (st.splitPaid) {
+    renderAdminHistory();
+    return showToast('Hãy sửa phân bổ ở Sổ Thu - Chi để thay đổi trạng thái của đợt này.', 'warning');
+  }
   const cleanPeriod = normalizePeriodValue(hist.periodLabel || '');
   const nowStr = getCurrentDateTimeString();
   st.status = isChecked ? 'Đã hoàn thành' : 'Chưa đóng';
@@ -23224,6 +23573,9 @@ async function restoreHistoryBatch(histId) {
   const idx = historyList.findIndex(h => h.id === histId);
   if (idx === -1) return;
   const hist = historyList[idx];
+  if (appState.transactions.some(t => t.className === hist.className && t.batchParts?.some(p => !p.historyId))) {
+    return showToast('Hãy chốt đợt hiện tại trước để giữ các khoản đã tách khi khôi phục.', 'warning');
+  }
 
   if (
     !(await appConfirm(
@@ -23260,6 +23612,12 @@ async function restoreHistoryBatch(histId) {
   let ovChanged = false;
   (appState.transactions || []).forEach(t => {
     if (!t) return;
+    if (t.batchParts?.some(p => p.historyId === hist.id)) {
+      const parts = t.batchParts.map(p => p.historyId === hist.id ? { ...p, historyId: '' } : p);
+      assignBatchParts(t, parts);
+      editedMap[t.id] = { ...editedMap[t.id], batchParts: parts };
+      ovChanged = true;
+    }
     if (t.historyBatchId === hist.id) {
       t.historyBatchId = '';
       t.batchTargetType = 'current';
@@ -23290,6 +23648,9 @@ async function restoreHistoryBatch(histId) {
 }
 
 async function deleteHistoryBatch(histId) {
+  if (appState.transactions.some(t => t.batchParts?.some(p => p.historyId === histId))) {
+    return showToast('Đợt này có khoản đã tách. Hãy phân bổ lại trước khi xóa.', 'warning');
+  }
   const historyList = getClassHistoryList();
   const idx = historyList.findIndex(h => h.id === histId);
   if (idx === -1) return;
