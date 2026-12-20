@@ -58,7 +58,7 @@
     onerror="var s=document.createElement('script');s.src='https://unpkg.com/chart.js';s.async=true;document.head.appendChild(s);"
   ></script>
   <!-- Custom Styles -->
-  <link rel="stylesheet" href="styles.css?v=20261220_v79" />
+  <link rel="stylesheet" href="styles.css?v=20261220_v80" />
 </head>
 <body class="min-h-screen flex flex-col mobile-safe-bottom">
 
@@ -2674,14 +2674,14 @@
           <div class="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 space-y-3">
             <!-- Header + Grouped 1-Row Toolbar -->
             <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
-              <div class="min-w-0">
+              <div class="min-w-0 flex-1">
                 <h3 class="font-bold text-slate-900 text-sm sm:text-base">Sổ Quản Lý Thu - Chi &amp; Giao Dịch Chi Tiết</h3>
                 <p class="text-xs text-slate-500">
-                  Bấm vào dòng chuyển khoản để xem chi tiết, chọn <strong>Tách tiền theo đợt</strong> (đợt hiện tại &amp; đợt cũ), hoặc tích chọn ô vuông để thao tác hàng loạt.
+                  Bấm vào dòng để xem chi tiết, <strong>Tách tiền theo đợt</strong>, hoặc tích chọn thao tác hàng loạt.
                 </p>
               </div>
 
-              <div class="flex flex-wrap items-center gap-1.5">
+              <div class="flex flex-wrap xl:flex-nowrap items-center gap-1.5 shrink-0">
                 <span id="undo-count-badge-finance" class="hidden">0</span>
                 <!-- Nhóm tiện ích trung tính -->
                 <button
@@ -6082,6 +6082,6 @@
   <div id="toast-container" class="fixed bottom-20 inset-x-0 sm:inset-x-auto sm:right-5 mx-auto sm:mx-0 z-50 space-y-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
   <!-- Main Application Logic -->
-  <script src="app.js?v=20261220_v79"></script>
+  <script src="app.js?v=20261220_v80"></script>
 </body>
 </html>
