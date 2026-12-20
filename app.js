@@ -3268,7 +3268,9 @@ const MAX_UNDO_HISTORY = 5;
 appState = isOpenedViaFriendSandboxUrl ? loadSandboxDraftStateFromLocal() : loadStateFromLocal();
 try {
   syncAllTransactionsBatchWithClassbook(appState);
-  refreshSplitCredits(appState);
+  if (refreshSplitCredits(appState)) {
+    safeWriteLocalStorage(isOpenedViaFriendSandboxUrl ? STORAGE_KEYS.SANDBOX_STATE : STORAGE_KEYS.STATE, JSON.stringify(appState));
+  }
 } catch (err) {
   console.warn('Cảnh báo đồng bộ đợt giao dịch lúc khởi động:', err);
 }
@@ -3421,6 +3423,7 @@ function enterSandboxDraftMode(silent = false) {
   }
 
   appState = loadSandboxDraftStateFromLocal();
+  refreshSplitCredits(appState);
   lastCommittedStateJson = JSON.stringify(appState);
   actionUndoStack = [];
   actionRedoStack = [];
@@ -3661,7 +3664,7 @@ function initStandaloneIosLifecycle() {
 
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && window.location?.protocol?.startsWith('http')) {
     navigator.serviceWorker
-      .register('./sw.js?v=20261220_v77', { updateViaCache: 'none' })
+      .register('./sw.js?v=20261220_v78', { updateViaCache: 'none' })
       .then(reg => {
         if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
       })
@@ -12555,7 +12558,7 @@ function applyStudentAssignmentToHistoryBatch(
       excludedTxId,
       stateObj
     );
-    if (hs.status === 'Đã hoàn thành' && !hadOtherTx && !hs._prevManualPaid && !String(hs.note || '').includes('Đã nhận CK:')) {
+    if (hs.status === 'Đã hoàn thành' && !hadOtherTx && !hs.splitPaid && !hs._prevManualPaid && !String(hs.note || '').includes('Đã nhận CK:')) {
       hs._prevManualPaid = true;
       hs._prevNote = hs.note || '';
     }
@@ -12931,51 +12934,81 @@ function refreshSplitCredits(state) {
   const codes = new Set();
   const ids = new Set();
   const history = readCachedJsonSetting(state, 'classHistoryJson', []);
-  const key = (student, historyId) => {
-    const hist = historyId && history.find(h => h.id === historyId);
-    const st = hist ? findStudentInHistorySnapshot(hist, student) || student : student;
-    return JSON.stringify([st.id || st.studentCode, historyId]);
-  };
+  const byId = new Map(history.map(h => [h.id, h]));
+
+  // Dùng đúng bản ghi học sinh của đợt đã lưu, kể cả khi mã nội bộ đã thay đổi.
+  function targetFor(student, historyId) {
+    if (!historyId) return student;
+    return findStudentInHistorySnapshot(byId.get(historyId), student);
+  }
+  function track(student) {
+    if (!student) return;
+    if (student.studentCode) codes.add(student.studentCode);
+    if (student.id) ids.add(student.id);
+    if (!targets.has(student)) targets.set(student, []);
+  }
+  function credit(student, tx, amount) {
+    targets.get(student)?.push({ id: tx.id, date: tx.date || tx.sepayReceivedAt || '', amount });
+  }
+  // Khi gỡ phần tách cuối cùng, vẫn phải đối chiếu các phiếu thu khác của đợt cũ.
+  for (const hist of history) {
+    for (const st of hist.studentsSnapshot || []) {
+      if (st.splitPaid || st.splitReceipts) track(st);
+    }
+  }
   for (const tx of txs) {
     if (!tx.batchParts || !active(tx)) continue;
     for (const p of paymentSlices(tx, state)) {
-      const student = p.matchedStu || tx;
-      if (student.studentCode) codes.add(student.studentCode);
-      if (student.id) ids.add(student.id);
-      const k = key(student, p.historyId);
-      targets.set(k, (targets.get(k) || 0) + p.amount);
+      const student = p.matchedStu || { ...tx, id: tx.studentRecordId };
+      const target = targetFor(student, p.historyId);
+      track(target);
+      credit(target, tx, p.amount);
     }
   }
   if (targets.size) {
     for (const tx of txs) {
       if (tx.batchParts || (!codes.has(tx.studentCode) && !ids.has(tx.studentRecordId)) || !active(tx)) continue;
       const info = resolveTransactionBatchInfo(tx, state);
-      if (!info.matchedStu || !['current', 'history'].includes(info.targetType)) continue;
-      const k = key(info.matchedStu, info.historyId);
-      if (targets.has(k)) targets.set(k, targets.get(k) + Number(tx.amount));
+      if (!['current', 'history'].includes(info.targetType)) continue;
+      const student = info.matchedStu || { ...tx, id: tx.studentRecordId };
+      credit(targetFor(student, info.historyId), tx, Number(tx.amount));
     }
   }
-  function update(st, historyId) {
-    const amount = targets.get(JSON.stringify([st.id || st.studentCode, historyId]));
+
+  function update(st, archived) {
+    const receipts = targets.get(st) || [];
+    const amount = receipts.reduce((sum, r) => sum + r.amount, 0);
     if (!amount) {
-      if (st.splitPaid == null) return false;
+      if (st.splitPaid == null && !st.splitReceipts) return false;
       delete st.splitPaid;
+      delete st.splitReceipts;
       return true;
     }
     const paid = amount >= Number(st.tuitionFee) || st._prevManualPaid;
     const status = paid ? 'Đã hoàn thành' : 'Chưa đóng';
-    if (st.splitPaid === amount && st.status === status) return false;
+    const changed = st.splitPaid !== amount || st.status !== status;
     st.splitPaid = amount;
     st.status = status;
     if (!paid) st.completedAt = st.paidAt = '';
+    if (!archived) return changed;
+
+    // Ghi từng phần vào lịch sử, thay cho ghi chú tự động chỉ chứa lần thu gần nhất.
+    receipts.sort(sortTransactionsNewestFirst);
+    const note = String(st.note || '').replace(/(?:\s*•\s*)?Đã nhận CK:\s*\+[\d.,\s]+₫\s*\([^)]*\)/gi, '').trim();
+    const paidDate = paid ? receipts[0].date.slice(0, 10) : '';
+    if (!changed && note === st.note && st.paidAt === paidDate &&
+        JSON.stringify(st.splitReceipts) === JSON.stringify(receipts)) return false;
+    st.splitReceipts = receipts;
+    st.note = note;
+    st.completedAt = st.paidAt = paidDate;
     return true;
   }
-  (state.students || []).forEach(st => update(st, ''));
+  (state.students || []).forEach(st => update(st, false));
   let changed = false;
   for (const hist of history) {
     let dirty = false;
     for (const st of hist.studentsSnapshot || []) {
-      if (update(st, hist.id)) dirty = true;
+      if (update(st, true)) dirty = true;
     }
     if (dirty) {
       recalcHistoryRecordTotals(hist);
@@ -12983,6 +13016,7 @@ function refreshSplitCredits(state) {
     }
   }
   if (changed) state.settings.classHistoryJson = JSON.stringify(history);
+  return changed;
 }
 
 function splitAmount(raw) {
@@ -22145,6 +22179,20 @@ function toggleHistoryBatchDetail(histId) {
   renderAdminHistory();
 }
 
+function historyPaymentNotes(st) {
+  const receipts = st.splitReceipts || [];
+  const links = receipts.map(r => {
+    const date = formatDisplayDateTime(r.date).date || r.date;
+    return `<button type="button" class="block text-left text-indigo-700 dark:text-indigo-300 font-bold hover:underline cursor-pointer"
+      data-receipt-id="${escapeAttr(r.id)}" onclick="openTransactionDetailModal(this.dataset.receiptId)"
+      title="Xem phiếu ${escapeAttr(r.id)}">
+      <span class="whitespace-nowrap">${formatCurrency(r.amount)}</span>
+      <span class="whitespace-nowrap">${escapeHtml(date)} ↗</span>
+    </button>`;
+  });
+  return links.join('') + escapeHtml(st.note || '');
+}
+
 function renderHistoryBatchRowHtml(hist, batchIndexInClass, totalInClass) {
   const isExpanded = expandedHistoryIds.has(hist.id);
   const dateRangeText =
@@ -22278,7 +22326,11 @@ function renderHistoryBatchRowHtml(hist, batchIndexInClass, totalInClass) {
               s.parentPhone || '---'
             )}</div>
                 </td>
-                <td class="py-2 px-2.5 text-right font-bold text-slate-800">${formatCurrency(s.tuitionFee)}${s.splitPaid && !isPaid ? '<small class="block text-amber-700">Thiếu ' + formatCurrency(outstandingFee(s)) + '</small>' : ''}</td>
+                <td class="py-2 px-2.5 text-right font-bold text-slate-800">
+                  ${formatCurrency(s.tuitionFee)}
+                  ${s.splitPaid ? '<small class="block whitespace-nowrap text-emerald-700">Đã thu ' + formatCurrency(s.splitPaid) + '</small>' : ''}
+                  ${s.splitPaid && !isPaid ? '<small class="block whitespace-nowrap text-amber-700">Thiếu ' + formatCurrency(outstandingFee(s)) + '</small>' : ''}
+                </td>
                 <td class="py-2 px-2 text-center">
                   <input
                     type="checkbox"
@@ -22291,9 +22343,9 @@ function renderHistoryBatchRowHtml(hist, batchIndexInClass, totalInClass) {
                 <td class="py-2 px-2 text-center font-bold text-xs ${
                   isPaid ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-50 text-rose-700'
                 }">
-                  ${escapeHtml(s.status)}
+                  ${s.splitPaid && !isPaid ? 'Đã đóng một phần' : escapeHtml(s.status)}
                 </td>
-                <td class="py-2 px-2.5 text-xs text-slate-600">${escapeHtml(s.note || '')}</td>
+                <td class="py-2 px-2.5 text-xs text-slate-600">${historyPaymentNotes(s)}</td>
               </tr>
             `;
           })
