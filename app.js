@@ -3670,7 +3670,7 @@ function initStandaloneIosLifecycle() {
 
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && window.location?.protocol?.startsWith('http')) {
     navigator.serviceWorker
-      .register('./sw.js?v=20261225_v81', { updateViaCache: 'none' })
+      .register('./sw.js?v=20261225_v82', { updateViaCache: 'none' })
       .then(reg => {
         if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
       })
@@ -7461,7 +7461,9 @@ async function handleReviewPaymentRequest(requestId, decision, split = null) {
         s.id === req.studentRecordId ||
         (s.studentCode && req.studentCode && s.studentCode === req.studentCode) ||
         (reqNameClean && removeVietnameseTones((s.fullName || '').toLowerCase()).trim() === reqNameClean)
-    );
+    ) ||
+    reqBatchInfo.histMatchedStu ||
+    findStudentAcrossCurrentAndHistory(req.studentRecordId || req.studentCode, appState);
 
   let createdTransaction = null;
 
@@ -7556,7 +7558,7 @@ async function handleReviewPaymentRequest(requestId, decision, split = null) {
         txId,
         appState
       );
-    } else if (student && resolvedTargetType === 'current') {
+    } else if (student && !student._isHistoryOnly && resolvedTargetType === 'current') {
       student.status = 'Đã hoàn thành';
       if (req.receiptUrl) student.receiptUrl = req.receiptUrl;
       student.updatedAt = approvalTime;
@@ -10259,6 +10261,194 @@ function resolveTargetBatchForClass(className, batchSpec, stateObj = appState) {
   };
 }
 
+function getAssignableStudentPool(stateObj = appState) {
+  const activeStudents = Array.isArray(stateObj?.students) ? stateObj.students.filter(Boolean) : [];
+  const seenIds = new Set();
+  const seenCodes = new Set();
+  activeStudents.forEach(s => {
+    const idKey = String(s.id || '').trim();
+    const codeKey = String(s.studentCode || '').trim().toUpperCase();
+    if (idKey) seenIds.add(idKey);
+    if (codeKey) seenCodes.add(codeKey);
+  });
+
+  const historyOnly = [];
+  const historyList = readCachedJsonSetting(stateObj, 'classHistoryJson', []);
+  if (Array.isArray(historyList)) {
+    historyList.forEach(h => {
+      if (!h || !Array.isArray(h.studentsSnapshot)) return;
+      const hBatchLabel = formatBatchDisplayLabel(h.batchLabel || 'ĐỢT CŨ');
+      const hPeriodLabel = normalizePeriodValue(h.periodLabel || '');
+      h.studentsSnapshot.forEach((hs, idx) => {
+        if (!hs) return;
+        const idKey = String(hs.id || '').trim();
+        const codeKey = String(hs.studentCode || '').trim().toUpperCase();
+        if (!idKey && !codeKey) return;
+        if ((idKey && seenIds.has(idKey)) || (codeKey && seenCodes.has(codeKey))) return;
+        if (idKey) seenIds.add(idKey);
+        if (codeKey) seenCodes.add(codeKey);
+        historyOnly.push({
+          ...hs,
+          id: idKey || codeKey || `HIST_STU_${h.id}_${idx}`,
+          className: hs.className || h.className || '',
+          _isHistoryOnly: true,
+          _defaultHistoryId: h.id || '',
+          _defaultBatchLabel: hBatchLabel,
+          _defaultPeriodLabel: normalizePeriodValue(hs.period || hPeriodLabel)
+        });
+      });
+    });
+  }
+
+  return [...activeStudents, ...historyOnly];
+}
+
+function findStudentAcrossCurrentAndHistory(studentIdOrCode, stateObj = appState) {
+  const key = String(studentIdOrCode || '').trim();
+  if (!key) return null;
+  const keyUpper = key.toUpperCase();
+  const activeStudents = Array.isArray(stateObj?.students) ? stateObj.students : [];
+  const activeHit = activeStudents.find(
+    s => s && (s.id === key || (s.studentCode && String(s.studentCode).trim().toUpperCase() === keyUpper))
+  );
+  if (activeHit) return activeHit;
+
+  const historyList = readCachedJsonSetting(stateObj, 'classHistoryJson', []);
+  if (Array.isArray(historyList)) {
+    for (let i = 0; i < historyList.length; i++) {
+      const h = historyList[i];
+      if (!h || !Array.isArray(h.studentsSnapshot)) continue;
+      const hs = h.studentsSnapshot.find(
+        s => s && (s.id === key || (s.studentCode && String(s.studentCode).trim().toUpperCase() === keyUpper))
+      );
+      if (hs) {
+        return {
+          ...hs,
+          id: hs.id || hs.studentCode || key,
+          className: hs.className || h.className || '',
+          _isHistoryOnly: true,
+          _defaultHistoryId: h.id || '',
+          _defaultBatchLabel: formatBatchDisplayLabel(h.batchLabel || 'ĐỢT CŨ'),
+          _defaultPeriodLabel: normalizePeriodValue(hs.period || h.periodLabel || '')
+        };
+      }
+    }
+  }
+  return null;
+}
+
+function getAvailableBatchesForStudent(studentOrRef, stateObj = appState) {
+  const ref =
+    typeof studentOrRef === 'string'
+      ? findStudentAcrossCurrentAndHistory(studentOrRef, stateObj)
+      : studentOrRef;
+  if (!ref) return [];
+
+  const refId = String(ref.id || ref.studentRecordId || '').trim();
+  const refCode = String(ref.studentCode || '').trim().toUpperCase();
+  const activeStudents = Array.isArray(stateObj?.students) ? stateObj.students : [];
+  const activeStu =
+    (!ref._isHistoryOnly && activeStudents.includes(ref) ? ref : null) ||
+    activeStudents.find(
+      s => s && ((refId && s.id === refId) || (refCode && String(s.studentCode || '').trim().toUpperCase() === refCode))
+    ) ||
+    null;
+
+  const cls = String(activeStu?.className || ref.className || '').trim();
+  const scheduleMap = readCachedJsonSetting(stateObj, 'classSchedulesJson', {});
+  const historyList = readCachedJsonSetting(stateObj, 'classHistoryJson', []);
+  const items = [];
+  const seenValues = new Set();
+
+  if (activeStu) {
+    const curCfg = findClassScheduleConfig(activeStu.className || cls, scheduleMap, stateObj);
+    if (curCfg) {
+      const curCls = curCfg.className || activeStu.className || cls;
+      const label = formatBatchDisplayLabel(curCfg.batchLabel || 'ĐỢT 1');
+      const val = `CURRENT::${curCls}`;
+      seenValues.add(val);
+      items.push({
+        value: val,
+        targetType: 'current',
+        historyId: '',
+        className: curCls,
+        batchLabel: label,
+        batchKey: normalizeBatchCompareKey(label),
+        periodLabel: normalizePeriodValue(curCfg.periodLabel || activeStu.period || ''),
+        isHistorical: false,
+        inSnapshot: true,
+        studentStatus: activeStu.status || 'Chưa đóng',
+        studentFee: normalizeStoredVnd(activeStu.tuitionFee) || 600000,
+        splitPaid: Number(activeStu.splitPaid) || 0
+      });
+    }
+  }
+
+  const lookupRef = activeStu || ref;
+  if (Array.isArray(historyList)) {
+    historyList.forEach(h => {
+      if (!h || !h.id) return;
+      const snapStu = findStudentInHistorySnapshot(h, lookupRef);
+      const sameClass = Boolean(cls && String(h.className || '').trim().toLowerCase() === cls.toLowerCase());
+      if (!snapStu && !sameClass) return;
+      const val = `HIST::${h.id}`;
+      if (seenValues.has(val)) return;
+      seenValues.add(val);
+      const label = formatBatchDisplayLabel(h.batchLabel || 'ĐỢT CŨ');
+      items.push({
+        value: val,
+        targetType: 'history',
+        historyId: h.id,
+        className: h.className || cls,
+        batchLabel: label,
+        batchKey: normalizeBatchCompareKey(label),
+        periodLabel: normalizePeriodValue(h.periodLabel || ''),
+        isHistorical: true,
+        inSnapshot: Boolean(snapStu),
+        studentStatus: snapStu ? snapStu.status || 'Chưa đóng' : '',
+        studentFee: snapStu
+          ? normalizeStoredVnd(snapStu.tuitionFee) || 600000
+          : normalizeStoredVnd(ref.tuitionFee) || 600000,
+        splitPaid: snapStu ? Number(snapStu.splitPaid) || 0 : 0
+      });
+    });
+  }
+
+  return items;
+}
+
+function resolveBatchForStudent(studentOrRef, batchSpec, stateObj = appState) {
+  const ref =
+    typeof studentOrRef === 'string'
+      ? findStudentAcrossCurrentAndHistory(studentOrRef, stateObj)
+      : studentOrRef;
+  const cls = String(ref?.className || '').trim();
+  const rawStr = typeof batchSpec === 'string' ? batchSpec.trim() : '';
+  if (rawStr.startsWith('HIST::')) {
+    return resolveTargetBatchForClass(cls, rawStr, stateObj);
+  }
+  if (ref) {
+    const options = getAvailableBatchesForStudent(ref, stateObj);
+    if (rawStr === 'CURRENT' || rawStr.startsWith('CURRENT::')) {
+      const curOpt = options.find(o => o.targetType === 'current');
+      if (curOpt) return { ...curOpt };
+      const firstHist = options.find(o => o.targetType === 'history');
+      if (firstHist) return { ...firstHist };
+    } else if (rawStr && !rawStr.startsWith('CUSTOM::')) {
+      const bKey = normalizeBatchCompareKey(formatBatchDisplayLabel(rawStr));
+      if (bKey) {
+        const curMatch = options.find(o => o.targetType === 'current' && o.batchKey === bKey);
+        if (curMatch) return { ...curMatch };
+        const snapHistMatch = options.find(o => o.targetType === 'history' && o.inSnapshot && o.batchKey === bKey);
+        if (snapHistMatch) return { ...snapHistMatch };
+        const anyHistMatch = options.find(o => o.targetType === 'history' && o.batchKey === bKey);
+        if (anyHistMatch) return { ...anyHistMatch };
+      }
+    }
+  }
+  return resolveTargetBatchForClass(cls, batchSpec, stateObj);
+}
+
 function findClassScheduleConfig(className, scheduleMap = {}, stateObj = appState) {
   const cls = String(className || '').trim();
   if (!cls) return null;
@@ -10726,6 +10916,7 @@ function resolveTransactionBatchInfo(item, stateObj = appState) {
     periodLabel: '',
     className: '',
     matchedStu: null,
+    histMatchedStu: null,
     studentCode: '',
     studentName: '',
     isHistorical: false,
@@ -10752,19 +10943,26 @@ function resolveTransactionBatchInfo(item, stateObj = appState) {
       return Boolean(stuCode && String(s.studentCode || '').trim().toUpperCase() === stuCode);
     }) || null;
 
+  let histMatchedStu = null;
   if (!matchedStu && item.type !== 'Chi' && (item.studentCode || item.studentName)) {
-    matchedStu = resolveStudentFromModalInput(
+    const resolvedStu = resolveStudentFromModalInput(
       item.studentCode || item.studentName,
       stuRecId,
       stateObj
     );
-    if (matchedStu && matchedStu.studentCode) {
-      stuCode = String(matchedStu.studentCode).trim().toUpperCase();
+    if (resolvedStu) {
+      if (resolvedStu._isHistoryOnly) {
+        histMatchedStu = resolvedStu;
+      } else {
+        matchedStu = resolvedStu;
+      }
+      if (resolvedStu.studentCode) {
+        stuCode = String(resolvedStu.studentCode).trim().toUpperCase();
+      }
     }
   }
 
-  let histMatchedStu = null;
-  if (!matchedStu && (stuCode || stuRecId) && Array.isArray(historyList)) {
+  if (!matchedStu && !histMatchedStu && (stuCode || stuRecId) && Array.isArray(historyList)) {
     for (let i = 0; i < historyList.length; i++) {
       const h = historyList[i];
       const found = (h?.studentsSnapshot || []).find(hs => {
@@ -10773,7 +10971,12 @@ function resolveTransactionBatchInfo(item, stateObj = appState) {
         return Boolean(stuCode && String(hs.studentCode || '').trim().toUpperCase() === stuCode);
       });
       if (found) {
-        histMatchedStu = { ...found, className: found.className || h.className || '' };
+        histMatchedStu = {
+          ...found,
+          className: found.className || h.className || '',
+          _isHistoryOnly: true,
+          _defaultHistoryId: h.id || ''
+        };
         break;
       }
     }
@@ -10784,11 +10987,24 @@ function resolveTransactionBatchInfo(item, stateObj = appState) {
   const className = String(matchedStu?.className || item.className || histMatchedStu?.className || '').trim();
 
   const curCfg = findClassScheduleConfig(className, scheduleMap, stateObj);
-  const classHistories = className
-    ? (Array.isArray(historyList)
-        ? historyList.filter(h => h && String(h.className || '').trim().toLowerCase() === className.toLowerCase())
-        : [])
+  const stuLookupRef = matchedStu || histMatchedStu || (stuRecId || resolvedStuCode ? { id: stuRecId, studentCode: resolvedStuCode } : null);
+  const classHistories = Array.isArray(historyList)
+    ? historyList.filter(h => {
+        if (!h) return false;
+        if (className && String(h.className || '').trim().toLowerCase() === className.toLowerCase()) return true;
+        if (stuLookupRef && (stuRecId || resolvedStuCode)) {
+          return (h.studentsSnapshot || []).some(
+            hs =>
+              hs &&
+              ((stuRecId && hs.id === stuRecId) ||
+                (resolvedStuCode && String(hs.studentCode || '').trim().toUpperCase() === resolvedStuCode))
+          );
+        }
+        return false;
+      })
     : [];
+
+  const withStu = obj => ({ ...obj, matchedStu, histMatchedStu });
 
   const cleanPeriod = val => {
     const raw = String(val || '').trim();
@@ -10816,33 +11032,31 @@ function resolveTransactionBatchInfo(item, stateObj = appState) {
   if (explicitHistId && Array.isArray(historyList)) {
     const exactHist = historyList.find(h => h && h.id === explicitHistId);
     if (exactHist) {
-      return {
+      return withStu({
         batchLabel: formatBatchDisplayLabel(exactHist.batchLabel),
         periodLabel: cleanPeriod(exactHist.periodLabel) || descPeriod || curPeriodClean,
         className: exactHist.className || className,
-        matchedStu,
         studentCode: resolvedStuCode,
         studentName,
         isHistorical: true,
         targetType: 'history',
         historyId: exactHist.id
-      };
+      });
     }
   }
 
   // 1B. Ưu tiên tuyệt đối đợt Hiện tại khi người dùng đã trỏ trực tiếp về Lớp học
   if (explicitTargetType === 'current' && curCfg?.batchLabel) {
-    return {
+    return withStu({
       batchLabel: formatBatchDisplayLabel(curCfg.batchLabel),
       periodLabel: curPeriodClean || descPeriod,
       className: curCfg.className || className,
-      matchedStu,
       studentCode: resolvedStuCode,
       studentName,
       isHistorical: false,
       targetType: 'current',
       historyId: ''
-    };
+    });
   }
 
   // 1C. Ưu tiên nhãn đợt người dùng tự chỉnh sửa (không bao giờ tự ý ép ngược về đợt hiện tại)
@@ -10850,44 +11064,41 @@ function resolveTransactionBatchInfo(item, stateObj = appState) {
     const overKey = normalizeBatchCompareKey(overrideBatch);
     const curKey = normalizeBatchCompareKey(curCfg?.batchLabel);
     if (curCfg?.batchLabel && overKey === curKey) {
-      return {
+      return withStu({
         batchLabel: formatBatchDisplayLabel(curCfg.batchLabel),
         periodLabel: curPeriodClean || descPeriod,
         className: curCfg.className || className,
-        matchedStu,
         studentCode: resolvedStuCode,
         studentName,
         isHistorical: false,
         targetType: 'current',
         historyId: ''
-      };
+      });
     }
     const matchedHist = classHistories.find(h => normalizeBatchCompareKey(h.batchLabel) === overKey);
     if (matchedHist) {
-      return {
+      return withStu({
         batchLabel: formatBatchDisplayLabel(matchedHist.batchLabel),
         periodLabel: cleanPeriod(matchedHist.periodLabel) || descPeriod || curPeriodClean,
         className: matchedHist.className || className,
-        matchedStu,
         studentCode: resolvedStuCode,
         studentName,
         isHistorical: true,
         targetType: 'history',
         historyId: matchedHist.id
-      };
+      });
     }
     const formattedOverride = formatBatchDisplayLabel(overrideBatch);
-    return {
+    return withStu({
       batchLabel: formattedOverride,
       periodLabel: cleanPeriod(editedEntry?.period || '') || descPeriod || curPeriodClean,
       className: curCfg?.className || className,
-      matchedStu,
       studentCode: resolvedStuCode,
       studentName,
       isHistorical: curCfg?.batchLabel ? isBatchNumberLower(formattedOverride, curCfg.batchLabel) : false,
       targetType: 'custom',
       historyId: ''
-    };
+    });
   }
 
   // 1D. Giao dịch/yêu cầu có item.batchLabel được gắn rõ ràng sang custom/history
@@ -10895,30 +11106,28 @@ function resolveTransactionBatchInfo(item, stateObj = appState) {
     const bKey = normalizeBatchCompareKey(item.batchLabel);
     const matchedHist = classHistories.find(h => normalizeBatchCompareKey(h.batchLabel) === bKey);
     if (matchedHist) {
-      return {
+      return withStu({
         batchLabel: formatBatchDisplayLabel(matchedHist.batchLabel),
         periodLabel: cleanPeriod(matchedHist.periodLabel) || descPeriod || curPeriodClean,
         className: matchedHist.className || className,
-        matchedStu,
         studentCode: resolvedStuCode,
         studentName,
         isHistorical: true,
         targetType: 'history',
         historyId: matchedHist.id
-      };
+      });
     }
     const formattedExplicit = formatBatchDisplayLabel(item.batchLabel);
-    return {
+    return withStu({
       batchLabel: formattedExplicit,
       periodLabel: descPeriod || curPeriodClean,
       className: curCfg?.className || className,
-      matchedStu,
       studentCode: resolvedStuCode,
       studentName,
       isHistorical: curCfg?.batchLabel ? isBatchNumberLower(formattedExplicit, curCfg.batchLabel) : false,
       targetType: 'custom',
       historyId: ''
-    };
+    });
   }
 
   // 2. Kiểm tra giao dịch diễn ra trước thời điểm chuyển sang đợt mới (rolledOverAt)
@@ -10965,17 +11174,16 @@ function resolveTransactionBatchInfo(item, stateObj = appState) {
         (itemBatchKey && classHistories.find(h => normalizeBatchCompareKey(h.batchLabel) === itemBatchKey)) ||
         (descPeriod && classHistories.find(h => h.periodLabel && normPeriod(h.periodLabel) === normPeriod(descPeriod))) ||
         classHistories[0];
-      return {
+      return withStu({
         batchLabel: formatBatchDisplayLabel(histMatch.batchLabel),
         periodLabel: cleanPeriod(histMatch.periodLabel) || descPeriod,
         className: histMatch.className || className,
-        matchedStu,
         studentCode: resolvedStuCode,
         studentName,
         isHistorical: true,
         targetType: 'history',
         historyId: histMatch.id
-      };
+      });
     }
   }
 
@@ -10992,119 +11200,126 @@ function resolveTransactionBatchInfo(item, stateObj = appState) {
     const bKey = normalizeBatchCompareKey(storedOrTextBatch);
     const curKey = normalizeBatchCompareKey(curCfg?.batchLabel);
     if (curCfg?.batchLabel && bKey === curKey) {
-      return {
+      return withStu({
         batchLabel: formatBatchDisplayLabel(curCfg.batchLabel),
         periodLabel: curPeriodClean || descPeriod,
         className: curCfg.className || className,
-        matchedStu,
         studentCode: resolvedStuCode,
         studentName,
         isHistorical: false,
         targetType: 'current',
         historyId: ''
-      };
+      });
     }
     const matchedHist = classHistories.find(h => normalizeBatchCompareKey(h.batchLabel) === bKey);
     if (matchedHist) {
-      return {
+      return withStu({
         batchLabel: formatBatchDisplayLabel(matchedHist.batchLabel),
         periodLabel: cleanPeriod(matchedHist.periodLabel) || descPeriod,
         className: matchedHist.className || className,
-        matchedStu,
         studentCode: resolvedStuCode,
         studentName,
         isHistorical: true,
         targetType: 'history',
         historyId: matchedHist.id
-      };
+      });
     }
     if (hasStoredBatch) {
       const formattedStored = formatBatchDisplayLabel(storedOrTextBatch);
-      return {
+      return withStu({
         batchLabel: formattedStored,
         periodLabel: descPeriod || curPeriodClean,
         className: curCfg?.className || className,
-        matchedStu,
         studentCode: resolvedStuCode,
         studentName,
         isHistorical: curCfg?.batchLabel ? isBatchNumberLower(formattedStored, curCfg.batchLabel) : false,
         targetType: 'custom',
         historyId: ''
-      };
+      });
     }
-    return {
+    return withStu({
       batchLabel: curCfg?.batchLabel
         ? formatBatchDisplayLabel(curCfg.batchLabel)
         : formatBatchDisplayLabel(storedOrTextBatch),
       periodLabel: curPeriodClean || descPeriod,
       className: curCfg?.className || className,
-      matchedStu,
       studentCode: resolvedStuCode,
       studentName,
       isHistorical: false,
       targetType: curCfg?.batchLabel ? 'current' : 'custom',
       historyId: ''
-    };
+    });
   }
 
   // 4. Đối chiếu theo kỳ học (Tháng ...)
   if (descPeriod) {
     const nDesc = normPeriod(descPeriod);
     if (curPeriodClean && normPeriod(curPeriodClean) === nDesc && curCfg?.batchLabel) {
-      return {
+      return withStu({
         batchLabel: formatBatchDisplayLabel(curCfg.batchLabel),
         periodLabel: curPeriodClean,
         className: curCfg.className || className,
-        matchedStu,
         studentCode: resolvedStuCode,
         studentName,
         isHistorical: false,
         targetType: 'current',
         historyId: ''
-      };
+      });
     }
     const histByPeriod = classHistories.find(h => h.periodLabel && normPeriod(h.periodLabel) === nDesc);
     if (histByPeriod) {
-      return {
+      return withStu({
         batchLabel: formatBatchDisplayLabel(histByPeriod.batchLabel),
         periodLabel: cleanPeriod(histByPeriod.periodLabel),
         className: histByPeriod.className || className,
-        matchedStu,
         studentCode: resolvedStuCode,
         studentName,
         isHistorical: true,
         targetType: 'history',
         historyId: histByPeriod.id
-      };
+      });
     }
   }
 
-  // 5. Mặc định về đợt hiện tại của lớp
-  if (curCfg?.batchLabel && (matchedStu || resolvedStuCode || className)) {
-    return {
+  // 5. Mặc định về đợt hiện tại của lớp (hoặc đợt lịch sử gần nhất nếu HS chỉ có trong Lịch sử cũ)
+  if (curCfg?.batchLabel && (matchedStu || (!histMatchedStu && (resolvedStuCode || className)))) {
+    return withStu({
       batchLabel: formatBatchDisplayLabel(curCfg.batchLabel),
       periodLabel: curPeriodClean || descPeriod,
       className: curCfg.className || className,
-      matchedStu,
       studentCode: resolvedStuCode,
       studentName,
       isHistorical: false,
       targetType: 'current',
       historyId: ''
-    };
+    });
+  }
+  if (histMatchedStu && classHistories.length > 0) {
+    const fallbackHist =
+      (histMatchedStu._defaultHistoryId && classHistories.find(h => h.id === histMatchedStu._defaultHistoryId)) ||
+      classHistories[0];
+    return withStu({
+      batchLabel: formatBatchDisplayLabel(fallbackHist.batchLabel),
+      periodLabel: cleanPeriod(fallbackHist.periodLabel) || descPeriod,
+      className: fallbackHist.className || className,
+      studentCode: resolvedStuCode,
+      studentName,
+      isHistorical: true,
+      targetType: 'history',
+      historyId: fallbackHist.id
+    });
   }
 
-  return {
+  return withStu({
     batchLabel: '',
     periodLabel: curPeriodClean || descPeriod,
     className,
-    matchedStu,
     studentCode: resolvedStuCode,
     studentName,
     isHistorical: false,
     targetType: 'none',
     historyId: ''
-  };
+  });
 }
 
 function renderClickableBatchBadgeHtml(batchInfo, extraClass = '') {
@@ -13034,7 +13249,7 @@ function syncPaymentLinkAcrossBatches({
   if (changedLink && oldStuRef && oldBatchInfo) {
     if (oldBatchInfo.targetType === 'history' && oldBatchInfo.historyId) {
       revertStudentInHistoryBatchIfUnlinked(oldBatchInfo.historyId, oldStuRef, itemId, stateObj);
-    } else if (oldBatchInfo.targetType === 'current' && oldStu) {
+    } else if (oldBatchInfo.targetType === 'current' && oldStu && !oldStu._isHistoryOnly) {
       revertStudentTuitionStatusIfUnlinked(oldStu, itemId);
     }
   }
@@ -13050,15 +13265,22 @@ function syncPaymentLinkAcrossBatches({
         itemId,
         stateObj
       );
-    } else if (newBatchInfo.targetType === 'current' && newStu) {
+    } else if (newBatchInfo.targetType === 'current' && newStu && !newStu._isHistoryOnly) {
       applyStudentAssignmentToClassbook(newStu, amountVnd, dateStr, receiptUrl);
     }
   }
 }
 
 function renderDetailModalBatchControlHtml(itemKey, batchInfo) {
-  const cls = String(batchInfo?.className || batchInfo?.matchedStu?.className || '').trim();
-  const batches = cls ? getAvailableBatchesForClass(cls, appState) : [];
+  const stuRef = batchInfo?.matchedStu || batchInfo?.histMatchedStu || null;
+  const cls = String(batchInfo?.className || stuRef?.className || '').trim();
+  const batches = stuRef
+    ? getAvailableBatchesForStudent(stuRef, appState)
+    : batchInfo?.studentCode
+    ? getAvailableBatchesForStudent({ studentCode: batchInfo.studentCode, className: cls }, appState)
+    : cls
+    ? getAvailableBatchesForClass(cls, appState)
+    : [];
   const curVal =
     batchInfo?.targetType === 'history' && batchInfo?.historyId
       ? `HIST::${batchInfo.historyId}`
@@ -13072,7 +13294,8 @@ function renderDetailModalBatchControlHtml(itemKey, batchInfo) {
   batches.forEach(b => {
     const selected = b.value === curVal ? 'selected' : '';
     const suffix = b.targetType === 'history' ? 'Lịch sử cũ' : 'Lớp học hiện tại';
-    const text = `${b.batchLabel}${b.periodLabel ? ` • ${formatShortPeriodLabel(b.periodLabel)}` : ''} (${suffix})`;
+    const clsTag = b.className && cls && b.className.toLowerCase() !== cls.toLowerCase() ? ` • Lớp ${b.className}` : '';
+    const text = `${b.batchLabel}${b.periodLabel ? ` • ${formatShortPeriodLabel(b.periodLabel)}` : ''}${clsTag} (${suffix})`;
     optionsHtml.push(`<option value="${escapeAttr(b.value)}" ${selected}>${escapeHtml(text)}</option>`);
   });
   if (curVal && curVal.startsWith('CUSTOM::')) {
@@ -13140,13 +13363,15 @@ function setTransactionItemBatch(itemKey, batchSpec) {
   const oldBatchInfo = resolveTransactionBatchInfo(item, appState);
   const stu =
     oldBatchInfo.matchedStu ||
+    oldBatchInfo.histMatchedStu ||
+    findStudentAcrossCurrentAndHistory(item.studentRecordId || item.studentCode || oldBatchInfo.studentCode, appState) ||
     resolveStudentFromModalInput(
       item.studentCode || item.studentName || oldBatchInfo.studentCode || oldBatchInfo.studentName,
       item.studentRecordId,
       appState
     );
   const cls = String(stu?.className || oldBatchInfo.className || item.className || '').trim();
-  const target = resolveTargetBatchForClass(cls, batchSpec, appState);
+  const target = stu ? resolveBatchForStudent(stu, batchSpec, appState) : resolveTargetBatchForClass(cls, batchSpec, appState);
   if (!target.batchLabel) return;
 
   item.batchLabel = target.batchLabel;
@@ -13159,7 +13384,9 @@ function setTransactionItemBatch(itemKey, batchSpec) {
     item.studentRecordId = stu.id;
     item.studentCode = stu.studentCode || item.studentCode;
     item.studentName = stu.fullName || item.studentName;
-    item.className = stu.className || cls;
+    item.className = target.className || stu.className || cls;
+  } else if (target.className) {
+    item.className = target.className;
   }
 
   // Cập nhật câu mô tả mặc định nếu là phiếu Thu học phí tự động
@@ -13240,7 +13467,8 @@ function adjustTransactionItemBatch(itemKey, delta = 1) {
 function paymentSlices(tx, state = appState) {
   const base = resolveTransactionBatchInfo(tx, state);
   if (!tx.batchParts?.length) return [{ ...base, amount: Number(tx.amount) }];
-  const options = getAvailableBatchesForClass(tx.className || base.className, state);
+  const stuRef = base.matchedStu || base.histMatchedStu || { id: tx.studentRecordId, studentCode: tx.studentCode, className: tx.className || base.className };
+  const options = getAvailableBatchesForStudent(stuRef, state);
   return tx.batchParts.map(part => {
     const option = options.find(o => o.historyId === part.historyId);
     return { ...base, ...part, ...option, isHistorical: Boolean(part.historyId),
@@ -13437,7 +13665,11 @@ function openTransferSplit() {
   const before = JSON.stringify(item);
   const total = normalizeStoredVnd(item.amount);
   const previous = paymentSlices(item);
-  const linked = previous[0].matchedStu;
+  const pool = getAssignableStudentPool(appState);
+  const linked =
+    previous[0].matchedStu ||
+    previous[0].histMatchedStu ||
+    findStudentAcrossCurrentAndHistory(item.studentRecordId || item.studentCode, appState);
   const body = document.getElementById('tx-detail-body');
   const footer = document.getElementById('tx-detail-footer');
   document.getElementById('tx-detail-title').textContent = 'Tách tiền theo đợt';
@@ -13447,8 +13679,8 @@ function openTransferSplit() {
       <label>Học sinh
         <select id="split-student">
           <option value="">Chọn học sinh để xem các đợt thu</option>
-          ${(appState.students || []).map(s => `<option value="${escapeAttr(s.id)}" ${s.id === linked?.id ? 'selected' : ''}>
-            ${escapeHtml([s.studentCode, s.fullName, s.className].filter(Boolean).join(' · '))}
+          ${pool.map(s => `<option value="${escapeAttr(s.id)}" ${linked && (s.id === linked.id || (s.studentCode && s.studentCode === linked.studentCode)) ? 'selected' : ''}>
+            ${escapeHtml([s.studentCode, s.fullName, s.className, s._isHistoryOnly ? 'Lịch sử cũ' : ''].filter(Boolean).join(' · '))}
           </option>`).join('')}
         </select>
       </label>
@@ -13493,14 +13725,17 @@ function openTransferSplit() {
     return valid ? parts : null;
   }
   function renderRows() {
-    const student = appState.students.find(s => s.id === select.value);
-    options = student ? getAvailableBatchesForClass(student.className) : [];
+    const student = findStudentAcrossCurrentAndHistory(select.value, appState);
+    options = student ? getAvailableBatchesForStudent(student, appState) : [];
+    const isSameAsLinked = Boolean(
+      linked && student && (linked.id === student.id || (linked.studentCode && linked.studentCode === student.studentCode))
+    );
     rows.innerHTML = options.map((o, index) => {
       const hist = o.historyId && getClassHistoryList().find(h => h.id === o.historyId);
-      const st = hist ? findStudentInHistorySnapshot(hist, student) : student;
-      const assigned = linked === student && previous.find(p => p.historyId === o.historyId);
+      const st = hist ? findStudentInHistorySnapshot(hist, student) : (!student._isHistoryOnly ? student : null);
+      const assigned = isSameAsLinked && previous.find(p => p.historyId === o.historyId);
       const value = assigned && item.batchParts ? assigned.amount.toLocaleString('vi-VN') : '';
-      const label = o.batchLabel + ' · ' + (o.historyId ? 'Đợt cũ' : 'Hiện tại');
+      const label = o.batchLabel + ' · ' + (o.historyId ? `Đợt cũ${o.className && o.className !== student.className ? ` (${o.className})` : ''}` : 'Hiện tại');
       const note = !st ? 'Sẽ thêm học sinh vào đợt này' : st.status === 'Đã hoàn thành' && !assigned
         ? 'Đã đóng' : 'Học phí ' + formatCurrency(st.tuitionFee);
       return `<div class="tc-split-row">
@@ -13512,7 +13747,7 @@ function openTransferSplit() {
       </div>`;
     }).join('');
     if (student && options.length < 2 && !item.batchParts) {
-      rows.insertAdjacentHTML('beforeend', '<p>Lớp này chưa có đủ hai đợt thu. Các đợt đã lưu trong Lịch sử sẽ hiện ở đây.</p>');
+      rows.insertAdjacentHTML('beforeend', '<p>Học sinh này chưa có đủ hai đợt thu. Các đợt đã lưu trong Lịch sử sẽ hiện ở đây.</p>');
     }
     readParts();
   }
@@ -13531,9 +13766,9 @@ function openTransferSplit() {
   save.onclick = () => {
     const parts = readParts();
     if (!parts || key !== _activeDetailTxKey) return;
-    const student = appState.students.find(s => s.id === select.value);
+    const student = findStudentAcrossCurrentAndHistory(select.value, appState);
     if (!student || item !== findItem() || JSON.stringify(item) !== before ||
-        JSON.stringify(options) !== JSON.stringify(getAvailableBatchesForClass(student.className))) {
+        JSON.stringify(options) !== JSON.stringify(getAvailableBatchesForStudent(student, appState))) {
       showToast('Giao dịch hoặc đợt thu đã thay đổi. Vui lòng mở lại phiếu.', 'warning');
       return;
     }
@@ -13570,11 +13805,17 @@ function openTransactionDetailModal(itemKey) {
     }
     const isDraftReq = isDraftPaymentRequest(req);
     const reqBatchInfo = resolveTransactionBatchInfo(req, appState);
-    const linkedStu =
-      reqBatchInfo.matchedStu ||
+    const activeLinkedStu =
+      (reqBatchInfo.matchedStu && !reqBatchInfo.matchedStu._isHistoryOnly ? reqBatchInfo.matchedStu : null) ||
       (appState.students || []).find(
-        s => s.id === req.studentRecordId || (s.studentCode && s.studentCode === req.studentCode)
-      );
+        s => s && (s.id === req.studentRecordId || (s.studentCode && s.studentCode === req.studentCode))
+      ) ||
+      null;
+    const linkedStu =
+      activeLinkedStu ||
+      reqBatchInfo.histMatchedStu ||
+      findStudentAcrossCurrentAndHistory(req.studentRecordId || req.studentCode, appState);
+    const isReqHistoryOnlyStu = Boolean(!activeLinkedStu && linkedStu && linkedStu._isHistoryOnly);
     const amtVal = normalizeStoredVnd(req.amount) || (linkedStu ? normalizeStoredVnd(linkedStu.tuitionFee) : 600000);
 
     const reqBatchClass = getBatchBadgeColorClass(reqBatchInfo.batchLabel);
@@ -13664,10 +13905,10 @@ function openTransactionDetailModal(itemKey) {
                     <span class="tc-detail-label mb-0">Học sinh liên kết &amp; Đợt học phí (Theo Lớp học)</span>
                     <div class="flex items-center gap-1.5 shrink-0">
                       ${
-                        linkedStu
+                        activeLinkedStu
                           ? `<button
                               type="button"
-                              onclick="closeTransactionDetailModal(); openStudentDetailModal('${escapeAttr(linkedStu.id)}')"
+                              onclick="closeTransactionDetailModal(); openStudentDetailModal('${escapeAttr(activeLinkedStu.id)}')"
                               class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-900 text-slate-900 hover:text-white border border-slate-200 text-[11px] font-extrabold transition cursor-pointer shrink-0"
                             >
                               Hồ sơ HS ↗
@@ -13687,6 +13928,11 @@ function openTransactionDetailModal(itemKey) {
                   <div class="flex flex-wrap items-center gap-1.5">
                     <span class="px-2 py-0.5 rounded-md bg-blue-600 text-white tabular-nums font-extrabold text-xs">${escapeHtml(dispReqStuCode)}</span>
                     <span class="font-extrabold text-slate-900 dark:text-slate-100 text-sm">${escapeHtml(dispReqStuName)}</span>
+                    ${
+                      isReqHistoryOnlyStu
+                        ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 font-bold text-[10px]">(Lịch sử cũ)</span>`
+                        : ''
+                    }
                     <span class="px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs">Lớp ${escapeHtml(dispReqClass)}</span>
                     ${renderDetailModalBatchControlHtml(key, reqBatchInfo)}
                     <span class="font-bold text-slate-600 dark:text-slate-300 text-xs">${escapeHtml(dispReqPeriod || '---')}</span>
@@ -13704,14 +13950,18 @@ function openTransactionDetailModal(itemKey) {
                   </div>
                 </div>`
               : `<div class="p-3 rounded-2xl bg-amber-50/90 border-2 border-amber-300 shadow-sm flex flex-col gap-2">
-                  <div class="flex items-center gap-2 text-xs font-extrabold text-amber-950 whitespace-nowrap overflow-hidden">
-                    <i data-lucide="user-plus" class="w-4 h-4 text-amber-600 shrink-0"></i>
-                    <span class="shrink-0 font-bold">Chọn / Đổi Học Sinh</span>
-                    <span class="text-[11px] font-normal text-amber-800 truncate">— Điền tên hoặc mã HS (kèm số đợt) để gán vào Lớp học</span>
+                  <div class="flex flex-wrap items-center justify-between gap-1.5">
+                    <div class="flex items-center gap-1.5 text-xs font-extrabold text-amber-950 min-w-0">
+                      <i data-lucide="user-plus" class="w-4 h-4 text-amber-600 shrink-0"></i>
+                      <span class="shrink-0 font-bold">Chọn / Đổi Học Sinh</span>
+                    </div>
+                    ${renderQuickAssignScopePillsHtml(key)}
                   </div>
+                  <div class="text-[11px] font-normal text-amber-800 leading-snug">Điền tên/mã HS (hoặc chọn trực tiếp Đợt hiện tại / Lịch sử cũ bên dưới)</div>
                   <div class="flex items-center gap-2 w-full" onclick="event.stopPropagation()">
                     <div class="relative flex-1 min-w-0">
                       <input type="hidden" id="quick-assign-stu-id-${escapeAttr(key)}" value="" />
+                      <input type="hidden" id="quick-assign-batch-spec-${escapeAttr(key)}" value="" />
                       <div class="relative flex items-center">
                         <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none"></i>
                         <input
@@ -13738,14 +13988,14 @@ function openTransactionDetailModal(itemKey) {
                       <div
                         id="quick-assign-suggest-box-${escapeAttr(key)}"
                         onclick="event.stopPropagation()"
-                        class="hidden absolute left-0 right-0 top-full mt-1 max-h-56 overflow-y-auto rounded-xl border border-amber-300 bg-white shadow-2xl z-[100] divide-y divide-slate-100"
+                        class="hidden absolute left-0 right-0 top-full mt-1 max-h-72 overflow-y-auto rounded-xl border border-amber-300 bg-white shadow-2xl z-[100] divide-y divide-slate-100"
                       ></div>
                     </div>
                     <button
                       type="button"
                       onclick="event.stopPropagation(); handleQuickAssignStudentToTx('${escapeAttr(key)}')"
                       class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs transition cursor-pointer shrink-0 flex items-center gap-1 shadow-sm whitespace-nowrap h-[36px]"
-                      title="Gán học sinh này vào card và tự động đánh dấu Đã đóng trong mục Lớp học"
+                      title="Gán học sinh này vào card và tự động đánh dấu Đã đóng trong mục Lớp học / Lịch sử cũ"
                     >
                       <i data-lucide="check" class="w-3.5 h-3.5"></i>
                       <span>Gán HS</span>
@@ -13949,10 +14199,14 @@ function openTransactionDetailModal(itemKey) {
           compact.matchedStu || compact.studentCode || compact.batchInfo?.studentName
             ? (() => {
                 const bInfo = compact.batchInfo || resolveTransactionBatchInfo(tx, appState);
+                const activeMatchedStu =
+                  (compact.matchedStu && !compact.matchedStu._isHistoryOnly ? compact.matchedStu : null) ||
+                  (bInfo.matchedStu && !bInfo.matchedStu._isHistoryOnly ? bInfo.matchedStu : null);
+                const isTxHistoryOnlyStu = Boolean(!activeMatchedStu && bInfo.histMatchedStu);
                 const bColor = getBatchBadgeColorClass(bInfo.batchLabel);
                 const dispAmt = formatCurrency(isTestTx ? tx.testDisplayAmount || 600000 : tx.amount);
                 const dispCode = bInfo.studentCode || compact.studentCode || 'HS';
-                const dispName = bInfo.studentName || (compact.matchedStu ? compact.matchedStu.fullName : '') || 'Học sinh';
+                const dispName = bInfo.studentName || (activeMatchedStu ? activeMatchedStu.fullName : '') || 'Học sinh';
                 const dispPeriod = normalizePeriodValue(bInfo.periodLabel || '');
                 return `<div class="tc-linked-stu-box ${
                   bInfo.isHistorical ? 'is-old-batch' : 'is-current-batch'
@@ -13961,10 +14215,10 @@ function openTransactionDetailModal(itemKey) {
                    <span class="tc-detail-label mb-0">Học sinh liên kết &amp; Đợt học phí (Theo Lớp học)</span>
                    <div class="flex items-center gap-1.5 shrink-0">
                      ${
-                       compact.matchedStu
+                       activeMatchedStu
                          ? `<button
                               type="button"
-                              onclick="closeTransactionDetailModal(); openStudentDetailModal('${escapeAttr(compact.matchedStu.id)}')"
+                              onclick="closeTransactionDetailModal(); openStudentDetailModal('${escapeAttr(activeMatchedStu.id)}')"
                               class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-900 text-slate-900 hover:text-white border border-slate-200 text-[11px] font-extrabold transition cursor-pointer shrink-0"
                             >
                               Hồ sơ HS ↗
@@ -13988,6 +14242,11 @@ function openTransactionDetailModal(itemKey) {
                    <span class="font-extrabold text-slate-900 dark:text-slate-100 text-xs sm:text-sm">
                      ${escapeHtml(dispName)}
                    </span>
+                   ${
+                     isTxHistoryOnlyStu
+                       ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 font-bold text-[10px]">(Lịch sử cũ)</span>`
+                       : ''
+                   }
                    ${
                      bInfo.className
                        ? `<span class="px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs">Lớp ${escapeHtml(
@@ -14023,14 +14282,18 @@ function openTransactionDetailModal(itemKey) {
               })()
             : isIncome
              ? `<div class="p-3 rounded-2xl bg-amber-50/90 border-2 border-amber-300 shadow-sm flex flex-col gap-2">
-                  <div class="flex items-center gap-2 text-xs font-extrabold text-amber-950 whitespace-nowrap overflow-hidden">
-                    <i data-lucide="user-plus" class="w-4 h-4 text-amber-600 shrink-0"></i>
-                    <span class="shrink-0 font-bold">Chưa gán học sinh</span>
-                    <span class="text-[11px] font-normal text-amber-800 truncate">— Điền tên hoặc mã HS bên dưới để gán và tự động ghi nhận học phí</span>
+                  <div class="flex flex-wrap items-center justify-between gap-1.5">
+                    <div class="flex items-center gap-1.5 text-xs font-extrabold text-amber-950 min-w-0">
+                      <i data-lucide="user-plus" class="w-4 h-4 text-amber-600 shrink-0"></i>
+                      <span class="shrink-0 font-bold">Chưa gán học sinh</span>
+                    </div>
+                    ${renderQuickAssignScopePillsHtml(tx.id)}
                   </div>
+                  <div class="text-[11px] font-normal text-amber-800 leading-snug">Điền tên/mã HS (hoặc chọn trực tiếp Đợt hiện tại / Lịch sử cũ bên dưới)</div>
                   <div class="flex items-center gap-2 w-full" onclick="event.stopPropagation()">
                     <div class="relative flex-1 min-w-0">
                       <input type="hidden" id="quick-assign-stu-id-${escapeAttr(tx.id)}" value="" />
+                      <input type="hidden" id="quick-assign-batch-spec-${escapeAttr(tx.id)}" value="" />
                       <div class="relative flex items-center">
                         <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none"></i>
                         <input
@@ -14057,7 +14320,7 @@ function openTransactionDetailModal(itemKey) {
                       <div
                         id="quick-assign-suggest-box-${escapeAttr(tx.id)}"
                         onclick="event.stopPropagation()"
-                        class="hidden absolute left-0 right-0 top-full mt-1 max-h-56 overflow-y-auto rounded-xl border border-amber-300 bg-white shadow-2xl z-[100] divide-y divide-slate-100"
+                        class="hidden absolute left-0 right-0 top-full mt-1 max-h-72 overflow-y-auto rounded-xl border border-amber-300 bg-white shadow-2xl z-[100] divide-y divide-slate-100"
                       ></div>
                     </div>
                     <button
@@ -14244,65 +14507,279 @@ function closeTransactionDetailModal() {
   if (modal) modal.classList.add('hidden');
 }
 
+const _quickAssignScopeByTxId = {};
+
+function renderQuickAssignScopePillsHtml(txId) {
+  const scope = _quickAssignScopeByTxId[txId] || 'all';
+  const pills = [
+    { key: 'all', label: 'Tất cả' },
+    { key: 'current', label: 'Lớp hiện tại' },
+    { key: 'history', label: 'Lịch sử đợt cũ' }
+  ];
+  return `<div class="inline-flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">${pills
+    .map(p => {
+      const active = scope === p.key;
+      const cls = active
+        ? p.key === 'history'
+          ? 'bg-amber-600 text-white border-amber-700'
+          : 'bg-slate-900 text-white border-slate-900'
+        : 'bg-white text-slate-700 border-amber-300 hover:bg-amber-100';
+      return `<button
+        type="button"
+        id="quick-assign-scope-${escapeAttr(txId)}-${p.key}"
+        onmousedown="event.preventDefault(); event.stopPropagation(); setQuickAssignScope('${escapeAttr(txId)}', '${p.key}');"
+        onclick="event.stopPropagation();"
+        class="px-2 py-0.5 rounded-lg border text-[10px] font-extrabold transition cursor-pointer whitespace-nowrap ${cls}"
+      >${p.label}</button>`;
+    })
+    .join('')}</div>`;
+}
+
+function setQuickAssignScope(txId, scope) {
+  const normalized = scope === 'current' || scope === 'history' ? scope : 'all';
+  _quickAssignScopeByTxId[txId] = normalized;
+  ['all', 'current', 'history'].forEach(k => {
+    const btn = document.getElementById(`quick-assign-scope-${txId}-${k}`);
+    if (!btn) return;
+    const active = k === normalized;
+    btn.className = `px-2 py-0.5 rounded-lg border text-[10px] font-extrabold transition cursor-pointer whitespace-nowrap ${
+      active
+        ? k === 'history'
+          ? 'bg-amber-600 text-white border-amber-700'
+          : 'bg-slate-900 text-white border-slate-900'
+        : 'bg-white text-slate-700 border-amber-300 hover:bg-amber-100'
+    }`;
+  });
+  const textInput = document.getElementById(`quick-assign-stu-input-${txId}`);
+  if (textInput) {
+    textInput.focus();
+    handleQuickAssignSearchInput(txId, textInput.value);
+  }
+}
+
+function pickDefaultBatchSpecForQuickAssign(student, scope, inlineBatchLabel = '', stateObj = appState) {
+  if (!student) return '';
+  const allBatches = getAvailableBatchesForStudent(student, stateObj);
+  if (inlineBatchLabel) {
+    const bKey = normalizeBatchCompareKey(inlineBatchLabel);
+    const exact = allBatches.find(b => b.batchKey === bKey);
+    return exact ? exact.value : inlineBatchLabel;
+  }
+  const histBatches = allBatches.filter(b => b.targetType === 'history');
+  const curBatch = allBatches.find(b => b.targetType === 'current');
+  if (scope === 'history' || student._isHistoryOnly) {
+    const unpaidHist = histBatches.find(b => b.inSnapshot && b.studentStatus !== 'Đã hoàn thành');
+    if (unpaidHist) return unpaidHist.value;
+    if (histBatches[0]) return histBatches[0].value;
+    return student._defaultHistoryId ? `HIST::${student._defaultHistoryId}` : '';
+  }
+  if (curBatch) return curBatch.value;
+  const unpaidHist = histBatches.find(b => b.inSnapshot && b.studentStatus !== 'Đã hoàn thành');
+  if (unpaidHist) return unpaidHist.value;
+  if (histBatches[0]) return histBatches[0].value;
+  return student._defaultHistoryId ? `HIST::${student._defaultHistoryId}` : '';
+}
+
+function renderQuickAssignBatchButtonsHtml(txId, student, scope, stateObj = appState) {
+  const allBatches = getAvailableBatchesForStudent(student, stateObj);
+  const filtered =
+    scope === 'current'
+      ? allBatches.filter(b => b.targetType === 'current')
+      : scope === 'history'
+      ? allBatches.filter(b => b.targetType === 'history')
+      : allBatches;
+  if (filtered.length === 0) return '';
+  const stuKey = student.id || student.studentCode || '';
+  const visible = filtered.slice(0, 6);
+  return `<div class="flex flex-wrap items-center gap-1 mt-1.5">${visible
+    .map(b => {
+      const isHist = b.targetType === 'history';
+      const isPaid = b.studentStatus === 'Đã hoàn thành';
+      const statusText = isHist
+        ? b.inSnapshot
+          ? isPaid
+            ? 'Lịch sử • Đã đóng'
+            : 'Lịch sử • Chưa đóng'
+          : 'Lịch sử'
+        : isPaid
+        ? 'Hiện tại • Đã đóng'
+        : 'Hiện tại';
+      const clsDiff =
+        b.className && student.className && b.className.toLowerCase() !== student.className.toLowerCase()
+          ? ` • ${b.className}`
+          : '';
+      const btnCls = isHist
+        ? isPaid
+          ? 'bg-amber-50 hover:bg-amber-600 text-amber-800 hover:text-white border-amber-300'
+          : 'bg-amber-500 hover:bg-amber-600 text-white border-amber-600'
+        : isPaid
+        ? 'bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border-emerald-300'
+        : 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-700';
+      return `<button
+        type="button"
+        onmousedown="event.preventDefault(); event.stopPropagation(); selectAndAssignStudent('${escapeAttr(txId)}', '${escapeAttr(stuKey)}', '${escapeAttr(b.value)}');"
+        onclick="event.stopPropagation();"
+        class="px-2 py-0.5 rounded-md border text-[10px] font-extrabold transition cursor-pointer whitespace-nowrap ${btnCls}"
+        title="Gán trực tiếp vào ${escapeAttr(b.batchLabel)}${b.periodLabel ? ` (${escapeAttr(b.periodLabel)})` : ''} — ${isHist ? 'Lịch sử cũ' : 'Lớp học hiện tại'}"
+      >${escapeHtml(b.batchLabel)}${escapeHtml(clsDiff)} (${statusText})</button>`;
+    })
+    .join('')}</div>`;
+}
+
 function handleQuickAssignSearchInput(txId, typedVal) {
   const raw = String(typedVal || '').trim();
   const hiddenInput = document.getElementById(`quick-assign-stu-id-${txId}`);
+  const batchSpecInput = document.getElementById(`quick-assign-batch-spec-${txId}`);
   const textInput = document.getElementById(`quick-assign-stu-input-${txId}`);
   const clearBtn = document.getElementById(`quick-assign-clear-btn-${txId}`);
   const suggestBox = document.getElementById(`quick-assign-suggest-box-${txId}`);
   if (!suggestBox || !textInput) return;
 
+  const scope = _quickAssignScopeByTxId[txId] || 'all';
   const norm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const inlineBatchMatch = raw.match(/((?:ĐỢT|DOT)\s*(?:SỐ\s*|SO\s*)?\d+)(?!\d)/i);
+  const inlineBatchLabel = inlineBatchMatch ? formatBatchDisplayLabel(inlineBatchMatch[1]) : '';
 
   if (!raw) {
     if (hiddenInput) hiddenInput.value = '';
+    if (batchSpecInput) batchSpecInput.value = '';
     if (clearBtn) clearBtn.classList.add('hidden');
     textInput.classList.remove('border-emerald-500', 'bg-emerald-50/50', 'ring-2', 'ring-emerald-300');
     textInput.classList.add('border-amber-400');
 
-    const unpaidList = (appState.students || [])
-      .filter(s => s.status !== 'Đã hoàn thành')
-      .slice(0, 8);
-    if (unpaidList.length > 0) {
-      suggestBox.innerHTML = `
-        <div class="px-2.5 py-1.5 bg-slate-50 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Học sinh chưa đóng học phí (Bấm để gán ngay)</div>
-        ${unpaidList.map(s => `
-          <div
-            onmousedown="event.preventDefault(); event.stopPropagation(); selectAndAssignStudent('${escapeAttr(txId)}', '${escapeAttr(s.id)}');"
-            onclick="event.stopPropagation(); selectAndAssignStudent('${escapeAttr(txId)}', '${escapeAttr(s.id)}');"
-            class="p-2.5 hover:bg-emerald-50/80 cursor-pointer flex items-center justify-between gap-2 transition select-none group"
-            title="Bấm để gán học sinh ${escapeAttr(s.fullName)} (${escapeAttr(s.studentCode || 'HS')}) và duyệt hoàn thành học phí"
-          >
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-extrabold text-[10px] uppercase tracking-wide">${escapeHtml(s.studentCode || 'HS')}</span>
-                <span class="font-extrabold text-xs text-slate-900 group-hover:text-emerald-700">${escapeHtml(s.fullName)}</span>
-                <span class="text-[11px] text-slate-500 font-medium">(Lớp ${escapeHtml(s.className || '---')})</span>
-                ${
-                  getCurrentBatchLabelForClass(s.className, appState)
-                    ? `<span class="tc-batch-badge ${getBatchBadgeColorClass(getCurrentBatchLabelForClass(s.className, appState))}">${escapeHtml(
-                        getCurrentBatchLabelForClass(s.className, appState)
-                      )}</span>`
-                    : ''
-                }
-              </div>
-              <div class="text-[11px] text-slate-400 mt-0.5 font-medium">Học phí: ${formatCurrency(s.tuitionFee ?? 600000)} • Bấm để gán ngay</div>
-            </div>
-            <div class="shrink-0 flex items-center gap-1.5">
-              <button
-                type="button"
-                onmousedown="event.preventDefault(); event.stopPropagation(); selectAndAssignStudent('${escapeAttr(txId)}', '${escapeAttr(s.id)}');"
-                class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] shadow-sm transition inline-flex items-center gap-1 cursor-pointer"
-              >
-                <i data-lucide="check" class="w-3 h-3"></i>
-                <span>Gán ngay</span>
-              </button>
-            </div>
-          </div>
-        `).join('')}
-      `;
+    const sectionsHtml = [];
+    if (scope === 'all' || scope === 'current') {
+      const unpaidLimit = scope === 'current' ? 8 : 5;
+      const unpaidList = (appState.students || [])
+        .filter(s => s && s.status !== 'Đã hoàn thành')
+        .slice(0, unpaidLimit);
+      if (unpaidList.length > 0) {
+        sectionsHtml.push(`
+          <div class="px-2.5 py-1.5 bg-slate-50 text-[10px] font-bold text-slate-600 uppercase tracking-wider">Chưa đóng — Lớp học hiện tại (Bấm để gán ngay)</div>
+          ${unpaidList
+            .map(s => {
+              const allB = getAvailableBatchesForStudent(s, appState);
+              const curB = allB.find(b => b.targetType === 'current');
+              const curSpec = curB ? curB.value : 'CURRENT';
+              const unpaidHistPills = allB
+                .filter(b => b.targetType === 'history' && b.inSnapshot && b.studentStatus !== 'Đã hoàn thành')
+                .slice(0, 3);
+              return `
+                <div
+                  onmousedown="event.preventDefault(); event.stopPropagation(); selectAndAssignStudent('${escapeAttr(txId)}', '${escapeAttr(s.id)}', '${escapeAttr(curSpec)}');"
+                  onclick="event.stopPropagation();"
+                  class="p-2.5 hover:bg-emerald-50/80 cursor-pointer flex items-start justify-between gap-2 transition select-none group"
+                  title="Bấm để gán học sinh ${escapeAttr(s.fullName)} (${escapeAttr(s.studentCode || 'HS')}) vào đợt hiện tại"
+                >
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-extrabold text-[10px] uppercase tracking-wide">${escapeHtml(s.studentCode || 'HS')}</span>
+                      <span class="font-extrabold text-xs text-slate-900 group-hover:text-emerald-700">${escapeHtml(s.fullName)}</span>
+                      <span class="text-[11px] text-slate-500 font-medium">(Lớp ${escapeHtml(s.className || '---')})</span>
+                      ${
+                        curB
+                          ? `<span class="tc-batch-badge ${getBatchBadgeColorClass(curB.batchLabel)}">${escapeHtml(curB.batchLabel)}</span>`
+                          : ''
+                      }
+                    </div>
+                    <div class="text-[11px] text-slate-400 mt-0.5 font-medium">Học phí: ${formatCurrency(s.tuitionFee ?? 600000)}</div>
+                    ${
+                      unpaidHistPills.length > 0
+                        ? `<div class="flex flex-wrap items-center gap-1 mt-1">${unpaidHistPills
+                            .map(
+                              hb => `<button
+                                type="button"
+                                onmousedown="event.preventDefault(); event.stopPropagation(); selectAndAssignStudent('${escapeAttr(txId)}', '${escapeAttr(s.id)}', '${escapeAttr(hb.value)}');"
+                                onclick="event.stopPropagation();"
+                                class="px-1.5 py-0.5 rounded bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-extrabold cursor-pointer transition"
+                              >${escapeHtml(hb.batchLabel)} (Lịch sử • Chưa đóng)</button>`
+                            )
+                            .join('')}</div>`
+                        : ''
+                    }
+                  </div>
+                  <button
+                    type="button"
+                    onmousedown="event.preventDefault(); event.stopPropagation(); selectAndAssignStudent('${escapeAttr(txId)}', '${escapeAttr(s.id)}', '${escapeAttr(curSpec)}');"
+                    onclick="event.stopPropagation();"
+                    class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] shadow-sm transition inline-flex items-center gap-1 cursor-pointer shrink-0"
+                  >
+                    <i data-lucide="check" class="w-3 h-3"></i>
+                    <span>${escapeHtml(curB ? curB.batchLabel : 'Gán ngay')}</span>
+                  </button>
+                </div>
+              `;
+            })
+            .join('')}
+        `);
+      }
+    }
+
+    if (scope === 'all' || scope === 'history') {
+      const historyList = readCachedJsonSetting(appState, 'classHistoryJson', []);
+      const unpaidHistRows = [];
+      const histLimit = scope === 'history' ? 12 : 6;
+      if (Array.isArray(historyList)) {
+        for (let i = 0; i < historyList.length && unpaidHistRows.length < histLimit; i++) {
+          const h = historyList[i];
+          if (!h || !Array.isArray(h.studentsSnapshot)) continue;
+          const bLabel = formatBatchDisplayLabel(h.batchLabel || 'ĐỢT CŨ');
+          const pLabel = normalizePeriodValue(h.periodLabel || '');
+          for (let j = 0; j < h.studentsSnapshot.length && unpaidHistRows.length < histLimit; j++) {
+            const st = h.studentsSnapshot[j];
+            if (!st || st.status === 'Đã hoàn thành') continue;
+            unpaidHistRows.push({ hist: h, stu: st, bLabel, pLabel });
+          }
+        }
+      }
+      if (unpaidHistRows.length > 0) {
+        sectionsHtml.push(`
+          <div class="px-2.5 py-1.5 bg-amber-50 text-[10px] font-bold text-amber-800 uppercase tracking-wider">Chưa đóng — Lịch sử đợt cũ (Bấm để gán trực tiếp vào đợt cũ)</div>
+          ${unpaidHistRows
+            .map(({ hist, stu, bLabel, pLabel }) => {
+              const stuKey = stu.id || stu.studentCode || '';
+              const histSpec = `HIST::${hist.id}`;
+              const clsDisp = stu.className || hist.className || '---';
+              return `
+                <div
+                  onmousedown="event.preventDefault(); event.stopPropagation(); selectAndAssignStudent('${escapeAttr(txId)}', '${escapeAttr(stuKey)}', '${escapeAttr(histSpec)}');"
+                  onclick="event.stopPropagation();"
+                  class="p-2.5 hover:bg-amber-50/90 cursor-pointer flex items-center justify-between gap-2 transition select-none group"
+                  title="Bấm để gán vào Lịch sử cũ: ${escapeAttr(bLabel)} (Lớp ${escapeAttr(clsDisp)})"
+                >
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 font-extrabold text-[10px] uppercase">Lịch sử cũ • ${escapeHtml(bLabel)}</span>
+                      <span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-extrabold text-[10px] uppercase">${escapeHtml(stu.studentCode || 'HS')}</span>
+                      <span class="font-extrabold text-xs text-slate-900 group-hover:text-amber-800">${escapeHtml(stu.fullName || 'Học sinh')}</span>
+                      <span class="text-[11px] text-slate-500 font-medium">(Lớp ${escapeHtml(clsDisp)})</span>
+                    </div>
+                    <div class="text-[11px] text-slate-400 mt-0.5 font-medium">Học phí: ${formatCurrency(stu.tuitionFee ?? 600000)}${pLabel ? ` • ${escapeHtml(pLabel)}` : ''}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onmousedown="event.preventDefault(); event.stopPropagation(); selectAndAssignStudent('${escapeAttr(txId)}', '${escapeAttr(stuKey)}', '${escapeAttr(histSpec)}');"
+                    onclick="event.stopPropagation();"
+                    class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-[11px] shadow-sm transition inline-flex items-center gap-1 cursor-pointer shrink-0"
+                  >
+                    <i data-lucide="history" class="w-3 h-3"></i>
+                    <span>Gán ${escapeHtml(bLabel)}</span>
+                  </button>
+                </div>
+              `;
+            })
+            .join('')}
+        `);
+      }
+    }
+
+    if (sectionsHtml.length > 0) {
+      suggestBox.innerHTML = sectionsHtml.join('');
       suggestBox.classList.remove('hidden');
       if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+    } else if (scope !== 'all') {
+      suggestBox.innerHTML = `<div class="p-3 text-center text-xs text-slate-500 font-semibold">Không còn học sinh chưa đóng ở mục này — gõ tên hoặc mã HS để tìm kiếm</div>`;
+      suggestBox.classList.remove('hidden');
     } else {
       suggestBox.innerHTML = '';
       suggestBox.classList.add('hidden');
@@ -14320,52 +14797,65 @@ function handleQuickAssignSearchInput(txId, typedVal) {
     .replace(/\s+/g, ' ')
     .trim();
 
-  // 1. Nếu người dùng điền MÃ HỌC SINH (hoặc kèm số đợt) -> Tự động nhận đúng học sinh
+  const fullPool = getAssignableStudentPool(appState);
+  const scopedPool =
+    scope === 'current'
+      ? fullPool.filter(s => s && !s._isHistoryOnly)
+      : scope === 'history'
+      ? fullPool.filter(
+          s => s && (s._isHistoryOnly || getAvailableBatchesForStudent(s, appState).some(b => b.targetType === 'history'))
+        )
+      : fullPool;
+
+  // 1. Nếu người dùng điền MÃ HỌC SINH (hoặc kèm số đợt) -> Tự động nhận đúng học sinh (kể cả HS chỉ có trong Lịch sử cũ)
   const codeTok = extractCleanStudentCodeToken(raw) || norm(cleanedRaw || raw);
+  const resolvedCandidate = resolveStudentFromModalInput(raw, '', appState);
+  const inScopedPool = s =>
+    Boolean(
+      s &&
+        scopedPool.some(
+          p => p.id === s.id || (p.studentCode && s.studentCode && p.studentCode.toUpperCase() === s.studentCode.toUpperCase())
+        )
+    );
   const exactCodeMatch =
-    resolveStudentFromModalInput(raw, '', appState) ||
-    (appState.students || []).find(s => {
+    (resolvedCandidate && inScopedPool(resolvedCandidate) ? resolvedCandidate : null) ||
+    scopedPool.find(s => {
       const codeNorm = norm(s.studentCode);
       return (codeNorm === codeTok || (codeTok.length >= 2 && codeNorm.endsWith(codeTok))) && codeTok.length >= 2;
     });
 
   if (exactCodeMatch) {
-    if (hiddenInput) hiddenInput.value = exactCodeMatch.id;
+    const stuKey = exactCodeMatch.id || exactCodeMatch.studentCode || '';
+    const defaultSpec = pickDefaultBatchSpecForQuickAssign(exactCodeMatch, scope, inlineBatchLabel, appState);
+    if (hiddenInput) hiddenInput.value = stuKey;
+    if (batchSpecInput) batchSpecInput.value = defaultSpec;
     textInput.classList.remove('border-amber-400');
     textInput.classList.add('border-emerald-500', 'bg-emerald-50/50', 'ring-2', 'ring-emerald-300');
 
+    const batchBtnsHtml = renderQuickAssignBatchButtonsHtml(txId, exactCodeMatch, scope, appState);
     suggestBox.innerHTML = `
       <div
-        onmousedown="event.preventDefault(); event.stopPropagation(); selectAndAssignStudent('${escapeAttr(txId)}', '${escapeAttr(exactCodeMatch.id)}');"
-        onclick="event.stopPropagation(); selectAndAssignStudent('${escapeAttr(txId)}', '${escapeAttr(exactCodeMatch.id)}');"
-        class="p-2.5 bg-emerald-50/90 hover:bg-emerald-100 cursor-pointer flex items-center justify-between gap-2 transition select-none group"
-        title="Bấm để gán ngay cho ${escapeAttr(exactCodeMatch.fullName)}"
+        onmousedown="event.preventDefault(); event.stopPropagation(); selectAndAssignStudent('${escapeAttr(txId)}', '${escapeAttr(stuKey)}', '${escapeAttr(defaultSpec)}');"
+        onclick="event.stopPropagation();"
+        class="p-2.5 bg-emerald-50/90 hover:bg-emerald-100 cursor-pointer flex flex-col gap-1 transition select-none"
+        title="Bấm vào dòng để gán mặc định hoặc chọn trực tiếp một đợt bên dưới"
       >
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-extrabold text-[10px] uppercase">✓ Khớp HS: ${escapeHtml(exactCodeMatch.studentCode || 'HS')}</span>
-            <span class="font-extrabold text-xs text-emerald-950">${escapeHtml(exactCodeMatch.fullName)}</span>
-            <span class="text-[11px] text-emerald-700 font-semibold">(Lớp ${escapeHtml(exactCodeMatch.className || '---')})</span>
-            ${
-              getCurrentBatchLabelForClass(exactCodeMatch.className, appState)
-                ? `<span class="tc-batch-badge ${getBatchBadgeColorClass(
-                    getCurrentBatchLabelForClass(exactCodeMatch.className, appState)
-                  )}">${escapeHtml(getCurrentBatchLabelForClass(exactCodeMatch.className, appState))}</span>`
-                : ''
-            }
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-extrabold text-[10px] uppercase">✓ Khớp HS: ${escapeHtml(exactCodeMatch.studentCode || 'HS')}</span>
+              <span class="font-extrabold text-xs text-emerald-950">${escapeHtml(exactCodeMatch.fullName)}</span>
+              <span class="text-[11px] text-emerald-700 font-semibold">(Lớp ${escapeHtml(exactCodeMatch.className || '---')})</span>
+              ${
+                exactCodeMatch._isHistoryOnly
+                  ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 font-extrabold text-[10px]">Lịch sử cũ</span>`
+                  : ''
+              }
+            </div>
+            <div class="text-[11px] text-emerald-700 mt-0.5 font-medium">Học phí: ${formatCurrency(exactCodeMatch.tuitionFee ?? 600000)} • Chọn nhanh đợt bên dưới:</div>
           </div>
-          <div class="text-[11px] text-emerald-700 mt-0.5 font-medium">Học phí: ${formatCurrency(exactCodeMatch.tuitionFee ?? 600000)} • Bấm để gán ngay</div>
         </div>
-        <div class="shrink-0 flex items-center gap-1.5">
-          <button
-            type="button"
-            onmousedown="event.preventDefault(); event.stopPropagation(); selectAndAssignStudent('${escapeAttr(txId)}', '${escapeAttr(exactCodeMatch.id)}');"
-            class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] shadow-sm transition inline-flex items-center gap-1 cursor-pointer"
-          >
-            <i data-lucide="check" class="w-3 h-3"></i>
-            <span>Gán ngay</span>
-          </button>
-        </div>
+        ${batchBtnsHtml}
       </div>
     `;
     suggestBox.classList.remove('hidden');
@@ -14373,14 +14863,15 @@ function handleQuickAssignSearchInput(txId, typedVal) {
     return;
   }
 
-  // 2. Nếu người dùng điền TÊN hoặc tiền tố -> Đề xuất học sinh kèm mã tương ứng
+  // 2. Nếu người dùng điền TÊN hoặc tiền tố -> Đề xuất học sinh (bao gồm cả HS trong Lịch sử cũ) kèm các nút chọn đợt trực tiếp
   if (hiddenInput) hiddenInput.value = '';
+  if (batchSpecInput) batchSpecInput.value = '';
   textInput.classList.remove('border-emerald-500', 'bg-emerald-50/50', 'ring-2', 'ring-emerald-300');
   textInput.classList.add('border-amber-400');
 
   const q = removeVietnameseTones((cleanedRaw || raw).toLowerCase()).replace(/\s+/g, ' ').trim();
   const rawNorm = norm(cleanedRaw || raw);
-  const candidates = (appState.students || []).filter(s => {
+  const candidates = scopedPool.filter(s => {
     const sCode = norm(s.studentCode);
     const sName = removeVietnameseTones(String(s.fullName || '').toLowerCase()).trim();
     const sClass = removeVietnameseTones(String(s.className || '').toLowerCase()).trim();
@@ -14411,58 +14902,67 @@ function handleQuickAssignSearchInput(txId, typedVal) {
   }
 
   suggestBox.innerHTML = `
-    <div class="px-2.5 py-1.5 bg-slate-50 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Đề xuất (${candidates.length} học sinh) • Bấm để gán ngay</div>
-    ${sliced.map(s => `
-      <div
-        onmousedown="event.preventDefault(); event.stopPropagation(); selectAndAssignStudent('${escapeAttr(txId)}', '${escapeAttr(s.id)}');"
-        onclick="event.stopPropagation(); selectAndAssignStudent('${escapeAttr(txId)}', '${escapeAttr(s.id)}');"
-        class="p-2.5 hover:bg-emerald-50/80 cursor-pointer flex items-center justify-between gap-2 transition select-none group"
-        title="Bấm để gán học sinh ${escapeAttr(s.fullName)} (${escapeAttr(s.studentCode || 'HS')}) và duyệt hoàn thành học phí"
-      >
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-extrabold text-[10px] uppercase tracking-wide">${escapeHtml(s.studentCode || 'HS')}</span>
-            <span class="font-extrabold text-xs text-slate-900 group-hover:text-emerald-700">${escapeHtml(s.fullName)}</span>
-            <span class="text-[11px] text-slate-500 font-medium">(Lớp ${escapeHtml(s.className || '---')})</span>
-            ${
-              getCurrentBatchLabelForClass(s.className, appState)
-                ? `<span class="tc-batch-badge ${getBatchBadgeColorClass(getCurrentBatchLabelForClass(s.className, appState))}">${escapeHtml(
-                    getCurrentBatchLabelForClass(s.className, appState)
-                  )}</span>`
-                : ''
-            }
-          </div>
-          <div class="text-[11px] text-slate-400 mt-0.5 font-medium">Học phí: ${formatCurrency(s.tuitionFee ?? 600000)} • Bấm để gán ngay</div>
-        </div>
-        <div class="shrink-0 flex items-center gap-1.5">
-          <button
-            type="button"
-            onmousedown="event.preventDefault(); event.stopPropagation(); selectAndAssignStudent('${escapeAttr(txId)}', '${escapeAttr(s.id)}');"
-            class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] shadow-sm transition inline-flex items-center gap-1 cursor-pointer"
+    <div class="px-2.5 py-1.5 bg-slate-50 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Đề xuất (${candidates.length} học sinh) • Bấm đợt để gán trực tiếp</div>
+    ${sliced
+      .map(s => {
+        const stuKey = s.id || s.studentCode || '';
+        const defaultSpec = pickDefaultBatchSpecForQuickAssign(s, scope, inlineBatchLabel, appState);
+        const batchBtnsHtml = renderQuickAssignBatchButtonsHtml(txId, s, scope, appState);
+        return `
+          <div
+            onmousedown="event.preventDefault(); event.stopPropagation(); selectAndAssignStudent('${escapeAttr(txId)}', '${escapeAttr(stuKey)}', '${escapeAttr(defaultSpec)}');"
+            onclick="event.stopPropagation();"
+            class="p-2.5 hover:bg-emerald-50/80 cursor-pointer flex flex-col gap-1 transition select-none group"
+            title="Bấm để gán học sinh ${escapeAttr(s.fullName)} (${escapeAttr(s.studentCode || 'HS')})"
           >
-            <i data-lucide="check" class="w-3 h-3"></i>
-            <span>Gán ngay</span>
-          </button>
-        </div>
-      </div>
-    `).join('')}
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-extrabold text-[10px] uppercase tracking-wide">${escapeHtml(s.studentCode || 'HS')}</span>
+                <span class="font-extrabold text-xs text-slate-900 group-hover:text-emerald-700">${escapeHtml(s.fullName)}</span>
+                <span class="text-[11px] text-slate-500 font-medium">(Lớp ${escapeHtml(s.className || '---')})</span>
+                ${
+                  s._isHistoryOnly
+                    ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 font-extrabold text-[10px]">Lịch sử cũ</span>`
+                    : ''
+                }
+              </div>
+              <div class="text-[11px] text-slate-400 mt-0.5 font-medium">Học phí: ${formatCurrency(s.tuitionFee ?? 600000)}</div>
+              ${batchBtnsHtml}
+            </div>
+          </div>
+        `;
+      })
+      .join('')}
   `;
   suggestBox.classList.remove('hidden');
   if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
 }
 
-function selectQuickAssignStudent(txId, studentId) {
-  const student = (appState.students || []).find(s => s.id === studentId);
+function selectQuickAssignStudent(txId, studentId, batchSpec = '') {
+  const student = findStudentAcrossCurrentAndHistory(studentId, appState);
   if (!student) return;
 
   const hiddenInput = document.getElementById(`quick-assign-stu-id-${txId}`);
+  const batchSpecInput = document.getElementById(`quick-assign-batch-spec-${txId}`);
   const textInput = document.getElementById(`quick-assign-stu-input-${txId}`);
   const clearBtn = document.getElementById(`quick-assign-clear-btn-${txId}`);
   const suggestBox = document.getElementById(`quick-assign-suggest-box-${txId}`);
 
-  if (hiddenInput) hiddenInput.value = student.id;
+  const cleanSpec = String(batchSpec || '').trim();
+  const prevSpec = batchSpecInput ? String(batchSpecInput.value || '').trim() : '';
+  const prevTypedBatch = (() => {
+    const m = String(textInput?.value || '').match(/((?:ĐỢT|DOT)\s*(?:SỐ\s*|SO\s*)?\d+)(?!\d)/i);
+    return m ? formatBatchDisplayLabel(m[1]) : '';
+  })();
+  const effectiveSpec = cleanSpec || prevSpec || prevTypedBatch;
+  const resolvedBatch = effectiveSpec ? resolveBatchForStudent(student, effectiveSpec, appState) : null;
+
+  if (hiddenInput) hiddenInput.value = student.id || student.studentCode || '';
+  if (batchSpecInput && effectiveSpec) batchSpecInput.value = effectiveSpec;
   if (textInput) {
-    textInput.value = `[${student.studentCode || 'HS'}] ${student.fullName} (Lớp ${student.className || '---'})`;
+    const clsDisp = resolvedBatch?.className || student.className || '---';
+    const batchSuffix = resolvedBatch?.batchLabel ? ` • ${resolvedBatch.batchLabel}` : '';
+    textInput.value = `[${student.studentCode || 'HS'}] ${student.fullName} (Lớp ${clsDisp})${batchSuffix}`;
     textInput.classList.remove('border-amber-400');
     textInput.classList.add('border-emerald-500', 'bg-emerald-50/50', 'ring-2', 'ring-emerald-300');
   }
@@ -14473,18 +14973,20 @@ function selectQuickAssignStudent(txId, studentId) {
   }
 }
 
-async function selectAndAssignStudent(txId, studentId) {
-  selectQuickAssignStudent(txId, studentId);
-  await handleQuickAssignStudentToTx(txId, studentId);
+async function selectAndAssignStudent(txId, studentId, batchSpec = '') {
+  selectQuickAssignStudent(txId, studentId, batchSpec);
+  await handleQuickAssignStudentToTx(txId, studentId, batchSpec);
 }
 
 function clearQuickAssignSelection(txId) {
   const hiddenInput = document.getElementById(`quick-assign-stu-id-${txId}`);
+  const batchSpecInput = document.getElementById(`quick-assign-batch-spec-${txId}`);
   const textInput = document.getElementById(`quick-assign-stu-input-${txId}`);
   const clearBtn = document.getElementById(`quick-assign-clear-btn-${txId}`);
   const suggestBox = document.getElementById(`quick-assign-suggest-box-${txId}`);
 
   if (hiddenInput) hiddenInput.value = '';
+  if (batchSpecInput) batchSpecInput.value = '';
   if (textInput) {
     textInput.value = '';
     textInput.classList.remove('border-emerald-500', 'bg-emerald-50/50', 'ring-2', 'ring-emerald-300');
@@ -14559,7 +15061,7 @@ function refreshAllViewsAfterStudentLinkChange() {
   }
 }
 
-async function handleQuickAssignStudentToTx(txId, explicitStuId = '') {
+async function handleQuickAssignStudentToTx(txId, explicitStuId = '', explicitBatchSpec = '') {
   const rawKey = String(txId || '').trim();
   const isReqKey = rawKey.startsWith('REQ::');
   const cleanReqId = rawKey.replace(/^REQ::/i, '');
@@ -14575,10 +15077,11 @@ async function handleQuickAssignStudentToTx(txId, explicitStuId = '') {
 
   const domKey = req ? (isReqKey ? rawKey : `REQ::${req.id}`) : tx.id;
   const hiddenInput = document.getElementById(`quick-assign-stu-id-${domKey}`) || document.getElementById(`quick-assign-stu-id-${rawKey}`);
+  const batchSpecInput = document.getElementById(`quick-assign-batch-spec-${domKey}`) || document.getElementById(`quick-assign-batch-spec-${rawKey}`);
   const textInput = document.getElementById(`quick-assign-stu-input-${domKey}`) || document.getElementById(`quick-assign-stu-input-${rawKey}`);
   let stuId = explicitStuId || (hiddenInput ? hiddenInput.value : '');
 
-  // Nếu chưa có stuId trong hiddenInput, tự động đối chiếu dựa trên nội dung đã gõ trong textInput (hỗ trợ cả khi gõ kèm số đợt)
+  // Nếu chưa có stuId trong hiddenInput, tự động đối chiếu dựa trên nội dung đã gõ trong textInput (hỗ trợ cả khi gõ kèm số đợt & HS lịch sử cũ)
   let typedBatchInQuickInput = '';
   if (textInput && textInput.value.trim()) {
     const raw = textInput.value.trim();
@@ -14587,7 +15090,7 @@ async function handleQuickAssignStudentToTx(txId, explicitStuId = '') {
     if (!stuId) {
       const found = resolveStudentFromModalInput(raw, '', appState);
       if (found) {
-        stuId = found.id;
+        stuId = found.id || found.studentCode || '';
       }
     }
   }
@@ -14597,31 +15100,37 @@ async function handleQuickAssignStudentToTx(txId, explicitStuId = '') {
     if (textInput) textInput.focus();
     return;
   }
-  const student = (appState.students || []).find(s => s.id === stuId);
+  const student = findStudentAcrossCurrentAndHistory(stuId, appState);
   if (!student) {
     showToast('Không tìm thấy thông tin học sinh được chọn!', 'error');
     return;
   }
 
-  const targetBatchObj = resolveTargetBatchForClass(
-    student.className,
-    typedBatchInQuickInput || 'CURRENT',
-    appState
-  );
-  const targetBatch = targetBatchObj.batchLabel || getCurrentBatchLabelForClass(student.className, appState);
+  const scope = _quickAssignScopeByTxId[domKey] || _quickAssignScopeByTxId[rawKey] || 'all';
+  const storedBatchSpec = batchSpecInput ? String(batchSpecInput.value || '').trim() : '';
+  const resolvedBatchSpec =
+    String(explicitBatchSpec || '').trim() ||
+    storedBatchSpec ||
+    typedBatchInQuickInput ||
+    (scope === 'history' || student._isHistoryOnly
+      ? pickDefaultBatchSpecForQuickAssign(student, 'history', '', appState)
+      : 'CURRENT');
+
+  const targetBatchObj = resolveBatchForStudent(student, resolvedBatchSpec || 'CURRENT', appState);
+  const resolvedClassName = targetBatchObj.className || student.className || '';
+  const targetBatch = targetBatchObj.batchLabel || getCurrentBatchLabelForClass(resolvedClassName, appState);
 
   if (req) {
     const oldBatchInfo = resolveTransactionBatchInfo(req, appState);
     const oldStu =
       oldBatchInfo.matchedStu ||
-      (appState.students || []).find(
-        s => s && (s.id === req.studentRecordId || (req.studentCode && s.studentCode === req.studentCode))
-      );
+      oldBatchInfo.histMatchedStu ||
+      findStudentAcrossCurrentAndHistory(req.studentRecordId || req.studentCode, appState);
 
     req.studentRecordId = student.id || '';
     req.studentCode = student.studentCode || '';
     req.studentName = student.fullName || '';
-    req.className = student.className || '';
+    req.className = resolvedClassName;
     req.batchLabel = targetBatch;
     req.historyBatchId = targetBatchObj.targetType === 'history' ? targetBatchObj.historyId : '';
     req.batchTargetType = targetBatchObj.targetType;
@@ -14632,7 +15141,7 @@ async function handleQuickAssignStudentToTx(txId, explicitStuId = '') {
       oldStu,
       oldBatchInfo,
       newStu: student,
-      newBatchInfo: targetBatchObj,
+      newBatchInfo: { ...targetBatchObj, className: resolvedClassName },
       isActiveIncome: true,
       amountVnd: req.amount,
       dateStr: reqDateStr,
@@ -14640,7 +15149,7 @@ async function handleQuickAssignStudentToTx(txId, explicitStuId = '') {
       itemId: req.id,
       stateObj: appState
     });
-    syncActiveBatchSelectionContext(targetBatchObj);
+    syncActiveBatchSelectionContext({ ...targetBatchObj, className: resolvedClassName });
 
     refreshAllViewsAfterStudentLinkChange();
     openTransactionDetailModal(`REQ::${req.id}`);
@@ -14656,9 +15165,8 @@ async function handleQuickAssignStudentToTx(txId, explicitStuId = '') {
   const oldBatchInfo = resolveTransactionBatchInfo(tx, appState);
   const oldStu =
     oldBatchInfo.matchedStu ||
-    (appState.students || []).find(
-      s => s && (s.id === tx.studentRecordId || (tx.studentCode && s.studentCode === tx.studentCode))
-    );
+    oldBatchInfo.histMatchedStu ||
+    findStudentAcrossCurrentAndHistory(tx.studentRecordId || tx.studentCode, appState);
 
   const oldTxCopy = { ...tx };
   const prevTsInfo = resolveTransactionTimestamps(tx, appState);
@@ -14667,7 +15175,7 @@ async function handleQuickAssignStudentToTx(txId, explicitStuId = '') {
   tx.studentRecordId = student.id || '';
   tx.studentCode = student.studentCode || '';
   tx.studentName = student.fullName || '';
-  tx.className = student.className || '';
+  tx.className = resolvedClassName;
   tx.batchLabel = targetBatch;
   tx.historyBatchId = targetBatchObj.targetType === 'history' ? targetBatchObj.historyId : '';
   tx.batchTargetType = targetBatchObj.targetType;
@@ -14687,7 +15195,7 @@ async function handleQuickAssignStudentToTx(txId, explicitStuId = '') {
     oldStu,
     oldBatchInfo,
     newStu: student,
-    newBatchInfo: targetBatchObj,
+    newBatchInfo: { ...targetBatchObj, className: resolvedClassName },
     isActiveIncome: tx.type === 'Thu' && !isTransactionExcludedFromSystem(tx, appState),
     amountVnd: tx.amount,
     dateStr: txDateStr,
@@ -14695,10 +15203,10 @@ async function handleQuickAssignStudentToTx(txId, explicitStuId = '') {
     itemId: tx.id,
     stateObj: appState
   });
-  syncActiveBatchSelectionContext(targetBatchObj);
+  syncActiveBatchSelectionContext({ ...targetBatchObj, className: resolvedClassName });
 
   // 3. Nếu là đợt hiện tại và có yêu cầu chờ duyệt cũ của học sinh này -> đánh dấu Đã duyệt
-  if (targetBatchObj.targetType === 'current') {
+  if (targetBatchObj.targetType === 'current' && !student._isHistoryOnly) {
     const matchedReq = (appState.paymentRequests || []).find(
       r =>
         (r.studentRecordId === student.id || r.studentCode === student.studentCode) &&
@@ -14735,9 +15243,8 @@ async function handleUnassignStudentFromTx(txId) {
     const oldBatchInfo = resolveTransactionBatchInfo(req, appState);
     const oldStu =
       oldBatchInfo.matchedStu ||
-      (appState.students || []).find(
-        s => s && (s.id === req.studentRecordId || (req.studentCode && s.studentCode === req.studentCode))
-      );
+      oldBatchInfo.histMatchedStu ||
+      findStudentAcrossCurrentAndHistory(req.studentRecordId || req.studentCode, appState);
     req.studentRecordId = '';
     req.studentCode = '';
     req.studentName = '';
@@ -14770,9 +15277,8 @@ async function handleUnassignStudentFromTx(txId) {
   const oldBatchInfo = resolveTransactionBatchInfo(tx, appState);
   const oldStu =
     oldBatchInfo.matchedStu ||
-    (appState.students || []).find(
-      s => s && (s.id === tx.studentRecordId || (tx.studentCode && s.studentCode === tx.studentCode))
-    );
+    oldBatchInfo.histMatchedStu ||
+    findStudentAcrossCurrentAndHistory(tx.studentRecordId || tx.studentCode, appState);
   const oldTxCopy = { ...tx };
   tx.studentRecordId = '';
   tx.studentCode = '';
@@ -15547,59 +16053,69 @@ function editTransactionRecord(transId) {
 }
 
 function resolveStudentFromModalInput(rawCodeOrName = '', explicitStuId = '', stateObj = appState) {
-  const students = Array.isArray(stateObj?.students) ? stateObj.students : appState.students || [];
+  const activeStudents = Array.isArray(stateObj?.students) ? stateObj.students : appState.students || [];
   const cleanId = String(explicitStuId || '').trim();
-  if (cleanId) {
-    const byId = students.find(s => s && s.id === cleanId);
-    if (byId) return byId;
-  }
   const raw = String(rawCodeOrName || '').trim();
-  if (!raw) return null;
 
-  // 1. Tách mã HS nếu có trong chuỗi (kể cả khi đi kèm số đợt như "HS037 ĐỢT 4" hoặc "[HS037] Phương Thảo")
-  const extractedCode = extractCleanStudentCodeToken(raw);
-  if (extractedCode) {
-    const byExtractedCode = students.find(
-      s => s && String(s.studentCode || '').trim().toUpperCase() === extractedCode
+  const matchInList = students => {
+    if (!Array.isArray(students) || students.length === 0) return null;
+    if (cleanId) {
+      const byId = students.find(s => s && s.id === cleanId);
+      if (byId) return byId;
+    }
+    if (!raw) return null;
+
+    // 1. Tách mã HS nếu có trong chuỗi (kể cả khi đi kèm số đợt như "HS037 ĐỢT 4" hoặc "[HS037] Phương Thảo")
+    const extractedCode = extractCleanStudentCodeToken(raw);
+    if (extractedCode) {
+      const byExtractedCode = students.find(
+        s => s && String(s.studentCode || '').trim().toUpperCase() === extractedCode
+      );
+      if (byExtractedCode) return byExtractedCode;
+    }
+
+    // 2. Loại bỏ cụm "ĐỢT X", "ĐỢT SỐ X", "(Lớp ...)", "Lớp ...", dấu ngoặc trước khi đối chiếu tên/mã
+    const stripped = raw
+      .replace(/(?:ĐỢT|DOT)\s*(?:SỐ\s*|SO\s*)?\d+/gi, ' ')
+      .replace(/\(\s*LỚP[^)]*\)/gi, ' ')
+      .replace(/\bLỚP\s+[^\s•()[\]-]+/gi, ' ')
+      .replace(/\[[^\]]*\]/g, ' ')
+      .replace(/[•|()-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    const targetStr = stripped || raw;
+    const norm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const rawNorm = norm(targetStr);
+    const byExactCode = students.find(
+      s => s && String(s.studentCode || '').trim().toUpperCase() === targetStr.toUpperCase()
     );
-    if (byExtractedCode) return byExtractedCode;
-  }
-
-  // 2. Loại bỏ cụm "ĐỢT X", "ĐỢT SỐ X", "(Lớp ...)", "Lớp ...", dấu ngoặc trước khi đối chiếu tên/mã
-  const stripped = raw
-    .replace(/(?:ĐỢT|DOT)\s*(?:SỐ\s*|SO\s*)?\d+/gi, ' ')
-    .replace(/\(\s*LỚP[^)]*\)/gi, ' ')
-    .replace(/\bLỚP\s+[^\s•()[\]-]+/gi, ' ')
-    .replace(/\[[^\]]*\]/g, ' ')
-    .replace(/[•|()-]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  const targetStr = stripped || raw;
-  const norm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const rawNorm = norm(targetStr);
-  const byExactCode = students.find(
-    s => s && String(s.studentCode || '').trim().toUpperCase() === targetStr.toUpperCase()
-  );
-  if (byExactCode) return byExactCode;
-  if (rawNorm.length >= 2) {
-    const byCodeSuffix = students.find(s => {
-      const c = norm(s?.studentCode);
-      return c && (c === rawNorm || c.endsWith(rawNorm));
+    if (byExactCode) return byExactCode;
+    if (rawNorm.length >= 2) {
+      const byCodeSuffix = students.find(s => {
+        const c = norm(s?.studentCode);
+        return c && (c === rawNorm || c.endsWith(rawNorm));
+      });
+      if (byCodeSuffix) return byCodeSuffix;
+    }
+    const q = removeVietnameseTones(targetStr.toLowerCase()).replace(/\s+/g, ' ').trim();
+    if (!q) return null;
+    const byExactName = students.find(
+      s => s && removeVietnameseTones(String(s.fullName || '').toLowerCase()).replace(/\s+/g, ' ').trim() === q
+    );
+    if (byExactName) return byExactName;
+    const partialMatches = students.filter(s => {
+      const sName = removeVietnameseTones(String(s?.fullName || '').toLowerCase()).replace(/\s+/g, ' ').trim();
+      return sName && (sName.includes(q) || q.includes(sName));
     });
-    if (byCodeSuffix) return byCodeSuffix;
-  }
-  const q = removeVietnameseTones(targetStr.toLowerCase()).replace(/\s+/g, ' ').trim();
-  if (!q) return null;
-  const byExactName = students.find(
-    s => s && removeVietnameseTones(String(s.fullName || '').toLowerCase()).replace(/\s+/g, ' ').trim() === q
-  );
-  if (byExactName) return byExactName;
-  const partialMatches = students.filter(s => {
-    const sName = removeVietnameseTones(String(s?.fullName || '').toLowerCase()).replace(/\s+/g, ' ').trim();
-    return sName && (sName.includes(q) || q.includes(sName));
-  });
-  return partialMatches.length === 1 ? partialMatches[0] : null;
+    return partialMatches.length === 1 ? partialMatches[0] : null;
+  };
+
+  const activeHit = matchInList(activeStudents);
+  if (activeHit) return activeHit;
+
+  const historyOnly = getAssignableStudentPool(stateObj).filter(s => s && s._isHistoryOnly);
+  return matchInList(historyOnly);
 }
 
 function syncTransModalBatchControlsUI(student, rawBatchVal = '', explicitHistId = '') {
@@ -15609,7 +16125,7 @@ function syncTransModalBatchControlsUI(student, rawBatchVal = '', explicitHistId
   const hintEl = document.getElementById('trans-form-batch-link-hint');
   if (!batchSelect || !hintEl) return;
 
-  if (!student || !student.className) {
+  if (!student) {
     if (histInput) histInput.value = '';
     batchSelect.innerHTML = '';
     batchSelect.classList.add('hidden');
@@ -15618,11 +16134,13 @@ function syncTransModalBatchControlsUI(student, rawBatchVal = '', explicitHistId
     return;
   }
 
-  const cls = String(student.className).trim();
-  const batches = getAvailableBatchesForClass(cls, appState);
+  const cls = String(student.className || '').trim();
+  const batches = getAvailableBatchesForStudent(student, appState);
   const currentText = String(rawBatchVal !== undefined ? rawBatchVal : batchInput?.value || '').trim();
-  const spec = explicitHistId ? `HIST::${explicitHistId}` : currentText || 'CURRENT';
-  const resolved = resolveTargetBatchForClass(cls, spec, appState);
+  const defaultSpec =
+    student._isHistoryOnly && student._defaultHistoryId ? `HIST::${student._defaultHistoryId}` : 'CURRENT';
+  const spec = explicitHistId ? `HIST::${explicitHistId}` : currentText || defaultSpec;
+  const resolved = resolveBatchForStudent(student, spec, appState);
 
   if (histInput) {
     histInput.value = resolved.targetType === 'history' ? resolved.historyId : '';
@@ -15630,10 +16148,11 @@ function syncTransModalBatchControlsUI(student, rawBatchVal = '', explicitHistId
 
   const opts = batches.map(b => {
     const suffix = b.targetType === 'history' ? 'Lịch sử cũ' : 'Lớp học hiện tại';
+    const clsDiff = b.className && cls && b.className.toLowerCase() !== cls.toLowerCase() ? ` • Lớp ${b.className}` : '';
     const selected = b.value === resolved.value ? 'selected' : '';
     return `<option value="${escapeAttr(b.value)}" ${selected}>${escapeHtml(b.batchLabel)}${
       b.periodLabel ? ` • ${escapeHtml(formatShortPeriodLabel(b.periodLabel))}` : ''
-    } (${suffix})</option>`;
+    }${escapeHtml(clsDiff)} (${suffix})</option>`;
   });
   if (resolved.targetType === 'custom' && resolved.batchLabel) {
     opts.push(
@@ -15648,17 +16167,18 @@ function syncTransModalBatchControlsUI(student, rawBatchVal = '', explicitHistId
     batchSelect.classList.add('hidden');
   }
 
+  const resolvedCls = resolved.className || cls;
   if (resolved.targetType === 'history') {
     hintEl.className = 'mt-1 text-[11px] font-bold text-amber-700 leading-snug';
-    hintEl.textContent = `↪ Trỏ về Lịch sử cũ: Lớp ${cls} • ${resolved.batchLabel}${resolved.periodLabel ? ` (${resolved.periodLabel})` : ''}`;
+    hintEl.textContent = `↪ Trỏ về Lịch sử cũ: Lớp ${resolvedCls} • ${resolved.batchLabel}${resolved.periodLabel ? ` (${resolved.periodLabel})` : ''}`;
     hintEl.classList.remove('hidden');
   } else if (resolved.targetType === 'current') {
     hintEl.className = 'mt-1 text-[11px] font-bold text-blue-700 leading-snug';
-    hintEl.textContent = `↪ Trỏ về Lớp học hiện tại: Lớp ${cls} • ${resolved.batchLabel}${resolved.periodLabel ? ` (${resolved.periodLabel})` : ''}`;
+    hintEl.textContent = `↪ Trỏ về Lớp học hiện tại: Lớp ${resolvedCls} • ${resolved.batchLabel}${resolved.periodLabel ? ` (${resolved.periodLabel})` : ''}`;
     hintEl.classList.remove('hidden');
   } else if (resolved.batchLabel) {
     hintEl.className = 'mt-1 text-[11px] font-semibold text-slate-500 leading-snug';
-    hintEl.textContent = `ℹ Đợt tùy chỉnh (${resolved.batchLabel}) — không làm thay đổi đợt hiện tại của lớp ${cls}`;
+    hintEl.textContent = `ℹ Đợt tùy chỉnh (${resolved.batchLabel}) — không làm thay đổi đợt hiện tại của lớp ${resolvedCls}`;
     hintEl.classList.remove('hidden');
   } else {
     hintEl.classList.add('hidden');
@@ -15670,13 +16190,11 @@ function handleTransModalBatchSelect(selectedVal = '') {
   const codeInput = document.getElementById('trans-form-student-code');
   const batchInput = document.getElementById('trans-form-batch');
   const histInput = document.getElementById('trans-form-history-id');
-  const matchedStu = resolveStudentFromModalInput(
-    codeInput ? codeInput.value : '',
-    idInput ? idInput.value : '',
-    appState
-  );
+  const matchedStu =
+    findStudentAcrossCurrentAndHistory(idInput ? idInput.value : '', appState) ||
+    resolveStudentFromModalInput(codeInput ? codeInput.value : '', idInput ? idInput.value : '', appState);
   if (!matchedStu) return;
-  const resolved = resolveTargetBatchForClass(matchedStu.className, selectedVal, appState);
+  const resolved = resolveBatchForStudent(matchedStu, selectedVal, appState);
   if (batchInput && resolved.batchLabel) {
     batchInput.value = resolved.batchLabel;
   }
@@ -15694,21 +16212,26 @@ function updateTransModalStudentPreviewUI(student, preserveBatchValue = false, e
   const batchInput = document.getElementById('trans-form-batch');
 
   if (student) {
-    if (idInput) idInput.value = student.id || '';
+    if (idInput) idInput.value = student.id || student.studentCode || '';
     if (codeInput && document.activeElement !== codeInput) {
       codeInput.value = student.studentCode || student.fullName || '';
     }
     if (clearBtn) clearBtn.classList.remove('hidden');
-    const clsBatch = getCurrentBatchLabelForClass(student.className, appState);
+    const clsBatch = student._isHistoryOnly
+      ? student._defaultBatchLabel || getAvailableBatchesForStudent(student, appState)[0]?.batchLabel || ''
+      : getCurrentBatchLabelForClass(student.className, appState);
     if (batchInput && (!preserveBatchValue || !batchInput.value.trim())) {
       if (clsBatch) batchInput.value = clsBatch;
     }
     const activeBatch = batchInput && batchInput.value.trim() ? formatBatchDisplayLabel(batchInput.value) : clsBatch;
+    const effHistId = explicitHistId || (student._isHistoryOnly && !preserveBatchValue ? student._defaultHistoryId || '' : '');
     if (previewEl) {
-      previewEl.textContent = `✓ ${student.fullName} (${student.studentCode || 'HS'}) • Lớp ${student.className || '---'}${activeBatch ? ` • ${activeBatch}` : ''}`;
+      previewEl.textContent = `✓ ${student.fullName} (${student.studentCode || 'HS'})${
+        student._isHistoryOnly ? ' [Lịch sử cũ]' : ''
+      } • Lớp ${student.className || '---'}${activeBatch ? ` • ${activeBatch}` : ''}`;
       previewEl.classList.remove('hidden');
     }
-    syncTransModalBatchControlsUI(student, activeBatch, explicitHistId);
+    syncTransModalBatchControlsUI(student, activeBatch, effHistId);
   } else {
     if (idInput) idInput.value = '';
     if (clearBtn) {
@@ -15763,11 +16286,12 @@ function handleTransModalBatchInput(rawVal = '') {
 }
 
 function selectTransModalStudent(studentId) {
-  const stu = (appState.students || []).find(s => s && s.id === studentId);
+  const stu = findStudentAcrossCurrentAndHistory(studentId, appState);
   if (!stu) return;
   const histInput = document.getElementById('trans-form-history-id');
-  if (histInput) histInput.value = '';
-  updateTransModalStudentPreviewUI(stu, false, '');
+  const defHistId = stu._isHistoryOnly ? stu._defaultHistoryId || '' : '';
+  if (histInput) histInput.value = defHistId;
+  updateTransModalStudentPreviewUI(stu, false, defHistId);
   const suggestBox = document.getElementById('trans-form-student-suggest');
   if (suggestBox) {
     suggestBox.innerHTML = '';
@@ -15827,7 +16351,7 @@ function handleTransModalStudentSearch(typedVal) {
   const norm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const rawNorm = norm(cleanedRaw || raw);
 
-  const candidates = (appState.students || []).filter(s => {
+  const candidates = getAssignableStudentPool(appState).filter(s => {
     if (!s) return false;
     if (!q) return true;
     const sCode = norm(s.studentCode);
@@ -15854,8 +16378,8 @@ function handleTransModalStudentSearch(typedVal) {
     .map(
       s => `
       <div
-        onmousedown="event.preventDefault(); event.stopPropagation(); selectTransModalStudent('${escapeAttr(s.id)}');"
-        onclick="event.stopPropagation(); selectTransModalStudent('${escapeAttr(s.id)}');"
+        onmousedown="event.preventDefault(); event.stopPropagation(); selectTransModalStudent('${escapeAttr(s.id || s.studentCode || '')}');"
+        onclick="event.stopPropagation();"
         class="p-2 hover:bg-emerald-50 cursor-pointer flex items-center justify-between gap-2 text-xs transition"
       >
         <div class="min-w-0 truncate">
@@ -15864,6 +16388,11 @@ function handleTransModalStudentSearch(typedVal) {
           )}</span>
           <span class="font-extrabold text-slate-900">${escapeHtml(s.fullName)}</span>
           <span class="text-slate-500 ml-1">(Lớp ${escapeHtml(s.className || '---')})</span>
+          ${
+            s._isHistoryOnly
+              ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-bold text-[10px]">Lịch sử cũ</span>`
+              : ''
+          }
         </div>
         <span class="text-[10px] font-bold ${
           s.status === 'Đã hoàn thành' ? 'text-emerald-600' : 'text-amber-700'
@@ -15905,10 +16434,11 @@ function openTransactionModal(defaultType = 'Thu', editTransId = '') {
   if (suggestBox) suggestBox.classList.add('hidden');
 
   if (existingReq) {
-    const linkedStu = (appState.students || []).find(
-      s => s && (s.id === existingReq.studentRecordId || (existingReq.studentCode && s.studentCode === existingReq.studentCode))
-    );
     const bInfo = resolveTransactionBatchInfo(existingReq, appState);
+    const linkedStu =
+      bInfo.matchedStu ||
+      bInfo.histMatchedStu ||
+      findStudentAcrossCurrentAndHistory(existingReq.studentRecordId || existingReq.studentCode, appState);
     const reqAmt =
       normalizeStoredVnd(existingReq.amount) || (linkedStu ? normalizeStoredVnd(linkedStu.tuitionFee) : 600000);
     if (idInput) idInput.value = `REQ::${existingReq.id}`;
@@ -15937,10 +16467,11 @@ function openTransactionModal(defaultType = 'Thu', editTransId = '') {
     if (customTagInput) customTagInput.value = '';
     if (submitBtn) submitBtn.textContent = 'Lưu Thay Đổi Card';
   } else if (existingTx) {
-    const linkedStu = (appState.students || []).find(
-      s => s && (s.id === existingTx.studentRecordId || (existingTx.studentCode && s.studentCode === existingTx.studentCode))
-    );
     const bInfo = resolveTransactionBatchInfo(existingTx, appState);
+    const linkedStu =
+      bInfo.matchedStu ||
+      bInfo.histMatchedStu ||
+      findStudentAcrossCurrentAndHistory(existingTx.studentRecordId || existingTx.studentCode, appState);
     if (idInput) idInput.value = existingTx.id;
     if (typeSelect) typeSelect.value = type;
     if (dateInput) dateInput.value = String(existingTx.date || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
@@ -16048,10 +16579,14 @@ function saveTransactionForm(event) {
     (document.getElementById('trans-form-batch')?.value || '').trim() || inlineBatchFromStudentField
   );
   const explicitHistId = (document.getElementById('trans-form-history-id')?.value || '').trim();
+  const defaultModalSpec =
+    matchedStu && matchedStu._isHistoryOnly && matchedStu._defaultHistoryId
+      ? `HIST::${matchedStu._defaultHistoryId}`
+      : 'CURRENT';
   const targetBatchObj = matchedStu
-    ? resolveTargetBatchForClass(
-        matchedStu.className,
-        explicitHistId ? `HIST::${explicitHistId}` : typedBatch || 'CURRENT',
+    ? resolveBatchForStudent(
+        matchedStu,
+        explicitHistId ? `HIST::${explicitHistId}` : typedBatch || defaultModalSpec,
         appState
       )
     : {
@@ -16062,8 +16597,9 @@ function saveTransactionForm(event) {
         periodLabel: '',
         isHistorical: false
       };
+  const resolvedClassName = targetBatchObj.className || (matchedStu ? matchedStu.className : '');
   const batchLabel =
-    targetBatchObj.batchLabel || typedBatch || (matchedStu ? getCurrentBatchLabelForClass(matchedStu.className, appState) : '');
+    targetBatchObj.batchLabel || typedBatch || (matchedStu ? getCurrentBatchLabelForClass(resolvedClassName, appState) : '');
   const method = document.getElementById('trans-form-method').value || 'Chuyển khoản';
   const isExcluded = Boolean(document.getElementById('trans-form-excluded')?.checked);
   const customTag = (document.getElementById('trans-form-custom-tag')?.value || '').trim();
@@ -16076,9 +16612,8 @@ function saveTransactionForm(event) {
       const oldBatchInfo = resolveTransactionBatchInfo(req, appState);
       const oldStu =
         oldBatchInfo.matchedStu ||
-        (appState.students || []).find(
-          s => s && (s.id === req.studentRecordId || (req.studentCode && s.studentCode === req.studentCode))
-        );
+        oldBatchInfo.histMatchedStu ||
+        findStudentAcrossCurrentAndHistory(req.studentRecordId || req.studentCode, appState);
 
       recordExactSmallAmount(appState, req.id, studentCode, amount);
       req.amount = amount;
@@ -16091,7 +16626,7 @@ function saveTransactionForm(event) {
       req.studentRecordId = matchedStu ? matchedStu.id : '';
       req.studentCode = matchedStu ? matchedStu.studentCode : studentCode;
       req.studentName = matchedStu ? matchedStu.fullName : (studentCode ? req.studentName : '');
-      req.className = matchedStu ? matchedStu.className : (studentCode ? req.className : '');
+      req.className = matchedStu ? resolvedClassName : (studentCode ? req.className : '');
       req.batchLabel = batchLabel;
       req.historyBatchId = targetBatchObj.targetType === 'history' ? targetBatchObj.historyId : '';
       req.batchTargetType = targetBatchObj.targetType;
@@ -16103,7 +16638,7 @@ function saveTransactionForm(event) {
         oldStu,
         oldBatchInfo,
         newStu: matchedStu,
-        newBatchInfo: targetBatchObj,
+        newBatchInfo: { ...targetBatchObj, className: resolvedClassName },
         isActiveIncome: !isExcluded && type === 'Thu' && Boolean(matchedStu),
         amountVnd: amount,
         dateStr: date,
@@ -16111,7 +16646,7 @@ function saveTransactionForm(event) {
         itemId: req.id,
         stateObj: appState
       });
-      if (matchedStu) syncActiveBatchSelectionContext(targetBatchObj);
+      if (matchedStu) syncActiveBatchSelectionContext({ ...targetBatchObj, className: resolvedClassName });
 
       closeTransactionModal();
       refreshAllViewsAfterStudentLinkChange();
@@ -16141,9 +16676,8 @@ function saveTransactionForm(event) {
       const oldBatchInfo = resolveTransactionBatchInfo(oldTx, appState);
       const oldStu =
         oldBatchInfo.matchedStu ||
-        (appState.students || []).find(
-          s => s && (s.id === oldTx.studentRecordId || (oldTx.studentCode && s.studentCode === oldTx.studentCode))
-        );
+        oldBatchInfo.histMatchedStu ||
+        findStudentAcrossCurrentAndHistory(oldTx.studentRecordId || oldTx.studentCode, appState);
 
       recordExactSmallAmount(appState, editId, studentCode, amount);
       let finalDesc = description;
@@ -16175,7 +16709,7 @@ function saveTransactionForm(event) {
         studentRecordId: matchedStu ? matchedStu.id : '',
         studentCode,
         studentName: matchedStu ? matchedStu.fullName : '',
-        className: matchedStu ? matchedStu.className : '',
+        className: matchedStu ? resolvedClassName : '',
         period: targetBatchObj.periodLabel || oldTx.period || '',
         batchLabel,
         historyBatchId: targetBatchObj.targetType === 'history' ? targetBatchObj.historyId : '',
@@ -16198,7 +16732,7 @@ function saveTransactionForm(event) {
         oldStu,
         oldBatchInfo,
         newStu: matchedStu,
-        newBatchInfo: targetBatchObj,
+        newBatchInfo: { ...targetBatchObj, className: resolvedClassName },
         isActiveIncome,
         amountVnd: amount,
         dateStr: date,
@@ -16206,9 +16740,9 @@ function saveTransactionForm(event) {
         itemId: editId,
         stateObj: appState
       });
-      if (matchedStu) syncActiveBatchSelectionContext(targetBatchObj);
+      if (matchedStu) syncActiveBatchSelectionContext({ ...targetBatchObj, className: resolvedClassName });
 
-      if (isActiveIncome && targetBatchObj.targetType === 'current') {
+      if (isActiveIncome && targetBatchObj.targetType === 'current' && !matchedStu._isHistoryOnly) {
         const matchedReq = (appState.paymentRequests || []).find(
           r =>
             (r.studentRecordId === matchedStu.id || r.studentCode === matchedStu.studentCode) &&
@@ -16253,7 +16787,7 @@ function saveTransactionForm(event) {
     studentRecordId: matchedStu ? matchedStu.id : '',
     studentCode,
     studentName: matchedStu ? matchedStu.fullName : '',
-    className: matchedStu ? matchedStu.className : '',
+    className: matchedStu ? resolvedClassName : '',
     period: targetBatchObj.periodLabel || '',
     batchLabel,
     historyBatchId: targetBatchObj.targetType === 'history' ? targetBatchObj.historyId : '',
@@ -16275,7 +16809,7 @@ function saveTransactionForm(event) {
       oldStu: null,
       oldBatchInfo: null,
       newStu: matchedStu,
-      newBatchInfo: targetBatchObj,
+      newBatchInfo: { ...targetBatchObj, className: resolvedClassName },
       isActiveIncome: true,
       amountVnd: amount,
       dateStr: date,
@@ -16283,7 +16817,7 @@ function saveTransactionForm(event) {
       itemId: newTxId,
       stateObj: appState
     });
-    syncActiveBatchSelectionContext(targetBatchObj);
+    syncActiveBatchSelectionContext({ ...targetBatchObj, className: resolvedClassName });
   }
 
   closeTransactionModal();
