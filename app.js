@@ -3670,7 +3670,7 @@ function initStandaloneIosLifecycle() {
 
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && window.location?.protocol?.startsWith('http')) {
     navigator.serviceWorker
-      .register('./sw.js?v=20261220_v80', { updateViaCache: 'none' })
+      .register('./sw.js?v=20261225_v81', { updateViaCache: 'none' })
       .then(reg => {
         if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
       })
@@ -4229,6 +4229,9 @@ function detectActionDescription(prevJson, nextJsonOrObj) {
       prev.settings?.txCustomTagsJson !== next.settings?.txCustomTagsJson
     ) {
       return 'Gắn / Gỡ tag Không ghi nhận giao dịch vào hệ thống';
+    }
+    if (prev.settings?.classHistoryJson !== next.settings?.classHistoryJson) {
+      return 'Thêm / Chỉnh sửa / Xóa dữ liệu lớp học lịch sử cũ';
     }
     if ((prev.transactions || []).length !== (next.transactions || []).length) {
       return 'Cập nhật Sổ Thu - Chi';
@@ -9676,7 +9679,25 @@ function handleStudentModalClassSelectChange(selectedVal) {
   }
 }
 
+let _studentModalHistoryCtx = null;
+
+function resetStudentModalHistoryModeUI() {
+  _studentModalHistoryCtx = null;
+  document.getElementById('stu-form-history-pick-wrap')?.classList.add('hidden');
+  const statusHintEl = document.getElementById('stu-form-status-hint');
+  if (statusHintEl) {
+    statusHintEl.textContent = '';
+    statusHintEl.classList.add('hidden');
+  }
+  document.getElementById('stu-form-start-date-wrap')?.classList.remove('hidden');
+  const clsSelectEl = document.getElementById('stu-form-class-select');
+  if (clsSelectEl) clsSelectEl.disabled = false;
+  const statusEl = document.getElementById('stu-form-status');
+  if (statusEl) statusEl.disabled = false;
+}
+
 function openStudentModal(studentId = '', preferredClass = '') {
+  resetStudentModalHistoryModeUI();
   const modal = document.getElementById('student-modal');
   const title = document.getElementById('student-modal-title');
   const startDateInput = document.getElementById('stu-form-start-date');
@@ -9726,11 +9747,15 @@ function openStudentModal(studentId = '', preferredClass = '') {
 }
 
 function closeStudentModal() {
+  resetStudentModalHistoryModeUI();
   document.getElementById('student-modal').classList.add('hidden');
 }
 
 function saveStudentForm(event) {
   event.preventDefault();
+  if (_studentModalHistoryCtx) {
+    return saveHistoryStudentForm(_studentModalHistoryCtx);
+  }
   const id = document.getElementById('stu-form-id').value;
   const rawCode = document.getElementById('stu-form-code').value.trim().toUpperCase();
   const fullName = document.getElementById('stu-form-name').value.trim();
@@ -22137,11 +22162,21 @@ function openClassScheduleModalForGrade(gradeKey) {
   }
 }
 
+let _classScheduleModalHistoryCtx = null;
+
 // Mở Modal cài đặt Lớp & Lịch học (Từ ngày -> Đến ngày, Tháng, Các thứ trong tuần)
 function openClassScheduleModal(isNew = false) {
+  _classScheduleModalHistoryCtx = null;
   const modal = document.getElementById('class-schedule-modal');
   const title = document.getElementById('cs-modal-title');
   const delBtn = document.getElementById('btn-delete-class-schedule');
+  const submitBtn = document.getElementById('cs-form-submit-btn');
+  const clsInput = document.getElementById('cs-form-classname');
+  if (clsInput) clsInput.removeAttribute('list');
+  document.getElementById('cs-form-grade-wrap')?.classList.remove('hidden');
+  document.getElementById('cs-form-status-wrap')?.classList.remove('hidden');
+  if (delBtn) delBtn.textContent = 'Xóa lớp này';
+  if (submitBtn) submitBtn.textContent = 'Lưu & Tạo Bảng Lịch';
   const map = getClassSchedulesMap();
 
   document.getElementById('cs-form-is-new').value = isNew ? 'true' : 'false';
@@ -22188,11 +22223,15 @@ function openClassScheduleModal(isNew = false) {
 }
 
 function closeClassScheduleModal() {
+  _classScheduleModalHistoryCtx = null;
   document.getElementById('class-schedule-modal').classList.add('hidden');
 }
 
 function saveClassScheduleForm(event) {
   event.preventDefault();
+  if (_classScheduleModalHistoryCtx) {
+    return saveHistoryBatchForm(_classScheduleModalHistoryCtx);
+  }
   const isNew = document.getElementById('cs-form-is-new').value === 'true';
   const oldName = document.getElementById('cs-form-old-name').value.trim();
   const className = document.getElementById('cs-form-classname').value.trim() || 'Lớp mới';
@@ -22368,6 +22407,12 @@ async function deleteClassByName(className) {
 }
 
 function deleteCurrentClassSchedule() {
+  if (_classScheduleModalHistoryCtx?.mode === 'edit' && _classScheduleModalHistoryCtx.histId) {
+    const histId = _classScheduleModalHistoryCtx.histId;
+    closeClassScheduleModal();
+    deleteHistoryBatch(histId);
+    return;
+  }
   if (!selectedClassbookClass) {
     openDeleteClassPickerModal();
     return;
@@ -22465,6 +22510,29 @@ function formatShortDateVN(isoDate) {
 function getClassHistoryList() {
   const parsed = readCachedJsonSetting(appState, 'classHistoryJson', []);
   return Array.isArray(parsed) ? parsed : [];
+}
+
+function readFreshHistoryList() {
+  try {
+    const parsed = JSON.parse(appState?.settings?.classHistoryJson || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+async function commitHistoryList(historyList, syncMsg = '') {
+  if (!appState.settings) appState.settings = {};
+  appState.settings.classHistoryJson = JSON.stringify(historyList || []);
+  refreshAllViewsAfterStudentLinkChange();
+  if (syncMsg) {
+    await triggerAutoSyncIfNeeded(syncMsg);
+  } else {
+    const gasUrl = getGasUrl();
+    if (gasUrl && isAutoSyncEnabled()) {
+      syncAllToGoogleSheet(false);
+    }
+  }
 }
 
 function saveClassHistoryList(list, syncMsg = '') {
@@ -22802,18 +22870,23 @@ function toggleHistoryBatchDetail(histId) {
   renderAdminHistory();
 }
 
-function historyPaymentNotes(st) {
+function historySplitReceiptLinksHtml(st) {
   const receipts = st.splitReceipts || [];
-  const links = receipts.map(r => {
-    const date = formatDisplayDateTime(r.date).date || r.date;
-    return `<button type="button" class="block text-left text-indigo-700 dark:text-indigo-300 font-bold hover:underline cursor-pointer"
+  return receipts
+    .map(r => {
+      const date = formatDisplayDateTime(r.date).date || r.date;
+      return `<button type="button" class="block text-left text-indigo-700 dark:text-indigo-300 font-bold hover:underline cursor-pointer"
       data-receipt-id="${escapeAttr(r.id)}" onclick="openTransactionDetailModal(this.dataset.receiptId)"
       title="Xem phiếu ${escapeAttr(r.id)}">
       <span class="whitespace-nowrap">${formatCurrency(r.amount)}</span>
       <span class="whitespace-nowrap">${escapeHtml(date)} ↗</span>
     </button>`;
-  });
-  return links.join('') + escapeHtml(st.note || '');
+    })
+    .join('');
+}
+
+function historyPaymentNotes(st) {
+  return historySplitReceiptLinksHtml(st) + escapeHtml(st.note || '');
 }
 
 function renderHistoryBatchRowHtml(hist, batchIndexInClass, totalInClass) {
@@ -22899,6 +22972,14 @@ function renderHistoryBatchRowHtml(hist, batchIndexInClass, totalInClass) {
           </button>
           <button
             type="button"
+            onclick="openHistoryBatchModal('${escapeAttr(hist.id)}')"
+            class="p-1.5 rounded-xl text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition cursor-pointer"
+            title="Sửa thông tin &amp; lịch dạy của đợt cũ này"
+          >
+            <i data-lucide="edit-3" class="w-4 h-4"></i>
+          </button>
+          <button
+            type="button"
             onclick="deleteHistoryBatch('${escapeAttr(hist.id)}')"
             class="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
             title="Xóa bản lưu lịch sử này"
@@ -22911,7 +22992,7 @@ function renderHistoryBatchRowHtml(hist, batchIndexInClass, totalInClass) {
   }
 
   // Tạo bảng lịch của đợt cũ
-  const { orderedCols, weeks } = generateScheduleWeeks(hist.startDate, hist.endDate, hist.daysOfWeek);
+  const { orderedCols, weeks, totalSessions } = generateScheduleWeeks(hist.startDate, hist.endDate, hist.daysOfWeek);
   const states = hist.sessionStates || {};
   const colCount = Math.max(1, orderedCols.length);
   const colWidthPct = (100 / colCount).toFixed(2) + '%';
@@ -22920,6 +23001,7 @@ function renderHistoryBatchRowHtml(hist, batchIndexInClass, totalInClass) {
     String(hist.periodLabel || 'THÁNG CŨ')
       .replace(/\(\s*ĐỢT[^)]*\)/gi, '')
       .trim() || 'ĐỢT CŨ';
+  const missingCurrentStudents = getMissingCurrentStudentsForHistory(hist);
 
   const scheduleRowsHtml = weeks
     .map(row => {
@@ -22927,7 +23009,7 @@ function renderHistoryBatchRowHtml(hist, batchIndexInClass, totalInClass) {
         .map(cell => {
           if (!cell.inRange) return `<td style="width: ${colWidthPct}" class="py-2.5 px-1.5 bg-slate-50/80 text-slate-300 h-[40px]">–</td>`;
           const st = Number(states[cell.dateKey] || 0);
-          return `<td style="width: ${colWidthPct}" class="py-2.5 px-1.5 session-state-${st} text-xs sm:text-sm h-[40px] font-semibold">${cell.label}</td>`;
+          return `<td style="width: ${colWidthPct}" onclick="toggleHistorySessionDateState('${escapeAttr(hist.id)}', '${escapeAttr(cell.dateKey)}')" title="Bấm để đổi trạng thái buổi học (Trống → Đã dạy → Xác nhận → Nghỉ)" class="py-2.5 px-1.5 session-state-${st} text-xs sm:text-sm h-[40px] font-semibold cursor-pointer hover:opacity-85 select-none">${cell.label}</td>`;
         })
         .join('');
       return `<tr>${cells}</tr>`;
@@ -22936,18 +23018,25 @@ function renderHistoryBatchRowHtml(hist, batchIndexInClass, totalInClass) {
 
   const studentRowsHtml =
     students.length === 0
-      ? `<tr><td colspan="6" class="py-6 text-center text-slate-400 text-xs">Không có học sinh trong đợt lưu trữ này.</td></tr>`
+      ? `<tr><td colspan="7" class="py-6 text-center text-slate-400 text-xs">Không có học sinh trong đợt lưu trữ này. <button type="button" onclick="openHistoryStudentModal('${escapeAttr(hist.id)}', -1)" class="text-blue-600 font-bold hover:underline ml-1 cursor-pointer">+ Thêm học sinh ngay</button></td></tr>`
       : students
           .map((s, idx) => {
             const isPaid = s.status === 'Đã hoàn thành';
+            const isPending = s.status === 'Chờ duyệt';
+            const statusClass = isPaid
+              ? 'bg-emerald-100 text-emerald-800'
+              : isPending
+              ? 'bg-amber-50 text-amber-700'
+              : 'bg-rose-50 text-rose-700';
+            const subInfoParts = [escapeHtml(s.studentCode || '---')];
+            if (s.parentName) subInfoParts.push(`PH: ${escapeHtml(s.parentName)}`);
+            subInfoParts.push(`SĐT: ${escapeHtml(s.parentPhone || '---')}`);
             return `
               <tr data-student-id="${escapeAttr(s.id || '')}" data-student-code="${escapeAttr(s.studentCode || '')}" class="hover:bg-slate-50">
                 <td class="py-2 px-2 text-center font-semibold text-slate-600">${idx + 1}</td>
                 <td class="py-2 px-3">
                   <div class="font-bold text-slate-900">${escapeHtml(s.fullName)}</div>
-                  <div class="text-[11px] text-slate-400 tabular-nums">${escapeHtml(s.studentCode)} • SĐT: ${escapeHtml(
-              s.parentPhone || '---'
-            )}</div>
+                  <div class="text-[11px] text-slate-400 tabular-nums">${subInfoParts.join(' • ')}</div>
                 </td>
                 <td class="py-2 px-2.5 text-right font-bold text-slate-800">
                   ${formatCurrency(s.tuitionFee)}
@@ -22963,12 +23052,39 @@ function renderHistoryBatchRowHtml(hist, batchIndexInClass, totalInClass) {
                     class="w-4 h-4 rounded text-emerald-600 cursor-pointer"
                   />
                 </td>
-                <td class="py-2 px-2 text-center font-bold text-xs ${
-                  isPaid ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-50 text-rose-700'
-                }">
+                <td class="py-2 px-2 text-center font-bold text-xs ${statusClass}">
                   ${s.splitPaid && !isPaid ? 'Đã đóng một phần' : escapeHtml(s.status)}
                 </td>
-                <td class="py-2 px-2.5 text-xs text-slate-600">${historyPaymentNotes(s)}</td>
+                <td class="py-1.5 px-2 text-xs text-slate-600">
+                  ${historySplitReceiptLinksHtml(s)}
+                  <input
+                    type="text"
+                    value="${escapeAttr(s.note || '')}"
+                    placeholder="Ghi chú..."
+                    onchange="updateHistoryStudentNote('${escapeAttr(hist.id)}', ${idx}, this.value)"
+                    class="w-full px-1 py-0.5 text-xs border border-transparent hover:border-slate-300 focus:border-blue-500 rounded bg-transparent focus:bg-white focus:outline-none"
+                  />
+                </td>
+                <td class="py-2 px-1.5 text-center whitespace-nowrap">
+                  <div class="inline-flex items-center gap-0.5">
+                    <button
+                      type="button"
+                      onclick="openHistoryStudentModal('${escapeAttr(hist.id)}', ${idx})"
+                      title="Sửa thông tin học sinh trong đợt cũ"
+                      class="p-1 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded cursor-pointer"
+                    >
+                      <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <button
+                      type="button"
+                      onclick="deleteHistoryStudent('${escapeAttr(hist.id)}', ${idx})"
+                      title="Xóa học sinh khỏi đợt cũ"
+                      class="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded cursor-pointer"
+                    >
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                </td>
               </tr>
             `;
           })
@@ -23030,6 +23146,15 @@ function renderHistoryBatchRowHtml(hist, batchIndexInClass, totalInClass) {
             </button>
             <button
               type="button"
+              onclick="openHistoryBatchModal('${escapeAttr(hist.id)}')"
+              class="px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition cursor-pointer flex items-center gap-1"
+              title="Chỉnh sửa tên lớp, kỳ học, nhãn đợt, ngày học và các thứ trong tuần của đợt cũ"
+            >
+              <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+              <span>Sửa đợt / Lịch</span>
+            </button>
+            <button
+              type="button"
               onclick="toggleHistoryBatchDetail('${escapeAttr(hist.id)}')"
               class="px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs font-bold transition cursor-pointer flex items-center gap-1"
             >
@@ -23071,32 +23196,64 @@ function renderHistoryBatchRowHtml(hist, batchIndexInClass, totalInClass) {
 
           <!-- 2 Bảng Học sinh & Lịch dạy của Đợt Cũ -->
           <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-            <div class="xl:col-span-7 overflow-x-auto">
-              <table class="sheet-table text-xs sm:text-sm">
-                <thead>
-                  <tr class="sheet-navy-header text-center font-bold text-xs">
-                    <th class="py-2 px-2 w-10">STT</th>
-                    <th class="py-2 px-3 text-left">Họ và tên</th>
-                    <th class="py-2 px-2.5 text-right">Học phí</th>
-                    <th class="py-2 px-2 w-24">Đã thanh toán</th>
-                    <th class="py-2 px-2.5 w-32">Tình trạng</th>
-                    <th class="py-2 px-2.5 text-left">Ghi chú</th>
-                  </tr>
-                  <tr class="bg-slate-100 font-extrabold text-xs border-b-2 border-slate-400">
-                    <td colspan="2" class="py-2 px-3 text-center uppercase">TỔNG CỘNG ĐỢT CŨ</td>
-                    <td class="py-2 px-2.5 text-right">${formatCurrency(totalExpected)}</td>
-                    <td class="py-2 px-2 text-center">${paidCount} em</td>
-                    <td class="py-2 px-2.5 text-right text-emerald-700">${formatCurrency(totalCollected)}</td>
-                    <td class="py-2 px-2.5 text-right text-rose-600">${formatCurrency(totalMissing)}</td>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${studentRowsHtml}
-                </tbody>
-              </table>
+            <div class="xl:col-span-7 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+                <div>
+                  <div class="text-xs font-extrabold text-slate-800 uppercase">Danh sách học sinh đợt cũ (${totalCount} HS)</div>
+                  <div class="text-[11px] text-slate-500">Tích đóng bù, sửa ghi chú trực tiếp hoặc thêm / sửa / xóa học sinh</div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  ${
+                    missingCurrentStudents.length > 0
+                      ? `<button
+                          type="button"
+                          onclick="addMissingClassStudentsToHistory('${escapeAttr(hist.id)}')"
+                          title="Bổ sung các học sinh hiện có của lớp ${escapeAttr(hist.className)} chưa có trong đợt cũ này"
+                          class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 text-xs font-extrabold transition cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                        >
+                          <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+                          <span>Bổ sung từ lớp (+${missingCurrentStudents.length})</span>
+                        </button>`
+                      : ''
+                  }
+                  <button
+                    type="button"
+                    onclick="openHistoryStudentModal('${escapeAttr(hist.id)}', -1)"
+                    class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                  >
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                    <span>Thêm HS</span>
+                  </button>
+                </div>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="sheet-table text-xs sm:text-sm">
+                  <thead>
+                    <tr class="sheet-navy-header text-center font-bold text-xs">
+                      <th class="py-2 px-2 w-10">STT</th>
+                      <th class="py-2 px-3 text-left">Họ và tên</th>
+                      <th class="py-2 px-2.5 text-right">Học phí</th>
+                      <th class="py-2 px-2 w-24">Đã thanh toán</th>
+                      <th class="py-2 px-2.5 w-32">Tình trạng</th>
+                      <th class="py-2 px-2.5 text-left">Ghi chú</th>
+                      <th class="py-2 px-1.5 w-[68px]">Thao tác</th>
+                    </tr>
+                    <tr class="bg-slate-100 font-extrabold text-xs border-b-2 border-slate-400">
+                      <td colspan="2" class="py-2 px-3 text-center uppercase">TỔNG CỘNG ĐỢT CŨ</td>
+                      <td class="py-2 px-2.5 text-right">${formatCurrency(totalExpected)}</td>
+                      <td class="py-2 px-2 text-center">${paidCount} em</td>
+                      <td class="py-2 px-2.5 text-right text-emerald-700">${formatCurrency(totalCollected)}</td>
+                      <td colspan="2" class="py-2 px-2.5 text-right text-rose-600">${formatCurrency(totalMissing)}</td>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${studentRowsHtml}
+                  </tbody>
+                </table>
+              </div>
             </div>
 
-            <div class="xl:col-span-5">
+            <div class="xl:col-span-5 space-y-1.5">
               <div class="rounded-xl overflow-hidden border-2 border-[#1f3d6e] bg-white">
                 <table class="sheet-table table-fixed w-full text-xs sm:text-sm text-center">
                   <thead>
@@ -23114,13 +23271,25 @@ function renderHistoryBatchRowHtml(hist, batchIndexInClass, totalInClass) {
                     </tr>
                     <tr class="bg-slate-100 border-b-2 border-slate-300">
                       <td colspan="${colCount}" class="py-2.5 px-4">
-                        <div class="flex items-center justify-between gap-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
                           <span class="font-extrabold text-xs sm:text-sm uppercase tracking-normal text-slate-800">
                             TỔNG CỘNG SỐ BUỔI DẠY
                           </span>
-                          <span class="px-4 py-1 rounded-full bg-blue-600 text-white font-black text-sm sm:text-base shrink-0">
-                            ${checkedSessions} buổi
-                          </span>
+                          <div class="flex items-center gap-1.5 shrink-0">
+                            ${
+                              totalSessions > 0 && checkedSessions < totalSessions
+                                ? `<button type="button" onclick="markAllHistorySessions('${escapeAttr(hist.id)}', true)" title="Tích chọn toàn bộ ${totalSessions} buổi trong lịch đợt cũ" class="px-2 py-1 rounded-lg bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-extrabold transition cursor-pointer whitespace-nowrap">Tích đủ ${totalSessions}b</button>`
+                                : ''
+                            }
+                            ${
+                              checkedSessions > 0
+                                ? `<button type="button" onclick="markAllHistorySessions('${escapeAttr(hist.id)}', false)" title="Bỏ tích toàn bộ các buổi trên lịch đợt cũ" class="px-2 py-1 rounded-lg bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-300 text-[11px] font-bold transition cursor-pointer whitespace-nowrap">Bỏ tích</button>`
+                                : ''
+                            }
+                            <span class="px-3.5 py-1 rounded-full bg-blue-600 text-white font-black text-sm sm:text-base shrink-0">
+                              ${checkedSessions} buổi
+                            </span>
+                          </div>
                         </div>
                       </td>
                     </tr>
@@ -23135,6 +23304,9 @@ function renderHistoryBatchRowHtml(hist, batchIndexInClass, totalInClass) {
                   </tbody>
                 </table>
               </div>
+              <p class="text-[11px] text-slate-500 text-center">
+                Bấm vào từng ô ngày để sửa buổi dạy: Xanh = Đã dạy • Vàng = Xác nhận • Đỏ = Nghỉ
+              </p>
             </div>
           </div>
         </div>
@@ -23416,6 +23588,15 @@ function renderAdminHistory() {
                   }
                   <button
                     type="button"
+                    onclick="openHistoryBatchModal('', '${escapeAttr(clsName)}')"
+                    title="Bổ sung thêm một đợt lịch sử cũ cho Lớp ${escapeAttr(clsName)}"
+                    class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-200 text-[11px] font-extrabold transition cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                  >
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                    <span>Thêm đợt cũ</span>
+                  </button>
+                  <button
+                    type="button"
                     onclick="openClassbookForClass('${escapeAttr(clsName)}')"
                     title="Chuyển về đợt đang học hiện tại của Lớp ${escapeAttr(clsName)}"
                     class="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-600 text-blue-800 hover:text-white border border-blue-200 text-[11px] font-extrabold transition cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
@@ -23671,6 +23852,701 @@ async function deleteHistoryBatch(histId) {
 
   historyList.splice(idx, 1);
   saveClassHistoryList(historyList, 'Đã xóa bản lưu lịch sử đợt học.');
+}
+
+function getMissingCurrentStudentsForHistory(hist) {
+  if (!hist || !hist.className) return [];
+  const clsLower = String(hist.className).trim().toLowerCase();
+  const snap = Array.isArray(hist.studentsSnapshot) ? hist.studentsSnapshot : [];
+  const existingIds = new Set(snap.map(s => String(s?.id || '').trim()).filter(Boolean));
+  const existingCodes = new Set(
+    snap.map(s => String(s?.studentCode || '').trim().toUpperCase()).filter(Boolean)
+  );
+  return (appState.students || []).filter(s => {
+    if (!s || String(s.className || '').trim().toLowerCase() !== clsLower) return false;
+    const sId = String(s.id || '').trim();
+    const sCode = String(s.studentCode || '').trim().toUpperCase();
+    return !(sId && existingIds.has(sId)) && !(sCode && existingCodes.has(sCode));
+  });
+}
+
+function openHistoryStudentModal(histId, studentIdx = -1) {
+  const hist = getClassHistoryList().find(h => h && h.id === histId);
+  if (!hist) return;
+  const idx = Number(studentIdx);
+  const isEdit = idx >= 0;
+  const existing = isEdit ? (hist.studentsSnapshot || [])[idx] : null;
+  if (isEdit && !existing) return;
+
+  resetStudentModalHistoryModeUI();
+  _studentModalHistoryCtx = {
+    histId: hist.id,
+    studentIdx: isEdit ? idx : -1,
+    pickedStudentId: '',
+    pickedStudentCode: ''
+  };
+
+  const modal = document.getElementById('student-modal');
+  const title = document.getElementById('student-modal-title');
+  const feeInputEl = document.getElementById('stu-form-fee');
+  if (feeInputEl) feeInputEl._lastParsedMultiplication = null;
+
+  populateStudentModalClassSelect(hist.className);
+  const clsSelectEl = document.getElementById('stu-form-class-select');
+  const clsInputEl = document.getElementById('stu-form-class');
+  if (clsSelectEl) {
+    if (!Array.from(clsSelectEl.options || []).some(o => o.value === hist.className)) {
+      const opt = document.createElement('option');
+      opt.value = hist.className;
+      opt.textContent = `Lớp ${hist.className}`;
+      clsSelectEl.insertBefore(opt, clsSelectEl.firstChild);
+    }
+    clsSelectEl.value = hist.className;
+    clsSelectEl.disabled = true;
+  }
+  if (clsInputEl) {
+    clsInputEl.value = hist.className;
+    clsInputEl.classList.add('hidden');
+  }
+  document.getElementById('stu-form-start-date-wrap')?.classList.add('hidden');
+
+  const pickWrap = document.getElementById('stu-form-history-pick-wrap');
+  const pickSelect = document.getElementById('stu-form-history-pick');
+  const statusEl = document.getElementById('stu-form-status');
+  const statusHintEl = document.getElementById('stu-form-status-hint');
+
+  if (isEdit) {
+    if (pickWrap) pickWrap.classList.add('hidden');
+    title.textContent = `Chỉnh Sửa Học Sinh Đợt Cũ • Lớp ${hist.className} (${hist.batchLabel || 'Đợt cũ'})`;
+    document.getElementById('stu-form-id').value = existing.id || '';
+    document.getElementById('stu-form-code').value = existing.studentCode || '';
+    document.getElementById('stu-form-name').value = existing.fullName || '';
+    document.getElementById('stu-form-period').value = existing.period || hist.periodLabel || '';
+    document.getElementById('stu-form-parent').value = existing.parentName || '';
+    document.getElementById('stu-form-phone').value = existing.parentPhone || '';
+    document.getElementById('stu-form-fee').value = toShortMoney(existing.tuitionFee);
+    if (statusEl) {
+      statusEl.value = existing.status || 'Chưa đóng';
+      statusEl.disabled = Boolean(existing.splitPaid);
+    }
+    if (statusHintEl && existing.splitPaid) {
+      statusHintEl.textContent = 'Đang có khoản đã tách ở Sổ Thu - Chi; trạng thái tự cập nhật theo học phí và số tiền đã thu.';
+      statusHintEl.classList.remove('hidden');
+    }
+    document.getElementById('stu-form-note').value = existing.note || '';
+  } else {
+    title.textContent = `Thêm Học Sinh Vào Đợt Cũ • Lớp ${hist.className} (${hist.batchLabel || 'Đợt cũ'})`;
+    const snap = Array.isArray(hist.studentsSnapshot) ? hist.studentsSnapshot : [];
+    const existingIds = new Set(snap.map(s => String(s?.id || '').trim()).filter(Boolean));
+    const existingCodes = new Set(
+      snap.map(s => String(s?.studentCode || '').trim().toUpperCase()).filter(Boolean)
+    );
+    const clsLower = String(hist.className || '').trim().toLowerCase();
+    const candidates = (appState.students || []).filter(s => {
+      if (!s) return false;
+      const sId = String(s.id || '').trim();
+      const sCode = String(s.studentCode || '').trim().toUpperCase();
+      return !(sId && existingIds.has(sId)) && !(sCode && existingCodes.has(sCode));
+    });
+    const sameClassCandidates = candidates.filter(
+      s => String(s.className || '').trim().toLowerCase() === clsLower
+    );
+    const otherClassCandidates = candidates.filter(
+      s => String(s.className || '').trim().toLowerCase() !== clsLower
+    );
+
+    if (pickWrap && pickSelect) {
+      if (candidates.length > 0) {
+        const optHtml = s =>
+          `<option value="${escapeAttr(s.id)}">${escapeHtml(
+            `${s.studentCode || ''} • ${s.fullName}${s.className ? ` (Lớp ${s.className})` : ''}`
+          )}</option>`;
+        let html = '<option value="">-- Nhập học sinh mới --</option>';
+        if (sameClassCandidates.length > 0) {
+          html += `<optgroup label="Học sinh hiện tại của Lớp ${escapeAttr(hist.className)}">${sameClassCandidates
+            .map(optHtml)
+            .join('')}</optgroup>`;
+        }
+        if (otherClassCandidates.length > 0) {
+          html += `<optgroup label="Học sinh các lớp khác">${otherClassCandidates.map(optHtml).join('')}</optgroup>`;
+        }
+        pickSelect.innerHTML = html;
+        pickSelect.value = '';
+        pickWrap.classList.remove('hidden');
+      } else {
+        pickWrap.classList.add('hidden');
+      }
+    }
+
+    const clsCfg = typeof getClassSchedulesMap === 'function' ? getClassSchedulesMap()[hist.className] : null;
+    const defaultFeeVnd =
+      normalizeStoredVnd(snap[0]?.tuitionFee) ||
+      (clsCfg?.feeMode === 'PER_SESSION' && normalizeStoredVnd(clsCfg.perSessionRate) > 0
+        ? normalizeStoredVnd(clsCfg.perSessionRate) * getClassTotalSessionsCount(hist.className)
+        : 600000);
+
+    document.getElementById('stu-form-id').value = '';
+    document.getElementById('stu-form-code').value = generateNextStudentCode();
+    document.getElementById('stu-form-name').value = '';
+    document.getElementById('stu-form-period').value = hist.periodLabel || '';
+    document.getElementById('stu-form-parent').value = '';
+    document.getElementById('stu-form-phone').value = '';
+    document.getElementById('stu-form-fee').value = toShortMoney(defaultFeeVnd);
+    if (statusEl) statusEl.value = 'Chưa đóng';
+    document.getElementById('stu-form-note').value = '';
+  }
+
+  modal.classList.remove('hidden');
+  if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+}
+
+function handleHistoryStudentPickChange(selectedStuId) {
+  if (!_studentModalHistoryCtx) return;
+  if (!selectedStuId) {
+    _studentModalHistoryCtx.pickedStudentId = '';
+    _studentModalHistoryCtx.pickedStudentCode = '';
+    document.getElementById('stu-form-code').value = generateNextStudentCode();
+    document.getElementById('stu-form-name').value = '';
+    document.getElementById('stu-form-parent').value = '';
+    document.getElementById('stu-form-phone').value = '';
+    return;
+  }
+  const stu = (appState.students || []).find(s => s && s.id === selectedStuId);
+  if (!stu) return;
+  _studentModalHistoryCtx.pickedStudentId = stu.id;
+  _studentModalHistoryCtx.pickedStudentCode = String(stu.studentCode || '').trim().toUpperCase();
+  document.getElementById('stu-form-code').value = stu.studentCode || '';
+  document.getElementById('stu-form-name').value = stu.fullName || '';
+  document.getElementById('stu-form-parent').value = stu.parentName || '';
+  document.getElementById('stu-form-phone').value = stu.parentPhone || '';
+  document.getElementById('stu-form-fee').value = toShortMoney(stu.tuitionFee);
+}
+
+async function saveHistoryStudentForm(ctx) {
+  const historyList = readFreshHistoryList();
+  const hist = historyList.find(h => h && h.id === ctx.histId);
+  if (!hist) {
+    closeStudentModal();
+    showToast('Không tìm thấy đợt lịch sử cần cập nhật!', 'error');
+    return;
+  }
+  if (!Array.isArray(hist.studentsSnapshot)) hist.studentsSnapshot = [];
+
+  const fullName = document.getElementById('stu-form-name').value.trim();
+  if (!fullName) {
+    showToast('Vui lòng nhập Họ và tên học sinh!', 'warning');
+    document.getElementById('stu-form-name')?.focus();
+    return;
+  }
+
+  const rawCode = document.getElementById('stu-form-code').value.trim().toUpperCase();
+  const studentCode = rawCode || generateNextStudentCode();
+  const period =
+    normalizePeriodValue(document.getElementById('stu-form-period').value.trim() || hist.periodLabel || '') ||
+    hist.periodLabel ||
+    '';
+  const parentName = document.getElementById('stu-form-parent').value.trim();
+  const parentPhone = document.getElementById('stu-form-phone').value.trim();
+  const stuFeeInputEl = document.getElementById('stu-form-fee');
+  const rawStuFeeVal = stuFeeInputEl?.value;
+  const typedFeeMult =
+    parseMoneyMultiplication(rawStuFeeVal) ||
+    (stuFeeInputEl?._lastParsedMultiplication &&
+    toShortMoney(stuFeeInputEl._lastParsedMultiplication.totalVnd) === toShortMoney(rawStuFeeVal)
+      ? stuFeeInputEl._lastParsedMultiplication
+      : null);
+  if (stuFeeInputEl) stuFeeInputEl._lastParsedMultiplication = null;
+  const tuitionFee = typedFeeMult ? typedFeeMult.totalVnd : fromShortMoney(rawStuFeeVal);
+  const status = document.getElementById('stu-form-status').value || 'Chưa đóng';
+  const note = document.getElementById('stu-form-note').value.trim();
+  const nowStr = getCurrentDateTimeString();
+
+  let toastMsg = '';
+  if (ctx.studentIdx < 0) {
+    const linkedId =
+      ctx.pickedStudentId && studentCode === ctx.pickedStudentCode ? ctx.pickedStudentId : '';
+    const isDuplicate = hist.studentsSnapshot.some(s => {
+      if (!s) return false;
+      const sameCode = studentCode && String(s.studentCode || '').trim().toUpperCase() === studentCode;
+      const sameId = linkedId && String(s.id || '').trim() === linkedId;
+      return sameCode || sameId;
+    });
+    if (isDuplicate) {
+      showToast(`Học sinh với mã ${studentCode} đã có trong đợt lịch sử này!`, 'warning');
+      return;
+    }
+    const newEntry = {
+      id: linkedId || 'ST_HIST_' + Date.now(),
+      studentCode,
+      fullName,
+      className: hist.className,
+      parentName,
+      parentPhone,
+      period,
+      tuitionFee,
+      status,
+      receiptUrl: '',
+      updatedAt: nowStr,
+      note
+    };
+    hist.studentsSnapshot.push(newEntry);
+    recordExactSmallAmount(appState, newEntry.id, studentCode, tuitionFee);
+    toastMsg = `Đã thêm học sinh "${fullName}" vào đợt lịch sử ${hist.batchLabel || ''} (Lớp ${hist.className})!`;
+  } else {
+    const existing = hist.studentsSnapshot[ctx.studentIdx];
+    if (!existing) {
+      closeStudentModal();
+      return;
+    }
+    const isDuplicate = hist.studentsSnapshot.some((s, i) => {
+      if (!s || i === ctx.studentIdx) return false;
+      return studentCode && String(s.studentCode || '').trim().toUpperCase() === studentCode;
+    });
+    if (isDuplicate) {
+      showToast(`Mã học sinh ${studentCode} đã tồn tại trong đợt lịch sử này!`, 'warning');
+      return;
+    }
+    const updated = {
+      ...existing,
+      studentCode,
+      fullName,
+      className: hist.className,
+      parentName,
+      parentPhone,
+      period,
+      tuitionFee,
+      status: existing.splitPaid ? existing.status : status,
+      note,
+      updatedAt: nowStr
+    };
+    delete updated._addedFromTxLink;
+    if (!existing.splitPaid && status === 'Chưa đóng') {
+      updated.completedAt = '';
+      updated.paidAt = '';
+      delete updated._prevManualPaid;
+      delete updated._prevNote;
+    }
+    hist.studentsSnapshot[ctx.studentIdx] = updated;
+    recordExactSmallAmount(appState, updated.id, studentCode, tuitionFee);
+    toastMsg = `Đã cập nhật học sinh "${fullName}" trong đợt lịch sử ${hist.batchLabel || ''}!`;
+  }
+
+  recalcHistoryRecordTotals(hist);
+  closeStudentModal();
+  await commitHistoryList(historyList, toastMsg);
+}
+
+async function updateHistoryStudentNote(histId, studentIdx, newNote) {
+  const historyList = readFreshHistoryList();
+  const hist = historyList.find(h => h && h.id === histId);
+  const st = hist?.studentsSnapshot?.[studentIdx];
+  if (!st) return;
+  const cleanNote = String(newNote || '').trim();
+  if ((st.note || '') === cleanNote) return;
+  st.note = cleanNote;
+  st.updatedAt = getCurrentDateTimeString();
+  await commitHistoryList(historyList, 'Đã cập nhật ghi chú học sinh đợt cũ!');
+}
+
+async function deleteHistoryStudent(histId, studentIdx) {
+  const historyList = readFreshHistoryList();
+  const hist = historyList.find(h => h && h.id === histId);
+  const st = hist?.studentsSnapshot?.[studentIdx];
+  if (!st) return;
+
+  const stCodeUpper = String(st.studentCode || '').trim().toUpperCase();
+  const hasSplitLink =
+    Boolean(st.splitPaid) ||
+    (appState.transactions || []).some(t => {
+      if (!t || !Array.isArray(t.batchParts) || isTransactionExcludedFromSystem(t, appState)) return false;
+      const sameStu =
+        (st.id && t.studentRecordId === st.id) ||
+        (stCodeUpper && String(t.studentCode || '').trim().toUpperCase() === stCodeUpper);
+      return sameStu && t.batchParts.some(p => p && p.historyId === hist.id);
+    });
+  if (hasSplitLink) {
+    showToast(
+      'Học sinh này đang có khoản đã tách ở Sổ Thu - Chi cho đợt này. Hãy sửa/gỡ phân bổ trước khi xóa.',
+      'warning'
+    );
+    return;
+  }
+
+  const linkedTxCount = (appState.transactions || []).filter(t => {
+    if (!t || t.type !== 'Thu' || isTransactionExcludedFromSystem(t, appState)) return false;
+    const sameStu =
+      (st.id && t.studentRecordId === st.id) ||
+      (stCodeUpper && String(t.studentCode || '').trim().toUpperCase() === stCodeUpper);
+    if (!sameStu) return false;
+    const bInfo = resolveTransactionBatchInfo(t, appState);
+    return bInfo.targetType === 'history' && bInfo.historyId === hist.id;
+  }).length;
+
+  const warnTxLine =
+    linkedTxCount > 0
+      ? `\n• Lưu ý: Sổ Thu - Chi hiện có ${linkedTxCount} giao dịch gắn với học sinh này ở đợt cũ (các giao dịch trong Sổ Thu - Chi sẽ được giữ nguyên).`
+      : '';
+  const ok = await appConfirm(
+    `Bạn có chắc chắn muốn xóa học sinh "${st.fullName} (${st.studentCode || '---'})" khỏi đợt lịch sử "${hist.periodLabel} (${hist.batchLabel || 'Đợt cũ'})" của Lớp ${hist.className}?${warnTxLine}\n• Bạn vẫn có thể bấm Hoàn tác (Ctrl + Z) nếu xóa nhầm.`,
+    {
+      title: 'Xóa học sinh khỏi đợt lịch sử',
+      tone: 'rose',
+      okText: 'Xóa khỏi đợt cũ'
+    }
+  );
+  if (!ok) return;
+
+  hist.studentsSnapshot.splice(studentIdx, 1);
+  recalcHistoryRecordTotals(hist);
+  await commitHistoryList(
+    historyList,
+    `Đã xóa học sinh "${st.fullName}" khỏi đợt lịch sử ${hist.batchLabel || ''} (Lớp ${hist.className}).`
+  );
+}
+
+async function addMissingClassStudentsToHistory(histId) {
+  const historyList = readFreshHistoryList();
+  const hist = historyList.find(h => h && h.id === histId);
+  if (!hist) return;
+
+  const missing = getMissingCurrentStudentsForHistory(hist);
+  if (missing.length === 0) {
+    showToast('Tất cả học sinh của lớp hiện tại đã có trong đợt lịch sử này rồi.', 'info');
+    return;
+  }
+
+  const previewNames =
+    missing
+      .slice(0, 8)
+      .map(s => `${s.fullName} (${s.studentCode || '---'})`)
+      .join(', ') + (missing.length > 8 ? ` và ${missing.length - 8} em khác` : '');
+
+  const ok = await appConfirm(
+    `Bổ sung ${missing.length} học sinh đang học ở Lớp ${hist.className} vào đợt "${hist.periodLabel} (${hist.batchLabel || 'Đợt cũ'})"?\n• ${previewNames}\n• Trạng thái mặc định: Chưa đóng (bạn có thể tích đóng bù hoặc chỉnh sửa từng em ngay sau đó).`,
+    {
+      title: `Bổ sung ${missing.length} học sinh vào đợt cũ`,
+      tone: 'indigo',
+      okText: `Bổ sung ${missing.length} HS`
+    }
+  );
+  if (!ok) return;
+
+  if (!Array.isArray(hist.studentsSnapshot)) hist.studentsSnapshot = [];
+  const nowStr = getCurrentDateTimeString();
+  missing.forEach(s => {
+    hist.studentsSnapshot.push({
+      id: s.id,
+      studentCode: s.studentCode || '',
+      fullName: s.fullName || '',
+      className: hist.className,
+      parentName: s.parentName || '',
+      parentPhone: s.parentPhone || '',
+      period: hist.periodLabel || s.period || '',
+      tuitionFee: normalizeStoredVnd(s.tuitionFee) || 600000,
+      status: 'Chưa đóng',
+      receiptUrl: '',
+      updatedAt: nowStr,
+      note: ''
+    });
+  });
+
+  recalcHistoryRecordTotals(hist);
+  await commitHistoryList(
+    historyList,
+    `Đã bổ sung ${missing.length} học sinh từ Lớp ${hist.className} vào đợt ${hist.batchLabel || 'cũ'}!`
+  );
+}
+
+async function toggleHistorySessionDateState(histId, dateKey) {
+  if (!histId || !dateKey) return;
+  const historyList = readFreshHistoryList();
+  const hist = historyList.find(h => h && h.id === histId);
+  if (!hist) return;
+  if (!hist.sessionStates) hist.sessionStates = {};
+
+  const cur = Number(hist.sessionStates[dateKey] || 0);
+  const next = (cur + 1) % 4;
+  if (next === 0) {
+    delete hist.sessionStates[dateKey];
+  } else {
+    hist.sessionStates[dateKey] = next;
+  }
+  hist.checkedSessions = countCheckedSessionsInConfig(hist);
+  await commitHistoryList(historyList);
+}
+
+async function markAllHistorySessions(histId, markTaught = true) {
+  const historyList = readFreshHistoryList();
+  const hist = historyList.find(h => h && h.id === histId);
+  if (!hist) return;
+
+  const { weeks } = generateScheduleWeeks(hist.startDate, hist.endDate, hist.daysOfWeek);
+  const nextStates = {};
+  if (markTaught) {
+    weeks.forEach(row => {
+      row.forEach(cell => {
+        if (cell.inRange && cell.dateKey) {
+          nextStates[cell.dateKey] = 1;
+        }
+      });
+    });
+  }
+  hist.sessionStates = nextStates;
+  hist.checkedSessions = countCheckedSessionsInConfig(hist);
+  await commitHistoryList(
+    historyList,
+    markTaught
+      ? `Đã tích đủ ${hist.checkedSessions} buổi dạy cho đợt ${hist.batchLabel || 'cũ'} (Lớp ${hist.className})!`
+      : `Đã bỏ tích các buổi dạy của đợt ${hist.batchLabel || 'cũ'} (Lớp ${hist.className}).`
+  );
+}
+
+function openHistoryBatchModal(histId = '', defaultClassName = '') {
+  const modal = document.getElementById('class-schedule-modal');
+  if (!modal) return;
+  const historyList = getClassHistoryList();
+  const hist = histId ? historyList.find(h => h && h.id === histId) : null;
+  if (histId && !hist) return;
+
+  const map = getClassSchedulesMap();
+  const allClassNames = sortClassNamesStandard(
+    Array.from(
+      new Set([
+        ...Object.keys(map),
+        ...(appState.students || []).map(s => String(s?.className || '').trim()).filter(Boolean),
+        ...historyList.map(h => String(h?.className || '').trim()).filter(Boolean)
+      ])
+    )
+  );
+  const datalistEl = document.getElementById('cs-history-class-suggestions');
+  if (datalistEl) {
+    datalistEl.innerHTML = allClassNames.map(c => `<option value="${escapeAttr(c)}"></option>`).join('');
+  }
+
+  const clsInput = document.getElementById('cs-form-classname');
+  if (clsInput) clsInput.setAttribute('list', 'cs-history-class-suggestions');
+  document.getElementById('cs-form-grade-wrap')?.classList.add('hidden');
+  document.getElementById('cs-form-status-wrap')?.classList.add('hidden');
+
+  const title = document.getElementById('cs-modal-title');
+  const delBtn = document.getElementById('btn-delete-class-schedule');
+  const submitBtn = document.getElementById('cs-form-submit-btn');
+
+  if (hist) {
+    _classScheduleModalHistoryCtx = { mode: 'edit', histId: hist.id };
+    if (title) title.textContent = `Chỉnh Sửa Đợt Lịch Sử • Lớp ${hist.className} (${hist.batchLabel || 'Đợt cũ'})`;
+    if (delBtn) {
+      delBtn.classList.remove('hidden');
+      delBtn.textContent = 'Xóa bản lưu đợt này';
+    }
+    if (submitBtn) submitBtn.textContent = 'Lưu Thay Đổi Đợt Cũ';
+    document.getElementById('cs-form-is-new').value = 'false';
+    document.getElementById('cs-form-old-name').value = hist.className || '';
+    document.getElementById('cs-form-classname').value = hist.className || '';
+    document.getElementById('cs-form-subject').value = hist.subject || 'Toán';
+    document.getElementById('cs-form-period').value = hist.periodLabel || '';
+    document.getElementById('cs-form-batch').value = hist.batchLabel || 'ĐỢT SỐ 1';
+    document.getElementById('cs-form-start-date').value = hist.startDate || '';
+    document.getElementById('cs-form-end-date').value = hist.endDate || '';
+    const activeDays = Array.isArray(hist.daysOfWeek) && hist.daysOfWeek.length > 0 ? hist.daysOfWeek : [1, 3, 5, 0];
+    document.querySelectorAll('.cs-day-checkbox').forEach(cb => {
+      cb.checked = activeDays.includes(Number(cb.value));
+    });
+  } else {
+    _classScheduleModalHistoryCtx = { mode: 'create', histId: '' };
+    const filterCls = document.getElementById('history-filter-class')?.value || 'ALL';
+    const suggestedClass =
+      String(defaultClassName || '').trim() ||
+      (filterCls !== 'ALL' ? filterCls : '') ||
+      selectedClassbookClass ||
+      allClassNames[0] ||
+      '';
+    const clsCfg = suggestedClass ? map[suggestedClass] : null;
+    const today = new Date();
+    const startDefault = new Date(today);
+    startDefault.setDate(today.getDate() - 30);
+    const fmtIso = d =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const defaultDays = Array.isArray(clsCfg?.daysOfWeek) && clsCfg.daysOfWeek.length > 0 ? clsCfg.daysOfWeek : [1, 3, 5];
+
+    if (title) title.textContent = 'Bổ Sung Đợt Học Lịch Sử Cũ';
+    if (delBtn) delBtn.classList.add('hidden');
+    if (submitBtn) submitBtn.textContent = 'Tạo Đợt Lịch Sử';
+    document.getElementById('cs-form-is-new').value = 'true';
+    document.getElementById('cs-form-old-name').value = '';
+    document.getElementById('cs-form-classname').value = suggestedClass;
+    document.getElementById('cs-form-subject').value = clsCfg?.subject || 'Toán';
+    document.getElementById('cs-form-period').value = `Tháng ${startDefault.getMonth() + 1}/${startDefault.getFullYear()}`;
+    document.getElementById('cs-form-batch').value = 'ĐỢT SỐ 1';
+    document.getElementById('cs-form-start-date').value = fmtIso(startDefault);
+    document.getElementById('cs-form-end-date').value = fmtIso(today);
+    document.querySelectorAll('.cs-day-checkbox').forEach(cb => {
+      cb.checked = defaultDays.includes(Number(cb.value));
+    });
+  }
+
+  modal.classList.remove('hidden');
+  if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+}
+
+async function saveHistoryBatchForm(ctx) {
+  const className = document.getElementById('cs-form-classname').value.trim();
+  if (!className) {
+    showToast('Vui lòng nhập Tên Lớp học!', 'warning');
+    document.getElementById('cs-form-classname')?.focus();
+    return;
+  }
+  const subject = document.getElementById('cs-form-subject').value.trim() || 'Toán';
+  const periodRaw = document.getElementById('cs-form-period').value.trim();
+  const batchRaw = document.getElementById('cs-form-batch').value.trim();
+  const startDate = document.getElementById('cs-form-start-date').value || '';
+  const endDate = document.getElementById('cs-form-end-date').value || '';
+  if (startDate && endDate && startDate > endDate) {
+    showToast('Ngày bắt đầu không được lớn hơn ngày kết thúc!', 'warning');
+    return;
+  }
+
+  const daysOfWeek = [];
+  document.querySelectorAll('.cs-day-checkbox:checked').forEach(cb => {
+    daysOfWeek.push(Number(cb.value));
+  });
+  if (daysOfWeek.length === 0) {
+    showToast('Vui lòng tích chọn ít nhất 1 Thứ học trong tuần!', 'warning');
+    return;
+  }
+
+  const cleanPeriod = normalizePeriodValue(periodRaw) || periodRaw || 'Đợt cũ';
+  const cleanBatch = formatBatchDisplayLabel(batchRaw) || batchRaw || 'ĐỢT CŨ';
+  const historyList = readFreshHistoryList();
+
+  if (ctx.mode === 'edit') {
+    const hist = historyList.find(h => h && h.id === ctx.histId);
+    if (!hist) {
+      closeClassScheduleModal();
+      showToast('Không tìm thấy bản lưu lịch sử cần chỉnh sửa!', 'error');
+      return;
+    }
+
+    const rawStates = hist.sessionStates || {};
+    const filteredStates = {};
+    Object.keys(rawStates).forEach(dateKey => {
+      if ((!startDate || dateKey >= startDate) && (!endDate || dateKey <= endDate)) {
+        filteredStates[dateKey] = rawStates[dateKey];
+      }
+    });
+
+    hist.className = className;
+    hist.subject = subject;
+    hist.periodLabel = cleanPeriod;
+    hist.batchLabel = cleanBatch;
+    hist.startDate = startDate;
+    hist.endDate = endDate;
+    hist.daysOfWeek = daysOfWeek;
+    hist.sessionStates = filteredStates;
+    hist.checkedSessions = countCheckedSessionsInConfig(hist);
+
+    (hist.studentsSnapshot || []).forEach(st => {
+      if (!st) return;
+      st.className = className;
+      st.period = cleanPeriod;
+    });
+
+    const editedMap = { ...getEditedTxOverridesMap(appState) };
+    let ovChanged = false;
+    (appState.transactions || []).forEach(t => {
+      if (!t) return;
+      if (Array.isArray(t.batchParts) && t.batchParts.some(p => p && p.historyId === hist.id)) {
+        const nextParts = t.batchParts.map(p =>
+          p && p.historyId === hist.id ? { ...p, batchLabel: cleanBatch, periodLabel: cleanPeriod } : p
+        );
+        assignBatchParts(t, nextParts);
+        if (editedMap[t.id]) {
+          editedMap[t.id] = {
+            ...editedMap[t.id],
+            batchParts: nextParts,
+            batchLabel: t.batchLabel,
+            period: t.period
+          };
+          ovChanged = true;
+        }
+      } else if (t.historyBatchId === hist.id) {
+        t.className = className;
+        t.batchLabel = cleanBatch;
+        t.period = cleanPeriod;
+        if (editedMap[t.id]) {
+          editedMap[t.id] = {
+            ...editedMap[t.id],
+            className,
+            batchLabel: cleanBatch,
+            period: cleanPeriod
+          };
+          ovChanged = true;
+        }
+      }
+    });
+    (appState.paymentRequests || []).forEach(r => {
+      if (r && r.historyBatchId === hist.id) {
+        r.className = className;
+        r.batchLabel = cleanBatch;
+        r.period = cleanPeriod;
+      }
+    });
+    if (ovChanged) saveEditedTxOverridesMap(editedMap, appState);
+
+    recalcHistoryRecordTotals(hist);
+    expandedHistoryIds.add(hist.id);
+    collapsedHistoryClassGroups.delete(className);
+    closeClassScheduleModal();
+    await commitHistoryList(
+      historyList,
+      `Đã cập nhật đợt lịch sử "${cleanPeriod} (${cleanBatch})" - Lớp ${className}!`
+    );
+    return;
+  }
+
+  const newHist = {
+    id: 'HIST_' + Date.now(),
+    archivedAt: getCurrentDateTimeString(),
+    className,
+    subject,
+    periodLabel: cleanPeriod,
+    batchLabel: cleanBatch,
+    startDate,
+    endDate,
+    daysOfWeek,
+    sessionStates: {},
+    checkedSessions: 0,
+    totalStudents: 0,
+    paidCount: 0,
+    totalExpected: 0,
+    totalCollected: 0,
+    totalMissing: 0,
+    studentsSnapshot: []
+  };
+  historyList.unshift(newHist);
+  expandedHistoryIds.add(newHist.id);
+  collapsedHistoryClassGroups.delete(className);
+  if (
+    selectedHistoryGradeFilter !== 'ALL' &&
+    typeof getGradeCategoryForClassName === 'function' &&
+    getGradeCategoryForClassName(className) !== selectedHistoryGradeFilter
+  ) {
+    selectedHistoryGradeFilter = 'ALL';
+  }
+  const histFilterEl = document.getElementById('history-filter-class');
+  if (histFilterEl && histFilterEl.value !== 'ALL' && histFilterEl.value !== className) {
+    histFilterEl.value = 'ALL';
+  }
+
+  closeClassScheduleModal();
+  await commitHistoryList(
+    historyList,
+    `Đã bổ sung đợt lịch sử "${cleanPeriod} (${cleanBatch})" cho Lớp ${className}!`
+  );
+  setTimeout(() => {
+    const cardEl = document.getElementById(`history-batch-card-${newHist.id}`);
+    if (cardEl) highlightTargetRowByStudent(cardEl, '');
+  }, 80);
 }
 
 // ============================================================================
