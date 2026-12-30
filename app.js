@@ -2732,7 +2732,62 @@ function getInitialDemoState() {
 };
 }
 
+// Dữ liệu mẫu được viết quanh tháng 10/2026: dời theo số tuần chẵn để lịch, điểm danh và hạn đợt luôn sát hôm nay
 function getInitialSandboxDraftState() {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const anchor = new Date(2026, 9, 24);
+  const shiftDays = Math.floor(Math.round((today - anchor) / 86400000) / 7) * 7;
+  const pad = n => String(n).padStart(2, '0');
+  const shiftIso = iso => {
+    const [y, m, d] = iso.split('-').map(Number);
+    const moved = new Date(y, m - 1, d + shiftDays);
+    return `${moved.getFullYear()}-${pad(moved.getMonth() + 1)}-${pad(moved.getDate())}`;
+  };
+  const shiftMonths = Math.round(shiftDays / 30.44);
+  const shiftedJson = JSON.stringify(buildSampleSandboxState())
+    .replace(/\b20\d{2}-\d{2}-\d{2}/g, shiftIso)
+    .replace(/Tháng (\d{1,2})-(\d{1,2})\/(20\d{2})/g, (_, m1, m2, y) => {
+      const first = new Date(Number(y), Number(m1) - 1 + shiftMonths, 1);
+      const last = new Date(first.getFullYear(), first.getMonth() + 1, 1);
+      return `Tháng ${first.getMonth() + 1}-${last.getMonth() + 1}/${last.getFullYear()}`;
+    });
+  const state = JSON.parse(shiftedJson);
+
+  const todayIso = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+  const schedules = JSON.parse(state.settings.classSchedulesJson);
+  const slots = [['17:30', '19:00'], ['19:15', '20:45'], ['19:15', '20:45'], ['17:30', '19:00'], ['15:30', '17:00'], ['15:30', '17:00']];
+  const attendance = {};
+  const lessons = {};
+  const topics = ['Tính đơn điệu của hàm số', 'Cực trị của hàm số', 'Giá trị lớn nhất, nhỏ nhất', 'Đường tiệm cận', 'Khảo sát và vẽ đồ thị'];
+  Object.keys(schedules).forEach((cls, idx) => {
+    const cfg = schedules[cls];
+    [cfg.timeStart, cfg.timeEnd] = slots[idx % slots.length];
+    const taught = Object.keys(cfg.sessionStates || {}).filter(d => d < todayIso && cfg.sessionStates[d] !== 3).sort();
+    Object.keys(cfg.sessionStates || {}).forEach(d => {
+      if (d >= todayIso) delete cfg.sessionStates[d];
+    });
+    const students = state.students.filter(st => st.className === cls);
+    attendance[cls] = {};
+    taught.forEach((dateKey, i) => {
+      attendance[cls][dateKey] = {};
+      students.forEach((st, k) => {
+        const fromEnd = taught.length - i;
+        attendance[cls][dateKey][st.id] = k === 2 && idx % 2 === 0 && fromEnd <= 3 ? 2 : k === 4 && fromEnd === 2 ? 3 : 1;
+      });
+    });
+    lessons[cls] = {};
+    taught.slice(-3).forEach((dateKey, i) => {
+      lessons[cls][dateKey] = { topic: topics[(idx + i) % topics.length], homework: `Bài ${i * 4 + 1} đến ${i * 4 + 4}, phiếu số ${i + 3}` };
+    });
+  });
+  state.settings.classSchedulesJson = JSON.stringify(schedules);
+  state.settings.studentAttendanceJson = JSON.stringify(attendance);
+  state.settings.lessonLogJson = JSON.stringify(lessons);
+  return state;
+}
+
+function buildSampleSandboxState() {
   const sampleClassesConfig = {
     '12A1 - Luyện Thi ĐH (Ca 1 - T2,4,6)': {
       className: '12A1 - Luyện Thi ĐH (Ca 1 - T2,4,6)',
@@ -3286,7 +3341,7 @@ if (isOpenedViaFriendSandboxUrl) {
 let lastCommittedStateJson = JSON.stringify(appState);
 
 let currentMode = 'parent'; // 'parent' | 'admin'
-let currentAdminTab = 'classbook';
+let currentAdminTab = 'today';
 let selectedClassbookClass = '';
 let selectedClassbookGradeFilter = 'ALL';
 let selectedHistoryGradeFilter = 'ALL';
@@ -3392,13 +3447,13 @@ function updateSandboxModeButtonsUI() {
 
   if (sideBtn && sideLabel) {
     if (isSandboxDraftMode) {
-      sideBtn.className = 'tc-nav-item tc-nav-orange is-active';
-      sideLabel.textContent = 'Đang ở Tab Nháp';
-      sideLabel.className = 'tc-sidebar-label truncate text-white font-extrabold';
+      sideBtn.className = 'tc-nav-item';
+      sideLabel.textContent = 'Thoát dùng thử';
+      sideLabel.className = 'tc-sidebar-label';
     } else {
-      sideBtn.className = 'tc-nav-item tc-nav-orange border-dashed';
-      sideLabel.textContent = 'Tab Nháp (Dùng thử)';
-      sideLabel.className = 'tc-sidebar-label truncate font-extrabold';
+      sideBtn.className = 'tc-nav-item';
+      sideLabel.textContent = 'Bản dùng thử';
+      sideLabel.className = 'tc-sidebar-label';
     }
   }
 
@@ -3670,7 +3725,7 @@ function initStandaloneIosLifecycle() {
 
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && window.location?.protocol?.startsWith('http')) {
     navigator.serviceWorker
-      .register('./sw.js?v=20261225_v83', { updateViaCache: 'none' })
+      .register('./sw.js?v=20261230_v84', { updateViaCache: 'none' })
       .then(reg => {
         if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
       })
@@ -4447,7 +4502,13 @@ function initAppUI() {
 }
 
 function renderActiveAdminTab() {
-  if (currentAdminTab === 'classbook') {
+  if (currentAdminTab === 'today') {
+    if (typeof renderTodayTab === 'function') renderTodayTab();
+  } else if (currentAdminTab === 'calendar') {
+    if (typeof renderCalendarTab === 'function') renderCalendarTab();
+  } else if (currentAdminTab === 'contact') {
+    if (typeof renderContactTab === 'function') renderContactTab();
+  } else if (currentAdminTab === 'classbook') {
     renderAdminClassbook();
   } else if (currentAdminTab === 'attendance') {
     if (typeof renderAdminAttendance === 'function') renderAdminAttendance();
@@ -4560,6 +4621,8 @@ function refreshAllViews() {
 // ============================================================================
 function switchAppMode(mode) {
   currentMode = mode;
+  document.body.dataset.wsMode = mode;
+  document.body.dataset.wsAuth = isAdminAuthenticated() ? '1' : '0';
   const parentView = document.getElementById('parent-view');
   const adminView = document.getElementById('admin-view');
   const btnParent = document.getElementById('btn-mode-parent');
@@ -4593,6 +4656,7 @@ function switchAppMode(mode) {
 
 function checkAdminAuthStatus() {
   const isAuth = isAdminAuthenticated();
+  document.body.dataset.wsAuth = isAuth ? '1' : '0';
   const loginBox = document.getElementById('admin-login-box');
   const workspace = document.getElementById('admin-workspace');
   const iosTabBar = document.getElementById('ios-bottom-tabbar');
@@ -4606,6 +4670,7 @@ function checkAdminAuthStatus() {
       headerMenuBtn.classList.remove('hidden');
       headerMenuBtn.classList.add('inline-flex');
     }
+    applyAdminTabVisibility(currentAdminTab);
     refreshAllViews();
   } else {
     loginBox.classList.remove('hidden');
@@ -4895,6 +4960,18 @@ async function applyNewAdminPassword(newPassword) {
 let activeSidebarKey = 'classbook';
 
 const WORKSPACE_PAGE_META = {
+  today: {
+    title: 'Hôm nay',
+    subtitle: 'Buổi dạy trong ngày và những việc cần xử lý'
+  },
+  calendar: {
+    title: 'Lịch dạy',
+    subtitle: 'Tất cả buổi học của các lớp trong tuần, bấm vào một buổi để điểm danh và ghi nội dung'
+  },
+  contact: {
+    title: 'Liên lạc phụ huynh',
+    subtitle: 'Nhắc học phí, gửi báo cáo học tập và theo dõi học sinh hay vắng'
+  },
   dashboard: {
     title: 'Tổng quan',
     subtitle: 'Quản lý học sinh và tài chính • Bảng điều khiển thời gian thực'
@@ -4936,6 +5013,9 @@ const WORKSPACE_PAGE_META = {
 function updateSidebarActiveUI(sideKey) {
   activeSidebarKey = sideKey || currentAdminTab || 'classbook';
   const allSideKeys = [
+    'today',
+    'calendar',
+    'contact',
     'dashboard',
     'students',
     'classbook',
@@ -4951,12 +5031,14 @@ function updateSidebarActiveUI(sideKey) {
     if (!el) return;
     if (k === activeSidebarKey) {
       el.classList.add('is-active');
+      el.setAttribute('aria-current', 'page');
     } else {
       el.classList.remove('is-active');
+      el.removeAttribute('aria-current');
     }
   });
 
-  const iosTabs = ['classbook', 'attendance', 'finance', 'students', 'settings'];
+  const iosTabs = ['today', 'calendar', 'classbook', 'finance'];
   iosTabs.forEach(k => {
     const btn = document.getElementById('ios-tab-' + k);
     if (!btn) return;
@@ -4976,6 +5058,9 @@ function updateSidebarActiveUI(sideKey) {
 
 function navigateSidebarSection(sectionKey) {
   const tabMap = {
+    today: 'today',
+    calendar: 'calendar',
+    contact: 'contact',
     dashboard: 'dashboard',
     students: 'students',
     classbook: 'classbook',
@@ -5954,25 +6039,25 @@ function openNotificationItem(itemKey) {
   }
 }
 
+const ADMIN_TABS = ['today', 'calendar', 'contact', 'classbook', 'attendance', 'history', 'dashboard', 'students', 'finance', 'settings'];
+
+// Chỉ bật/tắt phần hiển thị; việc vẽ nội dung do renderActiveAdminTab đảm nhận
+function applyAdminTabVisibility(tabName, customSideKey = '') {
+  ADMIN_TABS.forEach(t => {
+    const contentEl = document.getElementById('admin-tab-' + t);
+    if (contentEl) contentEl.classList.toggle('hidden', t !== tabName);
+  });
+  document.body.dataset.wsTab = tabName;
+  updateSidebarActiveUI(customSideKey === 'transactions' ? 'finance' : customSideKey || tabName);
+}
+
 function switchAdminTab(tabName, customSideKey = '') {
+  if (!ADMIN_TABS.includes(tabName)) tabName = 'today';
+  const changed = currentAdminTab !== tabName;
   currentAdminTab = tabName;
   saveUiViewState();
-  const tabs = ['classbook', 'attendance', 'history', 'dashboard', 'students', 'finance', 'settings'];
-  tabs.forEach(t => {
-    const contentEl = document.getElementById('admin-tab-' + t);
-    const btnEl = document.getElementById('tab-btn-' + t);
-    if (!contentEl || !btnEl) return;
-    if (t === tabName) {
-      contentEl.classList.remove('hidden');
-      btnEl.className = 'admin-tab-btn shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold transition bg-blue-600 text-white cursor-pointer whitespace-nowrap';
-    } else {
-      contentEl.classList.add('hidden');
-      btnEl.className = 'admin-tab-btn shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold transition text-[#0a0a0a] hover:bg-[#eeeeee] cursor-pointer whitespace-nowrap';
-    }
-  });
-
-  const normalizedSideKey = customSideKey === 'transactions' ? 'finance' : (customSideKey || tabName);
-  updateSidebarActiveUI(normalizedSideKey);
+  applyAdminTabVisibility(tabName, customSideKey);
+  if (typeof onWorkspaceTabChange === 'function') onWorkspaceTabChange(tabName, changed);
 
   renderActiveAdminTab();
   lucide.createIcons();
@@ -6162,6 +6247,7 @@ function renderParentStudentCard(s) {
         </div>
 
         ${s.note ? `<p class="text-xs text-slate-500 italic">Ghi chú: ${escapeHtml(s.note)}</p>` : ''}
+        ${typeof renderParentStudyPanel === 'function' ? renderParentStudyPanel(s) : ''}
       </div>
 
       <div>
@@ -6863,10 +6949,19 @@ function renderAdminDashboard() {
 
   // 2. CARD A - Tổng quan học sinh (Student Analytics)
   const totalStuCount = students.length;
-  const newStuCount = totalStuCount > 0 ? Math.min(totalStuCount, Math.max(6, Math.min(12, Math.round(totalStuCount * 0.062)))) : 8;
-  const activeStuCount = Math.max(0, totalStuCount - newStuCount);
-  const activeRatioPct = totalStuCount > 0 ? ((activeStuCount / totalStuCount) * 100).toFixed(1).replace('.', ',') : '93,7';
-  const growthPct = totalStuCount > 0 ? ((newStuCount / Math.max(1, activeStuCount)) * 100).toFixed(1).replace('.', ',') : '6,8';
+  const metaMapForNew = getStudentMetaMap();
+  const newSince = new Date();
+  newSince.setDate(newSince.getDate() - 30);
+  const newSinceIso = `${newSince.getFullYear()}-${String(newSince.getMonth() + 1).padStart(2, '0')}-${String(newSince.getDate()).padStart(2, '0')}`;
+  const newStuCount = students.filter(s => {
+    const start = resolveStudentMetaEntry(metaMapForNew, s, false).meta.startDate || s.startDate || '';
+    return start >= newSinceIso && start <= getTodayDateKey();
+  }).length;
+  const scheduleMapForStatus = getClassSchedulesMap();
+  const activeStuCount = students.filter(
+    s => (scheduleMapForStatus[s.className]?.status || 'Đang diễn ra') === 'Đang diễn ra'
+  ).length;
+  const activeRatioPct = totalStuCount > 0 ? ((activeStuCount / totalStuCount) * 100).toFixed(0) : '0';
 
   const stuTotalEl = document.getElementById('bento-stu-total');
   if (stuTotalEl) stuTotalEl.textContent = String(totalStuCount).padStart(2, '0'); /* taste-skill-ignore */
@@ -6878,14 +6973,14 @@ function renderAdminDashboard() {
   if (stuActivePctEl) stuActivePctEl.textContent = `${activeRatioPct}% đang học`;
   const stuGrowthBadge = document.getElementById('bento-stu-growth-badge');
   if (stuGrowthBadge) {
-    stuGrowthBadge.innerHTML = `<i data-lucide="trending-up" class="w-3 h-3"></i><span>+${growthPct}%</span>`;
+    stuGrowthBadge.innerHTML = `<i data-lucide="user-plus" class="w-3 h-3"></i><span>${newStuCount} HS mới</span>`;
   }
 
   const stuSegBar = document.getElementById('bento-stu-segmented-bar');
   if (stuSegBar) {
     const totalSegments = 24;
-    const violetSegs = totalStuCount > 0 ? Math.max(18, Math.min(22, Math.round((activeStuCount / totalStuCount) * totalSegments))) : 21;
-    const orangeSegs = Math.max(2, totalSegments - violetSegs);
+    const orangeSegs = totalStuCount > 0 ? Math.min(totalSegments, Math.ceil((newStuCount / totalStuCount) * totalSegments)) : 0;
+    const violetSegs = totalStuCount > 0 ? Math.max(0, Math.round((activeStuCount / totalStuCount) * totalSegments) - orangeSegs) : 0;
     const pills = [];
     for (let i = 0; i < totalSegments; i++) {
       if (i < violetSegs) {
@@ -6918,7 +7013,7 @@ function renderAdminDashboard() {
       ? Math.min(100, Math.round((collectedTuition / totalExpectedTuition) * 100))
       : students.length > 0
       ? Math.round((paidCount / students.length) * 100)
-      : 88;
+      : 0;
 
   const kpiTuitionProgEl = document.getElementById('kpi-tuition-progress');
   if (kpiTuitionProgEl) kpiTuitionProgEl.textContent = `${paidCount} / ${students.length} HS`;
@@ -6935,43 +7030,33 @@ function renderAdminDashboard() {
   if (bentoTuitionRateTextEl) bentoTuitionRateTextEl.textContent = `${tuitionCompletionPct}%`;
 
   // 4. CARD D - Tình hình chuyên cần (Attendance Overview)
-  const attSummary =
-    typeof getGlobalAttendanceSummary === 'function'
-      ? getGlobalAttendanceSummary()
-      : {
-          classCount: Object.keys(schedules).length || 17,
-          taughtSessionsCount: 192,
-          attendanceRateNum: 96.2,
-          presentStudentsEst: Math.max(0, totalStuCount - 5),
-          absentStudentsEst: Math.min(totalStuCount, 5)
-        };
-
+  const attSummary = getGlobalAttendanceSummary();
   const attendanceRateNum = attSummary.attendanceRateNum;
-  const presentStudentsEst = attSummary.presentStudentsEst;
-  const absentStudentsEst = attSummary.absentStudentsEst;
   const totalTaughtSessions = attSummary.taughtSessionsCount;
 
   const attRateEl = document.getElementById('bento-attendance-rate');
-  if (attRateEl) attRateEl.textContent = `${attendanceRateNum.toFixed(1).replace('.', ',')}%`;
+  if (attRateEl) attRateEl.textContent = attendanceRateNum === null ? 'Chưa có' : `${attendanceRateNum.toFixed(1).replace('.', ',')}%`;
   const attPresentEl = document.getElementById('bento-attendance-present');
-  if (attPresentEl) attPresentEl.textContent = String(presentStudentsEst).padStart(2, '0'); /* taste-skill-ignore */
+  if (attPresentEl) attPresentEl.textContent = attSummary.presentSlots.toLocaleString('vi-VN');
   const attAbsentEl = document.getElementById('bento-attendance-absent');
-  if (attAbsentEl) attAbsentEl.textContent = String(absentStudentsEst).padStart(2, '0'); /* taste-skill-ignore */
+  if (attAbsentEl) attAbsentEl.textContent = attSummary.absentSlots.toLocaleString('vi-VN');
   const attSessionsBadge = document.getElementById('bento-attendance-sessions-badge');
-  if (attSessionsBadge) attSessionsBadge.textContent = `${attSummary.classCount || 17} lớp đang học`;
+  if (attSessionsBadge) attSessionsBadge.textContent = `${attSummary.classCount} lớp đang học`;
   const attTaughtCountEl = document.getElementById('bento-attendance-taught-count');
   if (attTaughtCountEl) attTaughtCountEl.textContent = `Đã dạy ${totalTaughtSessions} buổi`;
 
   const attSegBar = document.getElementById('bento-attendance-segmented-bar');
   if (attSegBar) {
     const totalSegments = 24;
-    const presentSegs = Math.max(19, Math.min(23, Math.round((attendanceRateNum / 100) * totalSegments)));
+    const presentSegs = attendanceRateNum === null ? 0 : Math.round((attendanceRateNum / 100) * totalSegments);
     const pills = [];
     for (let i = 0; i < totalSegments; i++) {
       if (i < presentSegs) {
         pills.push('<div class="segmented-bar-pill is-violet" title="Có mặt đầy đủ"></div>');
+      } else if (attendanceRateNum === null) {
+        pills.push('<div class="segmented-bar-pill"></div>');
       } else {
-        pills.push('<div class="segmented-bar-pill is-orange" title="Vắng / Dạy bù"></div>');
+        pills.push('<div class="segmented-bar-pill is-orange" title="Vắng hoặc có phép"></div>');
       }
     }
     attSegBar.innerHTML = pills.join('');
@@ -7040,38 +7125,8 @@ function renderAdminDashboard() {
     });
 
     if (recentTxRows.length === 0) {
-      recentTxRows.push(
-        {
-          detailKey: '',
-          title: 'Học phí tháng 10',
-          subtitle: 'VietQR SePay • Tự động',
-          amount: 1200000,
-          isIncome: true,
-          statusLabel: 'Đã đối soát',
-          isPending: false
-        },
-        {
-          detailKey: '',
-          title: 'Học phí tháng 10',
-          subtitle: 'VietQR SePay • Tự động',
-          amount: 1500000,
-          isIncome: true,
-          statusLabel: 'Đã đối soát',
-          isPending: false
-        },
-        {
-          detailKey: '',
-          title: 'Chi phí vận hành',
-          subtitle: 'Sổ quỹ trung tâm',
-          amount: 850000,
-          isIncome: false,
-          statusLabel: 'Đã đối soát',
-          isPending: false
-        }
-      );
-    }
-
-    recentTxContainer.innerHTML = recentTxRows
+      recentTxContainer.innerHTML = '<p class="py-8 text-center text-sm text-slate-500">Chưa có giao dịch nào. Bấm “+ Thu” để ghi phiếu đầu tiên.</p>';
+    } else recentTxContainer.innerHTML = recentTxRows
       .slice(0, 5)
       .map(item => {
         const iconBg = item.isTest
@@ -7134,16 +7189,13 @@ function renderAdminDashboard() {
   }
 
   // 6. CARD F - Dự báo tài chính (Financial Forecasting)
-  const baseExpected = Math.max(totalExpectedTuition, totalIncome, 78000000);
-  const forecastedNextMonth = Math.round((baseExpected * 1.124) / 100000) * 100000;
-  const reserveAmount = Math.round(forecastedNextMonth * 0.15);
-
+  // Dự thu đợt tới = tổng mức học phí hiện tại, không nhân hệ số tăng trưởng giả định
   const forecastAmountEl = document.getElementById('bento-forecast-amount');
-  if (forecastAmountEl) forecastAmountEl.textContent = formatCurrency(forecastedNextMonth);
+  if (forecastAmountEl) forecastAmountEl.textContent = formatCurrency(totalExpectedTuition);
   const forecastExpectedEl = document.getElementById('bento-forecast-current-expected');
-  if (forecastExpectedEl) forecastExpectedEl.textContent = formatCurrency(totalExpectedTuition || baseExpected);
+  if (forecastExpectedEl) forecastExpectedEl.textContent = formatCurrency(paidStudentTuition);
   const forecastReserveEl = document.getElementById('bento-forecast-reserve');
-  if (forecastReserveEl) forecastReserveEl.textContent = formatCurrency(reserveAmount);
+  if (forecastReserveEl) forecastReserveEl.textContent = formatCurrency(missingFees(students));
 
   // 7. Render danh sách Yêu cầu xác nhận chuyển khoản từ Phụ huynh
   if (typeof updateAutoApprovePaymentUI === 'function') {
@@ -7602,27 +7654,26 @@ function renderDashboardCharts(
   const tickColor = isDark ? '#cbd5e1' : '#595c5f';
   const gridColor = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(137, 134, 166, 0.12)';
 
-  // Xây dựng dữ liệu chuỗi 6 điểm cho Biểu đồ đường đôi mượt (Smooth Dual-Line Chart: Violet & Orange)
-  const curIncM = Math.max(12.5, Number(((totalIncome || 78000000) / 1000000).toFixed(1)));
-  const curExpM = Math.max(3.2, Number(((totalExpense || 18500000) / 1000000).toFixed(1)));
-
-  const lineLabels = ['Đợt 1', 'Đợt 2', 'Đợt 3', 'Đợt 4', 'Đợt 5', 'Kỳ hiện tại'];
-  const incomeSeries = [
-    Number((curIncM * 0.68).toFixed(1)),
-    Number((curIncM * 0.76).toFixed(1)),
-    Number((curIncM * 0.72).toFixed(1)),
-    Number((curIncM * 0.85).toFixed(1)),
-    Number((curIncM * 0.93).toFixed(1)),
-    curIncM
-  ];
-  const expenseSeries = [
-    Number((curExpM * 0.74).toFixed(1)),
-    Number((curExpM * 0.68).toFixed(1)),
-    Number((curExpM * 0.82).toFixed(1)),
-    Number((curExpM * 0.79).toFixed(1)),
-    Number((curExpM * 0.91).toFixed(1)),
-    curExpM
-  ];
+  // Tổng thu và chi thực tế theo từng tháng, 6 tháng gần nhất (đơn vị: triệu đồng)
+  const monthKeys = [];
+  const nowForChart = new Date();
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(nowForChart.getFullYear(), nowForChart.getMonth() - i, 1);
+    monthKeys.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+  }
+  const monthTotals = Object.fromEntries(monthKeys.map(k => [k, { Thu: 0, Chi: 0 }]));
+  (appState.transactions || []).filter(isCountedInMainFinance).forEach(t => {
+    const raw = String(t.date || '');
+    const iso = raw.match(/^(\d{4})-(\d{2})/);
+    const vn = raw.match(/^\d{1,2}\/(\d{1,2})\/(\d{4})/);
+    const key = iso ? `${iso[1]}-${iso[2]}` : vn ? `${vn[2]}-${vn[1].padStart(2, '0')}` : '';
+    if (monthTotals[key] && (t.type === 'Thu' || t.type === 'Chi')) monthTotals[key][t.type] += Number(t.amount) || 0;
+  });
+  const lineLabels = monthKeys.map(k => `T${Number(k.slice(5))}/${k.slice(2, 4)}`);
+  const incomeSeries = monthKeys.map(k => Number((monthTotals[k].Thu / 1000000).toFixed(2)));
+  const expenseSeries = monthKeys.map(k => Number((monthTotals[k].Chi / 1000000).toFixed(2)));
+  const themeStyles = getComputedStyle(document.documentElement);
+  const incomeColor = themeStyles.getPropertyValue(isDark ? '--ws-ink-text' : '--brand-primary').trim() || '#141414';
 
   const ctx2d = barCtx.getContext('2d');
   const violetGrad = ctx2d.createLinearGradient(0, 0, 0, 200);
@@ -7634,6 +7685,9 @@ function renderDashboardCharts(
   orangeGrad.addColorStop(1, 'rgba(255, 75, 22, 0.01)');
 
   if (financeBarChartInstance && financeBarChartInstance.canvas === barCtx) {
+    financeBarChartInstance.data.labels = lineLabels;
+    financeBarChartInstance.data.datasets[0].borderColor = incomeColor;
+    financeBarChartInstance.data.datasets[0].pointBorderColor = incomeColor;
     financeBarChartInstance.data.datasets[0].data = incomeSeries;
     financeBarChartInstance.data.datasets[0].backgroundColor = violetGrad;
     financeBarChartInstance.data.datasets[1].data = expenseSeries;
@@ -7652,15 +7706,15 @@ function renderDashboardCharts(
           {
             label: 'Tổng thu (Triệu đ)',
             data: incomeSeries,
-            borderColor: '#141414',
+            borderColor: incomeColor,
             backgroundColor: violetGrad,
             borderWidth: 2.5,
-            tension: 0.42,
+            tension: 0.25,
             fill: true,
             pointRadius: 3.5,
             pointHoverRadius: 5.5,
             pointBackgroundColor: '#FFFFFF',
-            pointBorderColor: '#141414',
+            pointBorderColor: incomeColor,
             pointBorderWidth: 2
           },
           {
@@ -7669,7 +7723,7 @@ function renderDashboardCharts(
             borderColor: '#FF4B16',
             backgroundColor: orangeGrad,
             borderWidth: 2.5,
-            tension: 0.42,
+            tension: 0.25,
             fill: true,
             pointRadius: 3.5,
             pointHoverRadius: 5.5,
@@ -7704,7 +7758,7 @@ function renderDashboardCharts(
               color: tickColor,
               font: { size: 10, weight: '600' },
               callback: function (val) {
-                return val + 'M';
+                return val + ' tr';
               }
             }
           }
@@ -7715,10 +7769,12 @@ function renderDashboardCharts(
 
   // Biểu đồ Donut Học Phí (Card B: Kết hợp Violet #141414 và Orange #FF4B16)
   const hasStudentStatus = paidCount + pendingCount + unpaidCount > 0;
-  const donutData = hasStudentStatus ? [Math.max(1, paidCount), pendingCount, unpaidCount] : [88, 4, 8];
+  const donutData = hasStudentStatus ? [paidCount, pendingCount, unpaidCount] : [0, 0, 1];
+  const donutColors = [incomeColor, '#d99a1c', '#FF4B16'];
 
   if (tuitionPieChartInstance && tuitionPieChartInstance.canvas === pieCtx) {
     tuitionPieChartInstance.data.datasets[0].data = donutData;
+    tuitionPieChartInstance.data.datasets[0].backgroundColor = donutColors;
     tuitionPieChartInstance.data.datasets[0].borderColor = isDark ? '#151F32' : '#FAFAFC';
     tuitionPieChartInstance.update('none');
   } else {
@@ -7730,7 +7786,7 @@ function renderDashboardCharts(
         datasets: [
           {
             data: donutData,
-            backgroundColor: ['#141414', '#141414', '#FF4B16'],
+            backgroundColor: donutColors,
             borderWidth: 3,
             borderColor: isDark ? '#151F32' : '#FAFAFC',
             hoverOffset: 4
@@ -8605,6 +8661,7 @@ function openStudentDetailModal(studentId) {
     };
   }
 
+  if (typeof renderStudentCareStrip === 'function') renderStudentCareStrip(s);
   modal.classList.remove('hidden');
   lucide.createIcons();
 }
@@ -19430,7 +19487,7 @@ async function autoDeployToGitHubPages() {
     }
 
     // 3. Lấy nội dung các file hiện tại và nhúng cấu hình Google Sheet URL + Cài đặt hiện tại
-    const filesToUpload = ['index.html', 'styles.css', 'app.js', 'google-apps-script/Code.gs', 'HUONG_DAN_CAI_DAT.md'];
+    const filesToUpload = ['index.html', 'styles.css', 'workspace.css', 'app.js', 'workspace.js', 'sw.js', 'google-apps-script/Code.gs', 'HUONG_DAN_CAI_DAT.md'];
     const currentGasUrl = getGasUrl();
 
     for (const filePath of filesToUpload) {
@@ -21936,21 +21993,14 @@ function getGlobalAttendanceSummary() {
   const attendanceRateNum =
     totalTrackedSlots > 0
       ? Math.min(100, Math.max(0, ((totalPresentSlots) / totalTrackedSlots) * 100))
-      : 96.5;
-
-  const totalStuCount = allStudents.length;
-  const absentStudentsEst =
-    totalTrackedSlots > 0
-      ? Math.min(totalStuCount, Math.round(totalStuCount * ((100 - attendanceRateNum) / 100)))
-      : 0;
-  const presentStudentsEst = Math.max(0, totalStuCount - absentStudentsEst);
+      : null;
 
   return {
     classCount: classNames.length,
     taughtSessionsCount: totalTaughtSessions,
     attendanceRateNum,
-    presentStudentsEst,
-    absentStudentsEst
+    presentSlots: totalPresentSlots,
+    absentSlots: totalAbsentOrExcusedSlots
   };
 }
 
@@ -23091,6 +23141,8 @@ function openClassScheduleModal(isNew = false) {
     document.getElementById('cs-form-status').value = 'Đang diễn ra';
     document.getElementById('cs-form-start-date').value = '2026-10-01';
     document.getElementById('cs-form-end-date').value = '2026-11-30';
+    document.getElementById('cs-form-time-start').value = '';
+    document.getElementById('cs-form-time-end').value = '';
     const defaultGrade =
       selectedClassbookGradeFilter && selectedClassbookGradeFilter !== 'ALL'
         ? selectedClassbookGradeFilter
@@ -23111,6 +23163,8 @@ function openClassScheduleModal(isNew = false) {
     document.getElementById('cs-form-status').value = cfg.status || 'Đang diễn ra';
     document.getElementById('cs-form-start-date').value = cfg.startDate || '2026-05-04';
     document.getElementById('cs-form-end-date').value = cfg.endDate || '2026-06-28';
+    document.getElementById('cs-form-time-start').value = cfg.timeStart || '';
+    document.getElementById('cs-form-time-end').value = cfg.timeEnd || '';
     populateClassScheduleGradeSelect(cfg.gradeKey || getGradeCategoryForClassName(cfg.className) || 'AUTO');
     const activeDays = cfg.daysOfWeek || [1, 3, 5, 0];
     document.querySelectorAll('.cs-day-checkbox').forEach(cb => {
@@ -23142,6 +23196,13 @@ function saveClassScheduleForm(event) {
   const startDate = document.getElementById('cs-form-start-date').value || '2026-05-04';
   const endDate = document.getElementById('cs-form-end-date').value || '2026-06-28';
 
+  const timeStart = document.getElementById('cs-form-time-start').value || '';
+  const timeEnd = document.getElementById('cs-form-time-end').value || '';
+  if (timeStart && timeEnd && timeEnd <= timeStart) {
+    showToast('Giờ tan học phải sau giờ vào học.', 'warning');
+    return;
+  }
+
   const daysOfWeek = [];
   document.querySelectorAll('.cs-day-checkbox:checked').forEach(cb => {
     daysOfWeek.push(Number(cb.value));
@@ -23172,6 +23233,7 @@ function saveClassScheduleForm(event) {
   if (!isNew && oldName && oldName !== className) {
     delete map[oldName];
     markClassAsDeletedInState(oldName);
+    if (typeof renameClassInLessonLog === 'function') renameClassInLessonLog(oldName, className);
     // Đổi tên lớp cho các học sinh, giao dịch & yêu cầu chờ duyệt thuộc lớp cũ
     (appState.students || []).forEach(s => {
       if (s && s.className === oldName) {
@@ -23211,6 +23273,8 @@ function saveClassScheduleForm(event) {
     startDate,
     endDate,
     daysOfWeek,
+    timeStart,
+    timeEnd,
     sessionStates: existingStates,
     rolledOverAt: prevCfg?.rolledOverAt
   };
@@ -26460,7 +26524,9 @@ function isAnyAdminModalOpen() {
     'transaction-modal',
     'bulk-edit-transaction-modal',
     'batch-period-modal',
-    'class-schedule-modal'
+    'class-schedule-modal',
+    'ws-drawer',
+    'ws-search'
   ];
   return modalIds.some(id => {
     const el = document.getElementById(id);
@@ -26741,6 +26807,22 @@ const THEME_STORAGE_KEY = 'edupay_ui_theme_v2';
 const CUSTOM_SAVED_THEMES_KEY = 'edupay_custom_saved_themes_v1';
 
 const THEME_PRESETS = {
+  muctim: {
+    key: 'muctim',
+    name: 'Mực Tím & Bảng Xanh',
+    desc: 'Màu mực tím học trò và bảng xanh lớp học',
+    primary: '#4a3aa7',
+    primaryHover: '#3c2e8c',
+    primaryRgb: '74, 58, 167',
+    primaryDark: '#7565e8',
+    navy: '#2b2170',
+    navyMid: '#372a8a',
+    soft: '#f1effc',
+    border: '#cfc8f3',
+    bannerFrom: '#163a2f',
+    bannerVia: '#1d4a3c',
+    bannerTo: '#265c4b'
+  },
   thanhchi: {
     key: 'thanhchi',
     name: 'Thanh Chí Edu (Achromatic & Navy)',
@@ -26877,12 +26959,18 @@ function getSavedThemePreferences() {
     const raw = localStorage.getItem(THEME_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') return parsed;
+      if (parsed && typeof parsed === 'object') {
+        // Chuyển một lần từ màu đen mặc định cũ sang màu mới; ai chọn lại màu đen sau đó vẫn được giữ
+        if (parsed.themeKey === 'thanhchi' && !parsed.movedToInk) parsed.themeKey = 'muctim';
+        parsed.movedToInk = true;
+        return parsed;
+      }
     }
   } catch (e) {}
   return {
     darkMode: false,
-    themeKey: 'thanhchi',
+    movedToInk: true,
+    themeKey: 'muctim',
     customHex: '',
     customName: ''
   };
@@ -27168,7 +27256,7 @@ function deleteSavedCustomTheme(themeId, event) {
     // If deleted theme was active, check if another exists or fall back to default
     const stillExists = nextList.some(t => t.hex.toUpperCase() === (prefs.customHex || '').toUpperCase());
     if (!stillExists) {
-      applyColorTheme('thanhchi', false);
+      applyColorTheme('muctim', false);
     }
   }
 
@@ -27177,7 +27265,7 @@ function deleteSavedCustomTheme(themeId, event) {
 }
 
 function resetDefaultTheme() {
-  const prefs = { darkMode: false, themeKey: 'thanhchi', customHex: '', customName: '' };
+  const prefs = { darkMode: false, movedToInk: true, themeKey: 'muctim', customHex: '', customName: '' };
   saveThemePreferences(prefs);
   updateDarkModeHeaderUI(false);
   applyCssThemeVariables(THEME_PRESETS.thanhchi || THEME_PRESETS.navy);
@@ -28286,7 +28374,7 @@ function initTcCustomDatePickerEngine() {
       const sidebarEl = document.getElementById('admin-left-sidebar');
       if (sidebarEl && !sidebarEl.classList.contains('is-collapsed')) {
         const insideSidebar = typeof sidebarEl.contains === 'function' && sidebarEl.contains(target);
-        const insideTopExpand = Boolean(target.closest('#btn-expand-sidebar-top, #btn-header-admin-menu, #sidebar-collapse-btn'));
+        const insideTopExpand = Boolean(target.closest('#btn-expand-sidebar-top, #btn-header-admin-menu, #sidebar-collapse-btn, #ios-tab-menu'));
         if (!insideSidebar && !insideTopExpand) {
           toggleAdminSidebar(true);
         }

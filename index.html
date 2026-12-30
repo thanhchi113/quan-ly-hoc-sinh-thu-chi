@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -58,9 +58,10 @@
     onerror="var s=document.createElement('script');s.src='https://unpkg.com/chart.js';s.async=true;document.head.appendChild(s);"
   ></script>
   <!-- Custom Styles -->
-  <link rel="stylesheet" href="styles.css?v=20261225_v83" />
+  <link rel="stylesheet" href="styles.css?v=20261230_v84" />
+  <link rel="stylesheet" href="workspace.css?v=20261230_v84" />
 </head>
-<body class="min-h-screen flex flex-col mobile-safe-bottom">
+<body class="min-h-screen flex flex-col mobile-safe-bottom" data-ws-mode="parent" data-ws-auth="0" data-ws-tab="today">
 
   <!-- TOP NAVIGATION BAR (THANH CHÍ EDU - ACHROMATIC LEDGER HEADER) -->
   <header class="sticky top-0 z-40 glass-nav w-full">
@@ -106,8 +107,28 @@
         </div>
       </div>
 
+      <!-- Tìm nhanh toàn hệ thống (Ctrl + K) -->
+      <button type="button" id="ws-search-trigger" class="ws-search-trigger ws-admin-only" data-ws="search">
+        <i data-lucide="search" class="w-4 h-4 shrink-0"></i>
+        <span>Tìm học sinh, lớp, giao dịch</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+
       <!-- Mode Switcher, Theme Customizer, Notifications, Avatar & Quick Sync -->
       <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+        <div class="ws-add ws-admin-only">
+          <button type="button" class="ws-btn ws-btn-primary" data-ws="add-menu" aria-haspopup="true" aria-expanded="false" id="ws-add-btn">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span class="hidden xl:inline">Thêm</span>
+          </button>
+          <div id="ws-add-menu" class="ws-menu hidden" role="menu">
+            <button type="button" role="menuitem" data-ws="new-student"><i data-lucide="user-plus" class="w-4 h-4"></i>Học sinh</button>
+            <button type="button" role="menuitem" data-ws="new-income"><i data-lucide="arrow-down-left" class="w-4 h-4"></i>Phiếu thu</button>
+            <button type="button" role="menuitem" data-ws="new-expense"><i data-lucide="arrow-up-right" class="w-4 h-4"></i>Phiếu chi</button>
+            <button type="button" role="menuitem" data-ws="new-class"><i data-lucide="school" class="w-4 h-4"></i>Lớp học</button>
+            <button type="button" role="menuitem" data-ws="group-qr"><i data-lucide="qr-code" class="w-4 h-4"></i>Mã QR thu học phí</button>
+          </div>
+        </div>
         <!-- Nút Quay lại Trang đầu -->
         <button
           id="btn-header-home"
@@ -242,31 +263,13 @@
     <!-- =================================================================== -->
     <div
       id="sandbox-draft-banner"
-      class="hidden bento-card p-5 border border-[#e6e6e6] animate-fade-in"
+      class="hidden ws-sandbox-bar"
     >
-      <div class="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-        <div class="flex items-start sm:items-center gap-3.5">
-          <div class="w-10 h-10 rounded-lg bg-[#141414] text-white flex items-center justify-center shrink-0">
-            <i data-lucide="flask-conical" class="w-5 h-5"></i>
-          </div>
-          <div class="space-y-1">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="px-2.5 py-0.5 rounded bg-[#141414] text-white text-xs font-semibold">
-                Tab nháp dùng thử
-              </span>
-              <span class="px-2.5 py-0.5 rounded bg-[#eeeeee] text-[#0a0a0a] border border-[#e6e6e6] text-xs font-medium">
-                Tách biệt 100% với dữ liệu thật &amp; Google Sheet
-              </span>
-            </div>
-            <h3 class="text-sm sm:text-base font-semibold text-[#0a0a0a]">
-              Đang sử dụng bộ dữ liệu mẫu: Trung tâm Giáo dục Alpha (36 học sinh mẫu · 6 lớp Khối 8-12)
-            </h3>
-            <p class="text-xs text-[#595c5f]">
-              Bạn bè có thể thoải mái thêm/xóa lớp, tạo khối, tích điểm danh tô màu, chụp bảng buổi học, duyệt học phí và test số dư SePay mà <strong>không chạm vào dữ liệu thật của bạn</strong>. Hãy thử tra cứu mã <strong>NV001</strong>, <strong>NV002</strong> hoặc SĐT <strong>0901234501</strong>.
-            </p>
-          </div>
-        </div>
-
+      <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <p class="ws-sandbox-note">
+          <i data-lucide="flask-conical" class="w-4 h-4 shrink-0"></i>
+          <span><strong>Bản dùng thử.</strong> Dữ liệu mẫu, không ảnh hưởng dữ liệu thật và Google Sheet. Tra cứu thử mã <strong>NV001</strong> hoặc SĐT <strong>0901234501</strong>.</span>
+        </p>
         <div class="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
@@ -275,7 +278,7 @@
             title="Copy đường link trực tiếp vào Tab Nháp để gửi qua Zalo / Messenger cho bạn bè dùng thử"
           >
             <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
-            <span>Copy Link Gửi Bạn Bè</span>
+            <span>Chép link dùng thử</span>
           </button>
 
           <button
@@ -285,7 +288,7 @@
             title="Khôi phục lại 36 học sinh mẫu, 6 lớp mẫu và các giao dịch nháp về ban đầu"
           >
             <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-            <span>Tạo Lại Dữ Liệu Nháp</span>
+            <span>Tạo lại dữ liệu mẫu</span>
           </button>
 
           <button
@@ -296,7 +299,7 @@
             title="Thoát khỏi Tab Nháp và quay về dữ liệu thật của bạn"
           >
             <i data-lucide="arrow-left-circle" class="w-3.5 h-3.5 text-[#15803d]"></i>
-            <span>Quay Về Dữ Liệu Thật</span>
+            <span>Về dữ liệu thật</span>
           </button>
         </div>
       </div>
@@ -306,53 +309,35 @@
     <!-- PHÂN HỆ 1: CỔNG PHỤ HUYNH & HỌC SINH (TRA CỨU & GỬI BIÊN LAI CK)    -->
     <!-- =================================================================== -->
     <section id="parent-view" class="animate-fade-in space-y-6">
-      <!-- Top Ledger Search & KPI Panel -->
-      <div class="theme-hero-banner rounded-lg border border-[#e6e6e6] bg-[#ffffff] p-5 sm:p-6">
-        <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4 pb-5 border-b border-[#e6e6e6]">
-          <div class="space-y-1.5 max-w-2xl">
-            <h1 class="text-xl sm:text-2xl font-semibold text-[#0a0a0a] tracking-tight">
-              Tra cứu học phí &amp; xác nhận chuyển khoản
-            </h1>
-            <p class="text-sm text-[#595c5f]">
-              Nhập chính xác <strong>Mã học sinh</strong> (VD: HS001) hoặc <strong>SĐT phụ huynh</strong> để kiểm tra công nợ kỳ học, tạo mã VietQR tự động và gửi biên lai xác nhận.
-            </p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onclick="openPaymentModal('')"
-              class="inline-flex items-center gap-2 px-3.5 py-2 rounded-md bg-[#ffffff] hover:bg-[#eeeeee] text-[#0a0a0a] border border-[#d5d7da] font-medium text-sm transition cursor-pointer"
-            >
-              <i data-lucide="qr-code" class="w-4 h-4"></i>
-              <span>Lấy mã QR &amp; gửi biên lai ngay</span>
+      <div class="ws-parent-hero">
+        <div class="ws-parent-lead">
+          <h1>Xem học phí và lịch học của con</h1>
+          <p>Nhập số điện thoại đã đăng ký với lớp, hoặc mã học sinh in trên tin nhắn học phí.</p>
+          <form class="ws-parent-form" onsubmit="event.preventDefault(); handleParentSearch(true);">
+            <label class="sr-only" for="parent-search-input">Số điện thoại hoặc mã học sinh</label>
+            <input
+              id="parent-search-input"
+              type="text"
+              autocomplete="off"
+              placeholder="Số điện thoại hoặc mã học sinh"
+              oninput="debouncedParentSearch()"
+            />
+            <button type="submit">
+              <i data-lucide="search" class="w-4 h-4"></i>
+              <span>Tra cứu</span>
             </button>
-          </div>
+          </form>
+          <button type="button" class="ws-parent-link" onclick="openPaymentModal('')">
+            <i data-lucide="qr-code" class="w-4 h-4"></i>
+            <span>Đóng học phí bằng mã QR, không cần tra cứu</span>
+          </button>
         </div>
-
-        <!-- Search Input Row -->
-        <div class="pt-5">
-          <div class="flex flex-col sm:flex-row gap-2.5">
-            <div class="relative flex-1 flex items-center">
-              <i data-lucide="search" class="w-4 h-4 text-[#595c5f] absolute left-3.5"></i>
-              <input
-                id="parent-search-input"
-                type="text"
-                placeholder="Nhập chính xác Mã học sinh (VD: HS001) hoặc SĐT phụ huynh..."
-                oninput="debouncedParentSearch()"
-                onkeyup="if(event.key==='Enter') handleParentSearch(true)"
-                class="w-full pl-10 pr-4 py-2.5 text-[#0a0a0a] placeholder-[#676a6e] text-sm font-normal bg-[#ffffff] border border-[#d5d7da] rounded-md focus:outline-none focus:border-[#141414]"
-              />
-            </div>
-            <button
-              type="button"
-              onclick="handleParentSearch(true)"
-              class="bg-[#141414] hover:bg-[#262626] text-white font-medium px-6 py-2.5 rounded-md text-sm transition flex items-center justify-center gap-2 cursor-pointer shrink-0"
-            >
-              <i data-lucide="arrow-right-circle" class="w-4 h-4"></i>
-              <span>Tra cứu học phí</span>
-            </button>
-          </div>
-        </div>
+        <ol class="ws-parent-steps" aria-label="Cách đóng học phí">
+          <li><strong>Tra cứu</strong><span>Xem số tiền còn phải đóng của đợt này.</span></li>
+          <li><strong>Quét mã QR</strong><span>Mã đã có sẵn số tiền và nội dung chuyển khoản.</span></li>
+          <li><strong>Báo đã chuyển</strong><span>Lớp đối chiếu rồi đổi trạng thái sang đã đóng.</span></li>
+        </ol>
+        <div class="ws-tray" aria-hidden="true"></div>
       </div>
 
       <!-- Parent Search Results -->
@@ -464,138 +449,70 @@
                 </button>
               </div>
 
-              <!-- 8 Color-Coded Navigation Items -->
-              <nav class="grid grid-cols-1 gap-1" id="tc-sidebar-nav-list">
-                <button
-                  type="button"
-                  id="side-nav-dashboard"
-                  onclick="navigateSidebarSection('dashboard')"
-                  title="Tổng quan"
-                  class="tc-nav-item tc-nav-indigo"
-                >
-                  <span class="flex items-center gap-2 min-w-0">
-                    <span class="tc-nav-icon"><i data-lucide="layout-grid" class="w-3.5 h-3.5"></i></span>
-                    <span class="tc-sidebar-label truncate">Tổng quan</span>
-                  </span>
-                  <span class="tc-sidebar-badge w-1.5 h-1.5 rounded-full bg-indigo-600 shrink-0"></span>
+              <nav id="tc-sidebar-nav-list" aria-label="Menu quản lý">
+                <p class="ws-nav-group">Hằng ngày</p>
+                <button type="button" id="side-nav-today" onclick="navigateSidebarSection('today')" title="Hôm nay" class="tc-nav-item">
+                  <span class="tc-nav-icon"><i data-lucide="sun" class="w-4 h-4"></i></span>
+                  <span class="tc-sidebar-label">Hôm nay</span>
                 </button>
-
-                <button
-                  type="button"
-                  id="side-nav-students"
-                  onclick="navigateSidebarSection('students')"
-                  title="Học sinh"
-                  class="tc-nav-item tc-nav-blue"
-                >
-                  <span class="flex items-center gap-2 min-w-0">
-                    <span class="tc-nav-icon"><i data-lucide="users" class="w-3.5 h-3.5"></i></span>
-                    <span class="tc-sidebar-label truncate">Học sinh</span>
-                  </span>
-                  <span id="sidebar-students-badge" class="tc-sidebar-badge px-1.5 py-0.2 rounded-full text-[11px] font-extrabold shrink-0">130</span>
+                <button type="button" id="side-nav-calendar" onclick="navigateSidebarSection('calendar')" title="Lịch dạy" class="tc-nav-item">
+                  <span class="tc-nav-icon"><i data-lucide="calendar-days" class="w-4 h-4"></i></span>
+                  <span class="tc-sidebar-label">Lịch dạy</span>
                 </button>
-
-                <button
-                  type="button"
-                  id="side-nav-classbook"
-                  onclick="navigateSidebarSection('classbook')"
-                  title="Lớp học"
-                  class="tc-nav-item tc-nav-violet is-active"
-                >
-                  <span class="flex items-center gap-2 min-w-0">
-                    <span class="tc-nav-icon"><i data-lucide="school" class="w-3.5 h-3.5"></i></span>
-                    <span class="tc-sidebar-label truncate">Lớp học</span>
-                  </span>
-                  <span class="flex items-center gap-1 shrink-0">
-                    <span id="sidebar-pending-badge" class="tc-sidebar-badge hidden px-1.5 py-0.2 rounded-full bg-[#FF4B16] text-white text-[11px] font-extrabold shrink-0" title="Số học sinh đang chờ duyệt học phí">0</span>
-                    <span id="sidebar-classes-badge" class="tc-sidebar-badge px-1.5 py-0.2 rounded-full text-[11px] font-extrabold shrink-0">17</span>
-                  </span>
+                <button type="button" id="side-nav-attendance" onclick="navigateSidebarSection('attendance')" title="Điểm danh" class="tc-nav-item">
+                  <span class="tc-nav-icon"><i data-lucide="calendar-check-2" class="w-4 h-4"></i></span>
+                  <span class="tc-sidebar-label">Điểm danh</span>
                 </button>
-
-                <button
-                  type="button"
-                  id="side-nav-attendance"
-                  onclick="navigateSidebarSection('attendance')"
-                  title="Điểm danh"
-                  class="tc-nav-item tc-nav-emerald"
-                >
-                  <span class="flex items-center gap-2 min-w-0">
-                    <span class="tc-nav-icon"><i data-lucide="calendar-check-2" class="w-3.5 h-3.5"></i></span>
-                    <span class="tc-sidebar-label truncate">Điểm danh</span>
-                  </span>
+                <p class="ws-nav-group">Lớp và học sinh</p>
+                <button type="button" id="side-nav-classbook" onclick="navigateSidebarSection('classbook')" title="Lớp học" class="tc-nav-item">
+                  <span class="tc-nav-icon"><i data-lucide="school" class="w-4 h-4"></i></span>
+                  <span class="tc-sidebar-label">Lớp học</span>
+                  <span id="sidebar-classes-badge" class="tc-sidebar-badge">0</span>
                 </button>
-
-                <button
-                  type="button"
-                  id="side-nav-finance"
-                  onclick="navigateSidebarSection('finance')"
-                  title="Thu chi &amp; Giao dịch"
-                  class="tc-nav-item tc-nav-amber"
-                >
-                  <span class="flex items-center gap-2 min-w-0">
-                    <span class="tc-nav-icon"><i data-lucide="wallet" class="w-3.5 h-3.5"></i></span>
-                    <span class="tc-sidebar-label truncate">Thu chi &amp; Giao dịch</span>
-                  </span>
-                  <span id="sidebar-finance-pending-badge" class="tc-sidebar-badge hidden px-1.5 py-0.2 rounded-full bg-[#FF4B16] text-white text-[11px] font-extrabold shrink-0">0</span>
+                <button type="button" id="side-nav-students" onclick="navigateSidebarSection('students')" title="Học sinh" class="tc-nav-item">
+                  <span class="tc-nav-icon"><i data-lucide="users" class="w-4 h-4"></i></span>
+                  <span class="tc-sidebar-label">Học sinh</span>
+                  <span id="sidebar-students-badge" class="tc-sidebar-badge">0</span>
                 </button>
-
-                <button
-                  type="button"
-                  id="side-nav-history"
-                  onclick="navigateSidebarSection('history')"
-                  title="Báo cáo"
-                  class="tc-nav-item tc-nav-rose"
-                >
-                  <span class="flex items-center gap-2 min-w-0">
-                    <span class="tc-nav-icon"><i data-lucide="pie-chart" class="w-3.5 h-3.5"></i></span>
-                    <span class="tc-sidebar-label truncate">Báo cáo</span>
-                  </span>
+                <button type="button" id="side-nav-contact" onclick="navigateSidebarSection('contact')" title="Phụ huynh" class="tc-nav-item">
+                  <span class="tc-nav-icon"><i data-lucide="message-circle" class="w-4 h-4"></i></span>
+                  <span class="tc-sidebar-label">Phụ huynh</span>
+                  <span id="sidebar-contact-badge" class="tc-sidebar-badge is-alert hidden">0</span>
                 </button>
-
-                <button
-                  type="button"
-                  id="side-nav-settings"
-                  onclick="navigateSidebarSection('settings')"
-                  title="Cài đặt"
-                  class="tc-nav-item tc-nav-cyan"
-                >
-                  <span class="flex items-center gap-2 min-w-0">
-                    <span class="tc-nav-icon"><i data-lucide="settings" class="w-3.5 h-3.5"></i></span>
-                    <span class="tc-sidebar-label truncate">Cài đặt</span>
-                  </span>
+                <p class="ws-nav-group">Tiền</p>
+                <button type="button" id="side-nav-finance" onclick="navigateSidebarSection('finance')" title="Thu chi" class="tc-nav-item">
+                  <span class="tc-nav-icon"><i data-lucide="wallet" class="w-4 h-4"></i></span>
+                  <span class="tc-sidebar-label">Thu chi</span>
+                  <span id="sidebar-finance-pending-badge" class="tc-sidebar-badge is-alert hidden">0</span>
                 </button>
-
-                <button
-                  type="button"
-                  id="side-nav-sandbox"
-                  onclick="toggleSandboxDraftMode()"
-                  title="Chuyển sang Tab Nháp với dữ liệu mẫu riêng biệt để gửi cho bạn bè dùng thử"
-                  class="tc-nav-item tc-nav-orange border-dashed"
-                >
-                  <span class="flex items-center gap-2 min-w-0">
-                    <span class="tc-nav-icon"><i data-lucide="flask-conical" class="w-3.5 h-3.5"></i></span>
-                    <span id="side-nav-sandbox-label" class="tc-sidebar-label truncate font-extrabold">Tab Nháp (Dùng thử)</span>
-                  </span>
+                <button type="button" id="side-nav-dashboard" onclick="navigateSidebarSection('dashboard')" title="Tổng quan" class="tc-nav-item">
+                  <span class="tc-nav-icon"><i data-lucide="chart-pie" class="w-4 h-4"></i></span>
+                  <span class="tc-sidebar-label">Tổng quan</span>
+                </button>
+                <p class="ws-nav-group">Khác</p>
+                <button type="button" id="side-nav-history" onclick="navigateSidebarSection('history')" title="Lịch sử đợt" class="tc-nav-item">
+                  <span class="tc-nav-icon"><i data-lucide="archive" class="w-4 h-4"></i></span>
+                  <span class="tc-sidebar-label">Lịch sử đợt</span>
+                </button>
+                <button type="button" id="side-nav-settings" onclick="navigateSidebarSection('settings')" title="Cài đặt" class="tc-nav-item">
+                  <span class="tc-nav-icon"><i data-lucide="settings" class="w-4 h-4"></i></span>
+                  <span class="tc-sidebar-label">Cài đặt</span>
+                </button>
+                <button type="button" id="side-nav-sandbox" onclick="toggleSandboxDraftMode()" title="Mở bản dùng thử với dữ liệu mẫu để gửi cho bạn bè" class="tc-nav-item">
+                  <span class="tc-nav-icon"><i data-lucide="flask-conical" class="w-4 h-4"></i></span>
+                  <span id="side-nav-sandbox-label" class="tc-sidebar-label">Bản dùng thử</span>
                 </button>
               </nav>
             </div>
 
-            <!-- Compact Sidebar Footer Card -->
-            <div class="tc-sidebar-footer-card hidden lg:flex flex-col gap-1.5 pt-2 border-t border-[#EBECF3]">
-              <div class="tc-sidebar-brand-text flex items-center justify-between px-1">
-                <span class="text-[10px] font-extrabold uppercase tracking-wider text-teal-800 dark:text-teal-300">Đồng bộ Sheet 24/7</span>
-                <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0" title="Kết nối Google Sheet &amp; VietQR SePay 24/7"></span>
-              </div>
-              <button
-                type="button"
-                id="side-nav-cloud-sync"
-                onclick="syncAllToGoogleSheet(true)"
-                title="Đẩy dữ liệu từ Web lên Google Sheet"
-                class="tc-nav-item tc-nav-teal"
-              >
-                <span class="flex items-center gap-2 min-w-0">
-                  <span class="tc-nav-icon"><i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i></span>
-                  <span class="tc-sidebar-label truncate font-extrabold">Đẩy lên Google Sheet</span>
-                </span>
+            <div class="ws-side-foot">
+              <button type="button" id="side-nav-cloud-sync" onclick="syncAllToGoogleSheet(true)" title="Đẩy dữ liệu từ Web lên Google Sheet" class="tc-nav-item">
+                <span class="tc-nav-icon"><i data-lucide="cloud-upload" class="w-4 h-4"></i></span>
+                <span class="tc-sidebar-label">Đẩy lên Sheet</span>
+              </button>
+              <button type="button" data-ws="toggle-rail" title="Thu gọn hoặc mở rộng menu" class="tc-nav-item ws-rail-toggle">
+                <span class="tc-nav-icon"><i data-lucide="chevrons-left" class="w-4 h-4"></i></span>
+                <span class="tc-sidebar-label">Thu gọn</span>
               </button>
             </div>
           </aside>
@@ -773,7 +690,7 @@
         <!-- =============================================================== -->
         <div id="sepay-live-banner" class="sepay-live-banner text-white rounded-xl px-3.5 py-2.5 sm:px-4">
           <!-- Always-Visible Compact Single-Row Strip (~52px) -->
-          <div class="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5 min-h-[36px]">
+          <div class="flex flex-wrap 2xl:flex-nowrap items-center justify-between gap-2.5 min-h-[36px]">
             <!-- Left: Bank Badge + Live Balance -->
             <div class="flex flex-wrap items-center gap-2 shrink-0 min-w-0">
               <span class="hidden sm:inline-flex w-8 h-8 rounded-lg bg-emerald-500/20 border border-emerald-400/35 items-center justify-center shrink-0">
@@ -985,7 +902,11 @@
         <!-- =============================================================== -->
         <!-- TAB 0: SỔ THEO DÕI LỚP HỌC & LỊCH DẠY CHUẨN MẪU (GIỐNG ẢNH)    -->
         <!-- =============================================================== -->
-        <div id="admin-tab-classbook" class="space-y-3.5">
+        <div id="admin-tab-today" class="ws-page"></div>
+        <div id="admin-tab-calendar" class="ws-page hidden"></div>
+        <div id="admin-tab-contact" class="ws-page hidden"></div>
+
+        <div id="admin-tab-classbook" class="hidden space-y-3.5">
           <!-- KHUNG 1: CHỌN LỚP & KHỐI ĐỂ XEM HIỆN TẠI -->
           <div class="classbook-selector-card p-3.5 sm:p-4 rounded-xl space-y-2.5">
             <!-- Tầng 1: Tiêu đề + Chuyển nhanh Lớp (Trái) & Cụm nút 1 hàng (Phải) -->
@@ -1872,7 +1793,7 @@
                 <div class="bento-inner-tile">
                   <span class="text-xs font-medium text-[#64748b] block truncate">HS mới</span>
                   <div id="bento-stu-new" class="bento-metric-value text-xl font-extrabold text-[#FF4B16] mt-1">8</div>
-                  <span class="text-[11px] font-semibold text-[#c2410c] block truncate">Trong kỳ này</span>
+                  <span class="text-[11px] font-semibold text-[#c2410c] block truncate">30 ngày qua</span>
                 </div>
               </div>
 
@@ -1985,17 +1906,17 @@
                 <div class="bento-inner-tile">
                   <span class="text-xs font-medium text-[#64748b] block truncate">Chuyên cần</span>
                   <div id="bento-attendance-rate" class="text-lg font-extrabold text-[#0f172a] mt-1">94,8%</div>
-                  <span class="text-[11px] font-semibold text-emerald-700 block truncate">Rất tốt</span>
+                  <span class="text-[11px] font-medium text-[#475569] block truncate">Tỉ lệ có mặt</span>
                 </div>
                 <div class="bento-inner-tile">
                   <span class="text-xs font-medium text-[#64748b] block truncate">Có mặt</span>
                   <div id="bento-attendance-present" class="text-lg font-extrabold text-[#0f172a] mt-1">124</div>
-                  <span class="text-[11px] font-medium text-[#475569] block truncate">HS đi học</span>
+                  <span class="text-[11px] font-medium text-[#475569] block truncate">Lượt đi học</span>
                 </div>
                 <div class="bento-inner-tile">
                   <span class="text-xs font-medium text-[#64748b] block truncate">Vắng mặt</span>
                   <div id="bento-attendance-absent" class="text-lg font-extrabold text-[#0f172a] mt-1">6</div>
-                  <span class="text-[11px] font-medium text-[#64748b] block truncate">Vắng / Phép</span>
+                  <span class="text-[11px] font-medium text-[#64748b] block truncate">Lượt vắng, phép</span>
                 </div>
               </div>
 
@@ -2043,7 +1964,7 @@
                     </span>
                     <h3 class="text-sm sm:text-base font-bold text-[#0f172a] truncate">Phân tích thu chi</h3>
                   </div>
-                  <p class="text-xs text-[#64748b] mt-0.5 truncate">Biểu đồ dòng tiền Thu &amp; Chi theo các đợt</p>
+                  <p class="text-xs text-[#64748b] mt-0.5 truncate">Tổng thu và chi từng tháng, 6 tháng gần nhất</p>
                 </div>
                 <div class="flex items-center gap-3 text-xs font-semibold shrink-0">
                   <span class="inline-flex items-center gap-1.5 text-[#0f172a] whitespace-nowrap">
@@ -2141,9 +2062,9 @@
                     <span class="w-7 h-7 rounded-lg bg-[#FFF3EE] text-[#c2410c] flex items-center justify-center border border-[#FFD9CC] shrink-0">
                       <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
                     </span>
-                    <h3 class="text-sm sm:text-base font-bold text-[#0f172a] truncate">Dự báo tài chính</h3>
+                    <h3 class="text-sm sm:text-base font-bold text-[#0f172a] truncate">Dự thu đợt tới</h3>
                   </div>
-                  <p class="text-xs text-[#64748b] mt-0.5 truncate">Dự phóng doanh thu kỳ tới</p>
+                  <p class="text-xs text-[#64748b] mt-0.5 truncate">Theo mức học phí hiện tại</p>
                 </div>
               </div>
 
@@ -2154,14 +2075,11 @@
                   <div class="forecast-ring forecast-ring-mid"></div>
                   <div class="forecast-ring-inner">
                     <span class="text-[11px] font-semibold text-[#64748b] whitespace-nowrap">
-                      Dự thu kỳ tới
+                      Tổng học phí
                     </span>
                     <div id="bento-forecast-amount" class="text-sm font-extrabold text-[#0f172a] mt-1 leading-tight whitespace-nowrap">
-                      145.000.000&nbsp;₫
+                      0&nbsp;₫
                     </div>
-                    <span id="bento-forecast-growth" class="mt-1 px-2 py-0.5 rounded-full bg-[#f1f5f9] text-[#0f172a] text-[11px] font-bold whitespace-nowrap">
-                      +12,4% kỳ tới
-                    </span>
                   </div>
                 </div>
               </div>
@@ -2169,11 +2087,11 @@
               <!-- Financial Summary Tiles -->
               <div class="relative z-10 grid grid-cols-2 gap-2">
                 <div class="bento-inner-tile py-2 px-2">
-                  <span class="text-[11px] font-medium text-[#64748b] block truncate">Kỳ vọng hiện tại</span>
+                  <span class="text-[11px] font-medium text-[#64748b] block truncate">Đã thu đợt này</span>
                   <span id="bento-forecast-current-expected" class="text-xs font-bold text-[#0f172a] block mt-0.5 whitespace-nowrap">78.000.000&nbsp;₫</span>
                 </div>
                 <div class="bento-inner-tile py-2 px-2">
-                  <span class="text-[11px] font-medium text-[#64748b] block truncate">Dự phòng 15%</span>
+                  <span class="text-[11px] font-medium text-[#64748b] block truncate">Còn phải thu</span>
                   <span id="bento-forecast-reserve" class="text-xs font-bold text-[#0f172a] block mt-0.5 whitespace-nowrap">21.750.000&nbsp;₫</span>
                 </div>
               </div>
@@ -2921,6 +2839,17 @@
         <!-- TAB 4: ĐỒNG BỘ GOOGLE SHEETS & CÀI ĐẶT VIETQR                   -->
         <!-- =============================================================== -->
         <div id="admin-tab-settings" class="hidden space-y-6">
+          <section class="ws-card ws-backup" aria-labelledby="ws-backup-title">
+            <div>
+              <h3 id="ws-backup-title">Sao lưu dữ liệu</h3>
+              <p>Dữ liệu chính nằm trong trình duyệt này. Tải một bản về máy trước khi đổi máy hoặc xóa lịch sử duyệt web. File không chứa mật khẩu quản lý.</p>
+            </div>
+            <div class="ws-row">
+              <button type="button" class="ws-btn ws-btn-primary" data-ws="backup"><i data-lucide="download" class="w-4 h-4"></i>Tải bản sao lưu</button>
+              <button type="button" class="ws-btn" data-ws="restore"><i data-lucide="upload" class="w-4 h-4"></i>Khôi phục từ file</button>
+              <input type="file" id="ws-restore-file" accept="application/json,.json" class="hidden" />
+            </div>
+          </section>
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
             <!-- Left Column: Google Sheet 2-way Sync Config -->
@@ -3981,6 +3910,7 @@
 
       <!-- Body -->
       <div class="p-5 sm:p-6 space-y-5 max-h-[80vh] overflow-y-auto">
+        <div id="stu-detail-care"></div>
         <!-- 3 Cột Thống Kê Quan Trọng Nhất: Bắt Đầu Học Từ Khi Nào | Đã Đóng Bao Nhiêu Đợt | Tổng Tiền Đã Đóng -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
           <!-- Ô 1: Bắt đầu học từ khi nào -->
@@ -4616,6 +4546,14 @@
                 type="date"
                 class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
               />
+            </div>
+            <div>
+              <label for="cs-form-time-start" class="block text-xs font-semibold text-slate-700 mb-1">Giờ vào học</label>
+              <input id="cs-form-time-start" type="time" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white" />
+            </div>
+            <div>
+              <label for="cs-form-time-end" class="block text-xs font-semibold text-slate-700 mb-1">Giờ tan học</label>
+              <input id="cs-form-time-end" type="time" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white" />
             </div>
           </div>
 
@@ -5353,26 +5291,26 @@
     aria-label="Điều hướng nhanh trên điện thoại"
   >
     <div class="grid grid-cols-5 items-center max-w-lg mx-auto px-1 pt-1.5 pb-1">
-      <button type="button" id="ios-tab-classbook" onclick="switchAdminTab('classbook')" class="ios-tab-item is-active">
+      <button type="button" id="ios-tab-today" onclick="switchAdminTab('today')" class="ios-tab-item relative">
+        <i data-lucide="sun" class="w-5 h-5"></i>
+        <span>Hôm nay</span>
+      </button>
+      <button type="button" id="ios-tab-calendar" onclick="switchAdminTab('calendar')" class="ios-tab-item relative">
+        <i data-lucide="calendar-days" class="w-5 h-5"></i>
+        <span>Lịch dạy</span>
+      </button>
+      <button type="button" id="ios-tab-classbook" onclick="switchAdminTab('classbook')" class="ios-tab-item relative">
         <i data-lucide="school" class="w-5 h-5"></i>
         <span>Lớp học</span>
       </button>
-      <button type="button" id="ios-tab-attendance" onclick="switchAdminTab('attendance')" class="ios-tab-item">
-        <i data-lucide="calendar-check-2" class="w-5 h-5"></i>
-        <span>Điểm danh</span>
-      </button>
       <button type="button" id="ios-tab-finance" onclick="switchAdminTab('finance')" class="ios-tab-item relative">
         <i data-lucide="wallet" class="w-5 h-5"></i>
-        <span>Thu - Chi</span>
-        <span id="ios-finance-pending-badge" class="hidden absolute top-0.5 right-3 px-1.5 py-0.2 rounded-full bg-[#FF4B16] text-white text-xs font-extrabold leading-tight">0</span>
+        <span>Thu chi</span>
+        <span id="ios-finance-pending-badge" class="hidden absolute top-0.5 right-3 px-1.5 rounded-full bg-[#c8321f] text-white text-xs font-extrabold leading-tight">0</span>
       </button>
-      <button type="button" id="ios-tab-students" onclick="switchAdminTab('students')" class="ios-tab-item">
-        <i data-lucide="users" class="w-5 h-5"></i>
-        <span>Học sinh</span>
-      </button>
-      <button type="button" id="ios-tab-settings" onclick="switchAdminTab('settings')" class="ios-tab-item">
-        <i data-lucide="settings" class="w-5 h-5"></i>
-        <span>Cài đặt</span>
+      <button type="button" id="ios-tab-menu" onclick="toggleAdminSidebar()" class="ios-tab-item relative">
+        <i data-lucide="menu" class="w-5 h-5"></i>
+        <span>Menu</span>
       </button>
     </div>
   </nav>
@@ -6098,10 +6036,28 @@
     class="fixed z-[110] hidden tc-datepicker-card animate-fade-in"
   ></div>
 
+  <!-- BUỔI HỌC: điểm danh, nội dung, bài tập -->
+  <div id="ws-drawer" class="ws-drawer hidden" role="dialog" aria-modal="true" aria-labelledby="ws-drawer-title">
+    <div class="ws-drawer-panel" id="ws-drawer-panel"></div>
+  </div>
+
+  <!-- TÌM NHANH TOÀN HỆ THỐNG -->
+  <div id="ws-search" class="ws-search hidden" role="dialog" aria-modal="true" aria-label="Tìm nhanh">
+    <div class="ws-search-panel">
+      <div class="ws-search-input">
+        <i data-lucide="search" class="w-5 h-5"></i>
+        <input id="ws-search-input" type="text" autocomplete="off" placeholder="Tên, mã, số điện thoại, lớp hoặc chức năng" aria-controls="ws-search-results" />
+        <kbd>Esc</kbd>
+      </div>
+      <div id="ws-search-results" class="ws-search-results" role="listbox"></div>
+    </div>
+  </div>
+
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div id="toast-container" class="fixed bottom-20 inset-x-0 sm:inset-x-auto sm:right-5 mx-auto sm:mx-0 z-50 space-y-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
   <!-- Main Application Logic -->
-  <script src="app.js?v=20261225_v83"></script>
+  <script src="app.js?v=20261230_v84"></script>
+  <script src="workspace.js?v=20261230_v84"></script>
 </body>
 </html>
