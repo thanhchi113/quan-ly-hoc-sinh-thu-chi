@@ -1,19 +1,20 @@
 /**
  * ============================================================================
- * GOOGLE APPS SCRIPT - BACKEND ĐỒNG BỘ 2 CHIỀU CHO WEB APP QUẢN LÝ HỌC SINH & THU CHI
+ * GOOGLE APPS SCRIPT - MÁY CHỦ CHO WEB APP QUẢN LÝ HỌC SINH & THU CHI
  * ============================================================================
- * Hướng dẫn cài đặt:
- * 1. Mở một file Google Sheet mới trên Google Drive của bạn.
- * 2. Vào menu Tiện ích mở rộng (Extensions) -> Apps Script.
- * 3. Xóa toàn bộ code mặc định trong file Code.gs và dán toàn bộ đoạn code này vào.
- * 4. Bấm biểu tượng Đĩa mềm (Lưu) -> Chọn hàm "setupSheets" trên thanh công cụ -> Bấm "Chạy" (Run) để tạo sẵn các bảng.
- * 5. Bấm nút "Triển khai" (Deploy) -> "Tùy chọn triển khai mới" (New deployment).
- *    - Loại: "Ứng dụng web" (Web app)
- *    - Thực thi dưới dạng (Execute as): "Tôi" (Me)
- *    - Ai có quyền truy cập (Who has access): "Bất kỳ ai" (Anyone)
- * 6. Bấm "Triển khai" (Deploy), cấp quyền truy cập và sao chép URL Web App (có đuôi /exec) dán vào mục Cài đặt trên Web App.
+ * Hướng dẫn triển khai từng bước: xem file HUONG_DAN_CAI_DAT.md.
+ *
+ * Bảo mật:
+ * - Mọi thao tác đọc toàn bộ và ghi đều cần phiên đăng nhập (token) do máy chủ cấp.
+ * - Mật khẩu (dạng băm), phiên đăng nhập, token SePay và mã webhook nằm trong Script Properties,
+ *   không nằm trên Sheet và không bao giờ được trả về trình duyệt.
+ * - Người chưa đăng nhập chỉ gọi được: đăng nhập, quên mật khẩu, tra cứu phụ huynh,
+ *   lấy thông tin chuyển khoản và gửi báo đã chuyển khoản (luôn vào hàng Chờ duyệt).
  * ============================================================================
  */
+
+const API_VERSION = 85;
+const OWNER_EMAIL = 'badaoqn132@gmail.com';
 
 const SPREADSHEET_ID = '1dObYu0uf1pdSvYLWDdi45zKK2n67TzfbrfkDuOlsvq0';
 
@@ -23,6 +24,9 @@ const SHEET_NAMES = {
   PAYMENT_REQUESTS: 'XacNhanChuyenKhoan',
   SETTINGS: 'CaiDat'
 };
+
+// Các khóa bí mật không bao giờ được ghi vào Sheet hoặc trả về trình duyệt
+const SECRET_SETTINGS = ['adminPassword', 'sepayApiToken', 'sandboxAdminPassword'];
 
 const DRIVE_FOLDER_NAME = 'BienLai_HocPhi_App';
 
@@ -98,7 +102,7 @@ function setupSheets() {
     shReq.getRange('M2:M500').setDataValidation(ruleDuyet);
   }
 
-  // 4. Sheet Cài đặt (Thông tin Ngân hàng VietQR, Mật khẩu Admin...)
+  // 4. Sheet Cài đặt (Thông tin lớp, Ngân hàng VietQR...)
   let shSettings = ss.getSheetByName(SHEET_NAMES.SETTINGS);
   if (!shSettings) {
     shSettings = ss.insertSheet(SHEET_NAMES.SETTINGS);
@@ -110,11 +114,11 @@ function setupSheets() {
       ['bankAccountNo', '090123456789', 'Số tài khoản nhận học phí'],
       ['bankAccountName', 'NGUYEN VAN A', 'Tên chủ tài khoản'],
       ['defaultPeriod', 'Tháng 10/2026', 'Kỳ thu học phí mặc định hiện tại'],
-      ['adminPassword', '123456', 'Mật khẩu đăng nhập Quản lý trên Web App'],
       ['teacherPhone', '0901234567', 'Số điện thoại/Zalo liên hệ giáo viên']
     ];
     defaultSettings.forEach(r => shSettings.appendRow(r));
   }
+  moveSecretsOutOfSheet_(shSettings);
 
   // 5. Sheet nhận giao dịch trực tiếp từ Tích hợp Google Sheets của SePay
   if (!ss.getSheetByName('SePay_GiaoDich')) {
@@ -133,194 +137,550 @@ function styleHeader(sheet, cols, bgColor) {
   sheet.setFrozenRows(1);
 }
 
-/**
- * Xử lý GET Request: Đọc toàn bộ dữ liệu từ Google Sheet trả về cho Web App
- */
-function doGet(e) {
+// ============================================================================
+// BẢO MẬT: MẬT KHẨU, PHIÊN ĐĂNG NHẬP, GIỚI HẠN SỐ LẦN GỌI
+// ============================================================================
+const SESSION_HOURS = 12;
+const MAX_SESSIONS = 10;
+const MIN_PASSWORD_LENGTH = 8;
+const HASH_ROUNDS = 1000;
+const OTP_MINUTES = 15;
+
+function props_() {
+  return PropertiesService.getScriptProperties();
+}
+
+function sha256_(value) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, value, Utilities.Charset.UTF_8);
+}
+
+function hashSecret_(secret, salt) {
+  let digest = sha256_(salt + ':' + secret);
+  for (let i = 0; i < HASH_ROUNDS; i++) {
+    digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, digest);
+  }
+  return Utilities.base64Encode(digest);
+}
+
+function hashToken_(token) {
+  return Utilities.base64Encode(sha256_('session:' + token));
+}
+
+function randomToken_() {
+  return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+}
+
+function safeEqual_(a, b) {
+  const x = String(a || '');
+  const y = String(b || '');
+  if (!x || x.length !== y.length) return false;
+  let diff = 0;
+  for (let i = 0; i < x.length; i++) diff |= x.charCodeAt(i) ^ y.charCodeAt(i);
+  return diff === 0;
+}
+
+/** Đếm số lần gọi trong từng khung thời gian; trả false khi vượt giới hạn. */
+function rateOk_(name, limit, windowSeconds) {
+  const cache = CacheService.getScriptCache();
+  const key = 'RATE_' + name + '_' + Math.floor(Date.now() / 1000 / windowSeconds);
+  const count = Number(cache.get(key) || 0) + 1;
+  cache.put(key, String(count), Math.min(21600, windowSeconds + 5));
+  return count <= limit;
+}
+
+function readSessions_() {
+  let map = {};
   try {
-    setupSheets();
-    const action = (e && e.parameter && e.parameter.action) ? e.parameter.action : 'getAll';
+    map = JSON.parse(props_().getProperty('SESSIONS') || '{}') || {};
+  } catch (e) {}
+  const now = Date.now();
+  Object.keys(map).forEach(k => {
+    if (!(map[k] > now)) delete map[k];
+  });
+  return map;
+}
 
-    if (action === 'getAll') {
-      const forceSepay = String(e.parameter.forceSepay || '') === '1';
-      try {
-        pullSepayApiTransactions(getTargetSpreadsheet(), '', !forceSepay);
-      } catch (sepayErr) {}
-      const data = getAllSheetData();
-      return jsonResponse({ success: true, data: data, timestamp: new Date().toISOString() });
+function createSession_() {
+  const map = readSessions_();
+  Object.keys(map)
+    .sort((a, b) => map[b] - map[a])
+    .slice(MAX_SESSIONS - 1)
+    .forEach(k => delete map[k]);
+  const token = randomToken_();
+  const expiresAt = Date.now() + SESSION_HOURS * 3600 * 1000;
+  map[hashToken_(token)] = expiresAt;
+  props_().setProperty('SESSIONS', JSON.stringify(map));
+  return { token: token, expiresAt: expiresAt };
+}
+
+function isValidSession_(token) {
+  const t = String(token || '');
+  return /^[0-9a-f]{64}$/i.test(t) && Boolean(readSessions_()[hashToken_(t)]);
+}
+
+function setPassword_(newPassword) {
+  const salt = randomToken_();
+  props_().setProperties({
+    ADMIN_PASS_SALT: salt,
+    ADMIN_PASS_HASH: hashSecret_(newPassword, salt),
+    SESSIONS: '{}'
+  });
+}
+
+function checkPassword_(password) {
+  const p = props_();
+  return safeEqual_(hashSecret_(String(password || ''), p.getProperty('ADMIN_PASS_SALT')), p.getProperty('ADMIN_PASS_HASH'));
+}
+
+function newPasswordProblem_(password) {
+  if (password.length < MIN_PASSWORD_LENGTH) return 'Mật khẩu mới cần ít nhất ' + MIN_PASSWORD_LENGTH + ' ký tự.';
+  if (password.length > 200) return 'Mật khẩu mới quá dài.';
+  const p = props_();
+  if (p.getProperty('OLD_PASS_HASH') && safeEqual_(hashSecret_(password, p.getProperty('OLD_PASS_SALT')), p.getProperty('OLD_PASS_HASH'))) {
+    return 'Mật khẩu cũ đã bị lộ trên mạng, hãy chọn mật khẩu khác.';
+  }
+  return '';
+}
+
+function fail_(code, message) {
+  return { success: false, code: code, message: message };
+}
+
+function unauthorized_() {
+  return fail_('UNAUTHORIZED', 'Bạn cần đăng nhập Quản lý để dùng chức năng này.');
+}
+
+function handleLogin_(payload) {
+  if (!props_().getProperty('ADMIN_PASS_HASH')) {
+    return fail_('NO_PASSWORD', 'Chưa đặt mật khẩu Quản lý. Hãy bấm "Quên mật khẩu" để nhận mã qua email và đặt mật khẩu.');
+  }
+  const cache = CacheService.getScriptCache();
+  const fails = Number(cache.get('LOGIN_FAILS') || 0);
+  if (fails >= 8) return fail_('LOCKED', 'Nhập sai quá nhiều lần. Hãy thử lại sau 15 phút hoặc bấm "Quên mật khẩu".');
+  if (!checkPassword_(payload.password)) {
+    cache.put('LOGIN_FAILS', String(fails + 1), 900);
+    return fail_('WRONG_PASSWORD', 'Mật khẩu quản trị không đúng!');
+  }
+  cache.remove('LOGIN_FAILS');
+  return Object.assign({ success: true }, createSession_());
+}
+
+function handleLogout_(payload) {
+  const map = readSessions_();
+  delete map[hashToken_(String(payload.token || ''))];
+  props_().setProperty('SESSIONS', JSON.stringify(map));
+  return { success: true };
+}
+
+function handleChangePassword_(payload) {
+  if (!rateOk_('changepass', 8, 900)) return fail_('RATE_LIMIT', 'Thử quá nhiều lần. Hãy đợi 15 phút.');
+  if (!checkPassword_(payload.currentPassword)) return fail_('WRONG_PASSWORD', 'Mật khẩu hiện tại không đúng.');
+  const next = String(payload.newPassword || '');
+  const problem = newPasswordProblem_(next);
+  if (problem) return fail_('BAD_PASSWORD', problem);
+  setPassword_(next);
+  return Object.assign({ success: true, message: 'Đã đổi mật khẩu. Các thiết bị khác đã bị đăng xuất.' }, createSession_());
+}
+
+/** Tạo mã OTP trên máy chủ và chỉ gửi về email của chủ hệ thống; không bao giờ trả mã về trình duyệt. */
+function handleRequestPasswordReset_() {
+  if (!rateOk_('otp', 5, 3600)) return fail_('RATE_LIMIT', 'Đã gửi quá nhiều mã. Hãy thử lại sau 1 giờ.');
+  const bytes = sha256_(randomToken_());
+  let num = 0;
+  for (let i = 0; i < 6; i++) num = num * 256 + ((bytes[i] + 256) % 256);
+  const otp = String(num % 100000000).padStart(8, '0');
+  const salt = randomToken_();
+  MailApp.sendEmail({
+    to: OWNER_EMAIL,
+    subject: '[Thanh Chí Edu] Mã đặt lại mật khẩu Quản lý',
+    body:
+      'Mã đặt lại mật khẩu của bạn: ' + otp + '\n\n' +
+      'Mã có hiệu lực ' + OTP_MINUTES + ' phút và chỉ dùng được một lần. Không gửi mã này cho bất kỳ ai.\n' +
+      'Nếu bạn không yêu cầu, hãy bỏ qua email này. Mật khẩu của bạn chưa thay đổi.'
+  });
+  CacheService.getScriptCache().put(
+    'RESET_OTP',
+    JSON.stringify({ salt: salt, hash: hashSecret_(otp, salt), left: 5 }),
+    OTP_MINUTES * 60
+  );
+  return { success: true, message: 'Đã gửi mã về email của chủ hệ thống.' };
+}
+
+function handleConfirmPasswordReset_(payload) {
+  const cache = CacheService.getScriptCache();
+  let saved = null;
+  try {
+    saved = JSON.parse(cache.get('RESET_OTP') || 'null');
+  } catch (e) {}
+  if (!saved || !(saved.left > 0)) return fail_('OTP_EXPIRED', 'Mã đã hết hạn hoặc nhập sai quá nhiều lần. Hãy bấm gửi lại mã.');
+  const next = String(payload.newPassword || '');
+  const problem = newPasswordProblem_(next);
+  if (problem) return fail_('BAD_PASSWORD', problem);
+  const otp = String(payload.otp || '').replace(/\D/g, '');
+  if (!safeEqual_(hashSecret_(otp, saved.salt), saved.hash)) {
+    saved.left -= 1;
+    cache.put('RESET_OTP', JSON.stringify(saved), OTP_MINUTES * 60);
+    return fail_('WRONG_OTP', 'Mã không đúng. Còn ' + saved.left + ' lần thử.');
+  }
+  cache.remove('RESET_OTP');
+  cache.remove('LOGIN_FAILS');
+  setPassword_(next);
+  return Object.assign({ success: true, message: 'Đã đặt mật khẩu mới.' }, createSession_());
+}
+
+/** Chuyển token SePay sang Script Properties và xóa mật khẩu cũ (đã lộ) khỏi Sheet CaiDat. */
+function moveSecretsOutOfSheet_(shSettings) {
+  if (!shSettings || shSettings.getLastRow() < 2) return;
+  const rows = shSettings.getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    const key = String(rows[i][0] || '').trim();
+    if (key !== 'adminPassword' && key !== 'sepayApiToken') continue;
+    const val = String(rows[i][1] || '').replace(/^'/, '').trim();
+    if (key === 'adminPassword' && val) {
+      const salt = randomToken_();
+      props_().setProperties({ OLD_PASS_SALT: salt, OLD_PASS_HASH: hashSecret_(val, salt) });
     }
-
-    return jsonResponse({ success: false, message: 'Action không hợp lệ' });
-  } catch (err) {
-    return jsonResponse({ success: false, message: err.toString() });
+    if (key === 'sepayApiToken' && val && val !== '***MASKED***' && !props_().getProperty('SEPAY_API_TOKEN')) {
+      props_().setProperty('SEPAY_API_TOKEN', val);
+    }
+    shSettings.getRange(i + 1, 1, 1, 3).clearContent();
   }
 }
 
-/**
- * Xử lý POST Request: Cập nhật dữ liệu từ Web App / Phụ huynh gửi biên lai lên Google Sheet
- */
-function doPost(e) {
+function getWebhookKey_() {
+  let key = props_().getProperty('WEBHOOK_KEY');
+  if (!key) {
+    key = randomToken_();
+    props_().setProperty('WEBHOOK_KEY', key);
+  }
+  return key;
+}
+
+/** Chạy hàm này trong Apps Script để xem phần đuôi cần thêm vào link webhook (chỉ cần nếu dùng Casso / SMS Forwarder / webhook). */
+function xemMaWebhook() {
+  console.log('Thêm vào cuối link webhook (sau /exec): ?key=' + getWebhookKey_());
+}
+
+/** Cắt độ dài và bỏ ký tự điều khiển trong dữ liệu người ngoài gửi lên. */
+function cleanText_(value, maxLength) {
+  return String(value === null || value === undefined ? '' : value)
+    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .trim()
+    .slice(0, maxLength);
+}
+
+/** Chặn chuỗi bị Google Sheet hiểu thành công thức. */
+function textCell_(value) {
+  const s = String(value === null || value === undefined ? '' : value);
+  return /^\s*[=+\-@]/.test(s) ? "'" + s : s;
+}
+
+// ============================================================================
+// CỔNG PHỤ HUYNH (KHÔNG CẦN ĐĂNG NHẬP, CHỈ TRẢ DỮ LIỆU CỦA ĐÚNG HỌC SINH ĐƯỢC TRA)
+// ============================================================================
+function normalizePhone_(value) {
+  let d = String(value || '').replace(/\D/g, '');
+  if (d.length === 11 && d.indexOf('84') === 0) d = '0' + d.slice(2);
+  if (d.length === 9 && d.charAt(0) !== '0') d = '0' + d;
+  return d;
+}
+
+function normalizeCode_(value) {
+  return removeAccentsGas(value).toUpperCase().replace(/\s+/g, '');
+}
+
+function normalizeName_(value) {
+  return removeAccentsGas(value).toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+/** "Nguyễn Văn An" -> "N. V. An" */
+function shortName_(fullName) {
+  const words = String(fullName || '').trim().split(/\s+/).filter(Boolean);
+  return words.map((w, i) => (i === words.length - 1 ? w : w.charAt(0).toUpperCase() + '.')).join(' ');
+}
+
+function parseJson_(text) {
+  try {
+    return JSON.parse(text || '{}') || {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function publicConfig_(settings) {
+  return {
+    centerName: settings.centerName || '',
+    defaultPeriod: settings.defaultPeriod || '',
+    bankBin: settings.bankBin || '',
+    bankAccountNo: settings.bankAccountNo || '',
+    bankAccountName: settings.bankAccountName || '',
+    sepayVaByAccJson: settings.sepayVaByAccJson || '',
+    customQrUrl: settings.customQrUrl || ''
+  };
+}
+
+function handlePublicConfig_() {
+  const cache = CacheService.getScriptCache();
+  const cached = cache.get('PUBLIC_CONFIG');
+  if (cached) return { success: true, config: JSON.parse(cached) };
+  const config = publicConfig_(readSettings_(getTargetSpreadsheet().getSheetByName(SHEET_NAMES.SETTINGS)));
+  try {
+    cache.put('PUBLIC_CONFIG', JSON.stringify(config), 60);
+  } catch (e) {}
+  return { success: true, config: config };
+}
+
+/** Lịch học, bài tập và chuyên cần của đúng một học sinh (chỉ dùng khi tra bằng SĐT phụ huynh). */
+function buildStudyInfo_(student, settings) {
+  const cfg = parseJson_(settings.classSchedulesJson)[student.className];
+  if (!cfg) return null;
+  const attendance = {};
+  const attByDate = parseJson_(settings.studentAttendanceJson)[student.className] || {};
+  Object.keys(attByDate).forEach(d => {
+    const v = attByDate[d] && attByDate[d][student.id];
+    if (v !== undefined && v !== null) attendance[d] = Number(v) || 0;
+  });
+  const homework = {};
+  const lessons = parseJson_(settings.lessonLogJson)[student.className] || {};
+  Object.keys(lessons).forEach(d => {
+    if (lessons[d] && lessons[d].homework) homework[d] = String(lessons[d].homework);
+  });
+  return {
+    schedule: {
+      startDate: cfg.startDate || '',
+      endDate: cfg.endDate || '',
+      daysOfWeek: cfg.daysOfWeek || [],
+      sessionStates: cfg.sessionStates || {},
+      timeStart: cfg.timeStart || ''
+    },
+    attendance: attendance,
+    homework: homework
+  };
+}
+
+/** Phụ huynh tra cứu cũng giúp ghi nhận tiền mới về, kể cả khi không ai mở trang Quản lý. */
+function pullSepayOncePerMinute_(ss) {
+  if (!rateOk_('sepay_lookup', 1, 60)) return;
   const lock = LockService.getScriptLock();
-  lock.tryLock(15000);
+  if (!lock.tryLock(100)) return;
+  try {
+    pullSepayApiTransactions(ss, '', true);
+  } catch (e) {
+    console.error(e);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleParentLookup_(payload) {
+  if (!rateOk_('lookup_m', 60, 60) || !rateOk_('lookup_h', 900, 3600)) {
+    return fail_('RATE_LIMIT', 'Có quá nhiều lượt tra cứu. Vui lòng thử lại sau ít phút.');
+  }
+  const query = cleanText_(payload.query, 40);
+  const phone = normalizePhone_(query);
+  const byPhone = /^[\d\s.+()-]+$/.test(query) && phone.length >= 10 && phone.length <= 12;
+  const code = normalizeCode_(query);
+  if (!byPhone && !/^(?=.*\d)[A-Z0-9_-]{3,20}$/.test(code)) {
+    return fail_('BAD_QUERY', 'Vui lòng nhập đúng Mã học sinh hoặc đủ số điện thoại phụ huynh.');
+  }
+
+  const ss = getTargetSpreadsheet();
+  pullSepayOncePerMinute_(ss);
+  const settings = readSettings_(ss.getSheetByName(SHEET_NAMES.SETTINGS));
+  const outstanding = parseJson_(settings.outstandingFeeJson);
+  const students = readStudents_(ss.getSheetByName(SHEET_NAMES.STUDENTS))
+    .filter(s => (byPhone ? normalizePhone_(s.parentPhone) === phone : normalizeCode_(s.studentCode) === code))
+    .slice(0, 12)
+    .map((s, idx) => {
+      const view = {
+        id: 'PH' + idx + '_' + normalizeCode_(s.studentCode).replace(/[^A-Z0-9_-]/g, ''),
+        studentCode: s.studentCode,
+        fullName: shortName_(s.fullName),
+        className: s.className,
+        period: s.period,
+        tuitionFee: outstanding[s.id] !== undefined && s.status !== 'Đã hoàn thành' ? Number(outstanding[s.id]) || 0 : s.tuitionFee,
+        status: s.status,
+        limited: !byPhone
+      };
+      if (byPhone) {
+        view.fullName = s.fullName;
+        view.parentName = s.parentName;
+        view.updatedAt = s.updatedAt;
+        view.note = s.note;
+        view.receiptUrl = s.receiptUrl;
+        view.study = buildStudyInfo_(s, settings);
+      }
+      return view;
+    });
+  return { success: true, students: students, config: publicConfig_(settings) };
+}
+
+/** Phụ huynh báo đã chuyển khoản: luôn ghi vào hàng Chờ duyệt, không tin trạng thái do trình duyệt gửi. */
+function handleSubmitParentPayment_(ss, payload) {
+  if (!rateOk_('submit_10m', 40, 600) || !rateOk_('submit_h', 120, 3600)) {
+    return fail_('RATE_LIMIT', 'Hệ thống đang nhận quá nhiều yêu cầu. Vui lòng gửi lại sau ít phút.');
+  }
+  const req = payload.request || {};
+  const amount = Math.round(Number(req.amount) || 0);
+  if (amount < 1000 || amount > 100000000) return fail_('BAD_AMOUNT', 'Số tiền không hợp lệ.');
+  const typedName = cleanText_(req.studentName, 80);
+  const code = normalizeCode_(cleanText_(req.studentCode, 20));
+  if (!typedName && !code) return fail_('BAD_STUDENT', 'Vui lòng nhập mã hoặc họ tên học sinh.');
 
   try {
+    pullSepayApiTransactions(ss, '', true);
+  } catch (sepayErr) {}
+
+  const shStudents = ss.getSheetByName(SHEET_NAMES.STUDENTS);
+  const students = readStudents_(shStudents);
+  const typedCode = normalizeCode_(typedName);
+  let matches = students.filter(s => {
+    const c = normalizeCode_(s.studentCode);
+    return c && (code ? c === code : c === typedCode);
+  });
+  if (matches.length === 0 && !code) {
+    const sameName = students.filter(s => normalizeName_(s.fullName) === normalizeName_(typedName));
+    if (new Set(sameName.map(s => s.studentCode)).size === 1) matches = sameName;
+  }
+  const period = cleanText_(req.period, 60);
+  const student =
+    matches.find(s => s.status !== 'Đã hoàn thành' && s.period === period) ||
+    matches.find(s => s.status !== 'Đã hoàn thành') ||
+    matches[0] ||
+    null;
+
+  const now = new Date();
+  const nowStr = Utilities.formatDate(now, Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+  const shReq = ss.getSheetByName(SHEET_NAMES.PAYMENT_REQUESTS);
+  const existing = shReq.getDataRange().getValues().slice(1);
+  if (student) {
+    const sameReq = existing.filter(r => normalizeCode_(r[3]) === normalizeCode_(student.studentCode) && Number(r[7]) === amount);
+    if (student.status === 'Đã hoàn thành' && sameReq.some(r => /^YC_STK_SEPAY_/.test(String(r[0])) && String(r[12]) === 'Đã duyệt')) {
+      return { success: true, status: 'Đã duyệt', message: 'Ngân hàng đã ghi nhận khoản chuyển này và học phí đã được xác nhận.' };
+    }
+    const isDouble = sameReq.some(r => {
+      const m = String(r[0]).match(/^YC_PH_(\d{13})_/);
+      return m && String(r[12]) === 'Chờ duyệt' && now.getTime() - Number(m[1]) < 2 * 60 * 1000;
+    });
+    if (isDouble) return { success: true, status: 'Chờ duyệt', message: 'Yêu cầu này đã được gửi, đang chờ Quản lý duyệt.' };
+  }
+
+  let receiptUrl = '';
+  const image = String(req.receiptBase64 || '');
+  if (image) {
+    if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(image) || image.length > 4000000) {
+      return fail_('BAD_IMAGE', 'Ảnh biên lai không hợp lệ hoặc quá lớn.');
+    }
+    receiptUrl = saveBase64ImageToDrive(image, 'BienLai_' + (code || 'HS').replace(/[^A-Z0-9_-]/g, '') + '_' + now.getTime() + '.jpg');
+  }
+
+  // Tiền tố YC_PH_ để trang Quản lý không nhầm yêu cầu của phụ huynh với khoản ngân hàng đã xác nhận
+  shReq.appendRow([
+    'YC_PH_' + now.getTime() + '_' + Math.floor(Math.random() * 1000),
+    nowStr,
+    student ? student.id : '',
+    textCell_(student ? student.studentCode : code),
+    textCell_(student ? student.fullName : typedName),
+    textCell_(student ? student.className : ''),
+    textCell_(student ? student.period : period),
+    amount,
+    "'" + cleanText_(req.parentPhone, 20).replace(/[^\d+ ]/g, ''),
+    textCell_(cleanText_(req.payerName, 80)),
+    textCell_(cleanText_(req.note, 300) || 'Phụ huynh gửi xác nhận chuyển khoản'),
+    receiptUrl,
+    'Chờ duyệt',
+    ''
+  ]);
+
+  if (student && student.status === 'Chưa đóng') {
+    shStudents.getRange(student.rowNumber, 9).setValue('Chờ duyệt');
+    shStudents.getRange(student.rowNumber, 11).setValue(nowStr);
+  }
+  return { success: true, status: 'Chờ duyệt', message: 'Đã gửi xác nhận chuyển khoản, đang chờ Quản lý duyệt.' };
+}
+
+// ============================================================================
+// ĐIỂM VÀO CỦA WEB APP
+// ============================================================================
+/** GET không trả dữ liệu nào: mọi yêu cầu đi qua POST để token không nằm trên đường dẫn. */
+function doGet() {
+  return jsonResponse(Object.assign(unauthorized_(), { version: API_VERSION }));
+}
+
+const PUBLIC_ACTIONS = ['login', 'requestPasswordReset', 'confirmPasswordReset', 'submitParentPayment'];
+const ADMIN_ACTIONS = ['getAll', 'syncAllToSheet', 'approvePaymentRequest', 'verifySepayConnection', 'changePassword', 'logout'];
+
+function doPost(e) {
+  let payload = {};
+  try {
+    payload = JSON.parse((e && e.postData && e.postData.contents) || '{}') || {};
+  } catch (parseErr) {
+    return jsonResponse(fail_('BAD_REQUEST', 'Dữ liệu gửi lên không hợp lệ.'));
+  }
+
+  const action = String(payload.action || 'bankWebhook');
+  try {
+    if (action === 'publicConfig') return jsonResponse(handlePublicConfig_());
+    if (action === 'parentLookup') return jsonResponse(handleParentLookup_(payload));
+  } catch (err) {
+    console.error(err);
+    return jsonResponse(fail_('ERROR', 'Máy chủ đang bận, vui lòng thử lại.'));
+  }
+
+  // Từ chối trước khi chạm vào Sheet
+  if (action === 'bankWebhook') {
+    if (!safeEqual_(e && e.parameter && e.parameter.key, getWebhookKey_())) return jsonResponse(unauthorized_());
+  } else if (PUBLIC_ACTIONS.indexOf(action) === -1) {
+    if (ADMIN_ACTIONS.indexOf(action) === -1 || !isValidSession_(payload.token)) return jsonResponse(unauthorized_());
+  }
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return jsonResponse(fail_('BUSY', 'Hệ thống đang bận, vui lòng thử lại sau ít giây.'));
+  try {
     setupSheets();
-    let payload = {};
-    if (e.postData && e.postData.contents) {
-      payload = JSON.parse(e.postData.contents);
+    return jsonResponse(runAction_(action, payload, getTargetSpreadsheet()));
+  } catch (err) {
+    console.error(err);
+    // Chi tiết lỗi chỉ trả cho Quản lý đã đăng nhập
+    return jsonResponse(fail_('ERROR', ADMIN_ACTIONS.indexOf(action) !== -1 ? String(err) : 'Có lỗi trên máy chủ, vui lòng thử lại.'));
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function runAction_(action, payload, ss) {
+  if (action === 'login') return handleLogin_(payload);
+  if (action === 'requestPasswordReset') return handleRequestPasswordReset_();
+  if (action === 'confirmPasswordReset') return handleConfirmPasswordReset_(payload);
+  if (action === 'submitParentPayment') return handleSubmitParentPayment_(ss, payload);
+  if (action === 'logout') return handleLogout_(payload);
+  if (action === 'changePassword') return handleChangePassword_(payload);
+
+  if (action === 'getAll') {
+    try {
+      pullSepayApiTransactions(ss, '', payload.forceSepay !== true);
+    } catch (sepayErr) {}
+    return { success: true, data: getAllSheetData(), timestamp: new Date().toISOString() };
+  }
+
+  // Đẩy toàn bộ dữ liệu từ Web lên Sheet
+  if (action === 'syncAllToSheet') {
+    const shStudents = ss.getSheetByName(SHEET_NAMES.STUDENTS);
+    const current = Math.max(0, shStudents.getLastRow() - 1);
+    // Một máy trống hoặc mới cài không được phép xóa mất danh sách đang có
+    if (payload.students && !payload.confirmShrink && current >= 10 && payload.students.length < current * 0.3) {
+      return fail_(
+        'SUSPICIOUS_SHRINK',
+        'Sheet đang có ' + current + ' học sinh nhưng thiết bị này chỉ gửi ' + payload.students.length + '. Đã dừng để tránh mất dữ liệu.'
+      );
     }
-
-    const action = payload.action;
-    const ss = getTargetSpreadsheet();
-
-    // 1. Đồng bộ toàn bộ dữ liệu từ App lên Sheet (Full Sync / Save State)
-    if (action === 'syncAllToSheet') {
-      if (payload.students) writeStudentsToSheet(ss.getSheetByName(SHEET_NAMES.STUDENTS), payload.students);
-      if (payload.transactions) writeTransactionsToSheet(ss.getSheetByName(SHEET_NAMES.TRANSACTIONS), payload.transactions);
-      if (payload.paymentRequests) writeRequestsToSheet(ss.getSheetByName(SHEET_NAMES.PAYMENT_REQUESTS), payload.paymentRequests);
-      if (payload.settings) writeSettingsToSheet(ss.getSheetByName(SHEET_NAMES.SETTINGS), payload.settings);
-
-      return jsonResponse({
-        success: true,
-        message: 'Đã đồng bộ dữ liệu lên Google Sheet thành công!',
-        data: getAllSheetData()
-      });
-    }
-
-    // 1b. Gửi email đặt lại mật khẩu về badaoqn132@gmail.com
-    if (action === 'sendResetEmail') {
-      const targetEmail = 'badaoqn132@gmail.com';
-      const resetUrl = payload.resetUrl || '';
-      const otp = payload.otp || '';
-      const subject = '[Thanh Chí Edu] Yêu cầu đặt lại mật khẩu Quản lý (Mã OTP: ' + otp + ')';
-      const body = 'Xin chào,\n\nBạn (hoặc ai đó) vừa yêu cầu đặt lại mật khẩu quản trị trên hệ thống Thanh Chí Edu.\n\nBấm vào đường link dưới đây để đặt lại mật khẩu mới:\n' + resetUrl + '\n\nHoặc sử dụng mã OTP 6 số: ' + otp + ' (Hiệu lực trong 30 phút).\n\nNếu bạn không yêu cầu điều này, vui lòng bỏ qua email.';
-      try {
-        MailApp.sendEmail({
-          to: targetEmail,
-          subject: subject,
-          body: body
-        });
-      } catch (mailErr) {
-        try {
-          GmailApp.sendEmail(targetEmail, subject, body);
-        } catch (gErr) {}
-      }
-      return jsonResponse({
-        success: true,
-        message: 'Đã gửi link đặt lại mật khẩu về badaoqn132@gmail.com!'
-      });
-    }
-
-    // 2. Phụ huynh / Học sinh gửi thông tin xác nhận chuyển khoản
-    // Chỉ duyệt tự động khi ĐÃ CÓ kết quả chuyển tiền thành công vào STK và đang bật Duyệt tự động
-    if (action === 'submitParentPayment') {
-      try {
-        pullSepayApiTransactions(ss, '', false);
-      } catch (sepayErr) {}
-      const req = payload.request;
-      const shouldAutoApprove = Boolean(payload.autoApprove && req.status === 'Đã duyệt');
-      const finalReqStatus = shouldAutoApprove ? 'Đã duyệt' : 'Chờ duyệt';
-      const finalStudentStatus = shouldAutoApprove ? 'Đã hoàn thành' : 'Chờ duyệt';
-
-      let receiptUrl = req.receiptUrl || '';
-
-      // Nếu có ảnh Base64 đính kèm thì lưu vào Google Drive và lấy link xem ảnh
-      if (req.receiptBase64 && req.receiptBase64.startsWith('data:image')) {
-        receiptUrl = saveBase64ImageToDrive(
-          req.receiptBase64,
-          'BienLai_' + (req.studentCode || 'HS') + '_' + new Date().getTime() + '.jpg'
-        );
-      }
-
-      const paidAmount = Number(req.amount) || 0;
-      const nowStr = req.submittedAt || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
-      const todayDate = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
-
-      // Ghi vào sheet XacNhanChuyenKhoan
-      const shReq = ss.getSheetByName(SHEET_NAMES.PAYMENT_REQUESTS);
-      shReq.appendRow([
-        req.id,
-        nowStr,
-        req.studentRecordId,
-        req.studentCode,
-        req.studentName,
-        req.className,
-        req.period,
-        paidAmount,
-        "'" + (req.parentPhone || ''),
-        req.payerName || '',
-        req.note || 'Phụ huynh gửi xác nhận chuyển khoản',
-        receiptUrl,
-        finalReqStatus,
-        shouldAutoApprove ? nowStr : ''
-      ]);
-
-      // Cập nhật trạng thái của Học sinh trong sheet HocSinh_HocPhi
-      const shStudents = ss.getSheetByName(SHEET_NAMES.STUDENTS);
-      const stValues = shStudents.getDataRange().getValues();
-      let foundStudent = false;
-      for (let i = 1; i < stValues.length; i++) {
-        const rowId = String(stValues[i][0]);
-        const rowCode = String(stValues[i][1]);
-        const rowPeriod = String(stValues[i][6]);
-        if (rowId === String(req.studentRecordId) || (rowCode === String(req.studentCode) && rowPeriod === String(req.period))) {
-          foundStudent = true;
-          const currentRowStatus = String(stValues[i][8] || '');
-          if (currentRowStatus !== 'Đã hoàn thành') {
-            shStudents.getRange(i + 1, 9).setValue(finalStudentStatus);
-          }
-          if (receiptUrl) {
-            shStudents.getRange(i + 1, 10).setValue(receiptUrl);
-          }
-          shStudents.getRange(i + 1, 11).setValue(nowStr);
-          shStudents.getRange(i + 1, 12).setValue(req.note || ('Phụ huynh báo CK: ' + paidAmount.toLocaleString('vi-VN') + 'đ'));
-          break;
-        }
-      }
-
-      if (!foundStudent && req.studentName) {
-        shStudents.appendRow([
-          req.studentRecordId || ('ST_' + Date.now()),
-          req.studentCode || ('HS' + String(stValues.length).padStart(3, '0')),
-          req.studentName,
-          req.className || '12 2K9 (Ca 1 - T3,5,7)',
-          req.payerName || '',
-          "'" + (req.parentPhone || ''),
-          req.period || 'Tháng 9-10/2026',
-          paidAmount || 600000,
-          finalStudentStatus,
-          receiptUrl,
-          nowStr,
-          req.note || 'Phụ huynh gửi xác nhận chuyển khoản'
-        ]);
-      }
-
-      // CHỈ tự động ghi phiếu Thu vào sheet SoThuChi khi ĐÃ ĐƯỢC DUYỆT
-      if (shouldAutoApprove) {
-        const shTrans = ss.getSheetByName(SHEET_NAMES.TRANSACTIONS);
-        shTrans.appendRow([
-          'GD_STK_' + Date.now(),
-          todayDate,
-          'Thu',
-          'Thu học phí',
-          paidAmount,
-          'Tự động duyệt CK vào STK - ' + (req.studentCode || '') + ' ' + (req.studentName || '') + ' (' + (req.period || '') + ')',
-          req.studentCode || '',
-          'Chuyển khoản STK (Tự động)',
-          receiptUrl,
-          req.payerName || 'Tự động duyệt STK'
-        ]);
-      }
-
-      return jsonResponse({
-        success: true,
-        receiptUrl: receiptUrl,
-        message: shouldAutoApprove
-          ? 'Đã xác thực chuyển tiền thành công vào STK & tự động duyệt học phí!'
-          : 'Đã lưu yêu cầu xác nhận chuyển khoản vào trạng thái Chờ duyệt!',
-        data: getAllSheetData()
-      });
-    }
+    if (payload.students) writeStudentsToSheet(shStudents, payload.students);
+    if (payload.transactions) writeTransactionsToSheet(ss.getSheetByName(SHEET_NAMES.TRANSACTIONS), payload.transactions);
+    if (payload.paymentRequests) writeRequestsToSheet(ss.getSheetByName(SHEET_NAMES.PAYMENT_REQUESTS), payload.paymentRequests);
+    if (payload.settings) writeSettingsToSheet(ss.getSheetByName(SHEET_NAMES.SETTINGS), payload.settings);
+    CacheService.getScriptCache().remove('PUBLIC_CONFIG');
+    return { success: true, message: 'Đã đồng bộ dữ liệu lên Google Sheet thành công!', data: getAllSheetData() };
+  }
 
     // 3. Quản lý duyệt hoặc từ chối yêu cầu chuyển khoản
     if (action === 'approvePaymentRequest') {
@@ -368,7 +728,7 @@ function doPost(e) {
           'Thu',
           transaction.category || 'Thu học phí',
           Number(transaction.amount) || 0,
-          transaction.description || '',
+          textCell_(transaction.description),
           transaction.studentCode || targetStudentCode,
           transaction.method || 'Chuyển khoản',
           transaction.receiptUrl || receiptUrl,
@@ -376,11 +736,11 @@ function doPost(e) {
         ]);
       }
 
-      return jsonResponse({
+      return {
         success: true,
         message: 'Đã cập nhật trạng thái duyệt trên Google Sheet!',
         data: getAllSheetData()
-      });
+      };
     }
 
     // 4. Kiểm tra & Tự động liên kết SePay (Auto-Connect & Verify SePay Link + Pull REST API)
@@ -393,7 +753,7 @@ function doPost(e) {
 
       if (shSettings) {
         if (payload.sepayApiToken !== undefined && payload.sepayApiToken !== '***MASKED***') {
-          upsertSettingKey(shSettings, 'sepayApiToken', String(payload.sepayApiToken || '').trim(), 'API Token kết nối trực tiếp my.sepay.vn');
+          props_().setProperty('SEPAY_API_TOKEN', String(payload.sepayApiToken || '').trim());
         }
         if (payload.sepayVaByAccJson !== undefined) {
           upsertSettingKey(shSettings, 'sepayVaByAccJson', String(payload.sepayVaByAccJson || ''), 'Mã tài khoản ảo VA SePay (96247...)');
@@ -408,7 +768,7 @@ function doPost(e) {
         upsertSettingKey(shSettings, 'sepayApiVerifiedAt', nowStr, 'Xác thực SePay API thành công');
       }
 
-      return jsonResponse({
+      return {
         success: true,
         connected: Boolean(apiRes.ok),
         apiResult: apiRes,
@@ -419,32 +779,16 @@ function doPost(e) {
           ? 'Đã kết nối SePay API thành công & đồng bộ ' + (apiRes.ingestedCount || 0) + ' giao dịch mới!'
           : (apiRes.error || 'Đã kiểm tra Google Sheet cho STK ' + bankAccountNo + ' (' + bankBin + ').'),
         data: getAllSheetData()
-      });
+      };
     }
 
-    // 5. WEBHOOK NGÂN HÀNG TỰ ĐỘNG (Hỗ trợ SePay.vn, Casso.vn, SMS/Notification Forwarder & Test)
-    if (
-      action === 'bankWebhook' ||
-      payload.transferAmount !== undefined ||
-      payload.gateway !== undefined ||
-      Array.isArray(payload.data)
-    ) {
+    // 5. Webhook ngân hàng (SePay, Casso, SMS Forwarder): chỉ chạy khi link có đúng mã ?key=...
+    if (action === 'bankWebhook') {
       const bankResult = processIncomingBankWebhook(ss, payload);
-      return jsonResponse({
-        success: true,
-        matchedCount: bankResult.matchedCount,
-        matchedStudents: bankResult.matchedStudents,
-        message: bankResult.message,
-        data: getAllSheetData()
-      });
+      return { success: true, matchedCount: bankResult.matchedCount };
     }
 
-    return jsonResponse({ success: false, message: 'Không tìm thấy action phù hợp: ' + action });
-  } catch (err) {
-    return jsonResponse({ success: false, message: err.toString() });
-  } finally {
-    lock.releaseLock();
-  }
+    return fail_('BAD_ACTION', 'Chức năng không hợp lệ.');
 }
 
 function normalizeMoneyVnd(val) {
@@ -465,20 +809,14 @@ function normalizeMoneyVnd(val) {
   return isNeg ? -full : full;
 }
 
-/**
- * Đọc toàn bộ 4 bảng trong Google Sheet
- */
-function getAllSheetData() {
-  const ss = getTargetSpreadsheet();
-
-  // 1. Đọc Học sinh
-  const shStudents = ss.getSheetByName(SHEET_NAMES.STUDENTS);
-  const stRows = shStudents.getDataRange().getValues();
+function readStudents_(sheet) {
+  const rows = sheet.getDataRange().getValues();
   const students = [];
-  for (let i = 1; i < stRows.length; i++) {
-    const r = stRows[i];
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
     if (!r[1] && !r[2]) continue; // Bỏ qua dòng trống
     students.push({
+      rowNumber: i + 1,
       id: String(r[0] || ('ST_' + i)),
       studentCode: String(r[1] || '').trim(),
       fullName: String(r[2] || '').trim(),
@@ -493,6 +831,41 @@ function getAllSheetData() {
       note: String(r[11] || '').trim()
     });
   }
+  return students;
+}
+
+/** Đọc CaiDat; giá trị dài được lưu thành nhiều dòng "khóa", "khóa#2", "khóa#3"... Không bao giờ gồm mật khẩu hay token. */
+function readSettings_(sheet) {
+  const rows = sheet.getDataRange().getValues();
+  const settings = {};
+  for (let i = 1; i < rows.length; i++) {
+    const m = String(rows[i][0] || '').trim().match(/^(.*?)(#\d+)?$/);
+    const val = String(rows[i][1] || '').replace(/^'/, '');
+    if (!m[1]) continue;
+    settings[m[1]] = m[2] ? (settings[m[1]] || '') + val : val;
+  }
+  SECRET_SETTINGS.forEach(k => delete settings[k]);
+  return settings;
+}
+
+/** Ghi dữ liệu mới trước rồi mới xóa phần thừa, để lỗi giữa chừng không làm mất dữ liệu cũ. */
+function replaceRows_(sheet, rows, cols) {
+  const oldCount = Math.max(0, sheet.getLastRow() - 1);
+  if (rows.length > 0) sheet.getRange(2, 1, rows.length, cols).setValues(rows);
+  if (oldCount > rows.length) sheet.getRange(rows.length + 2, 1, oldCount - rows.length, cols).clearContent();
+}
+
+/**
+ * Đọc toàn bộ 4 bảng trong Google Sheet (chỉ gọi khi đã xác thực)
+ */
+function getAllSheetData() {
+  const ss = getTargetSpreadsheet();
+
+  // 1. Đọc Học sinh
+  const students = readStudents_(ss.getSheetByName(SHEET_NAMES.STUDENTS)).map(s => {
+    delete s.rowNumber;
+    return s;
+  });
 
   // 2. Đọc Sổ Thu Chi
   const shTrans = ss.getSheetByName(SHEET_NAMES.TRANSACTIONS);
@@ -541,18 +914,8 @@ function getAllSheetData() {
   }
 
   // 4. Đọc Cài đặt
-  const shSettings = ss.getSheetByName(SHEET_NAMES.SETTINGS);
-  const stgRows = shSettings.getDataRange().getValues();
-  const settings = {};
-  for (let i = 1; i < stgRows.length; i++) {
-    const key = String(stgRows[i][0] || '').trim();
-    const val = String(stgRows[i][1] || '').replace(/^'/, '').trim();
-    if (key) settings[key] = val;
-  }
-  if (settings.sepayApiToken && settings.sepayApiToken !== '***MASKED***') {
-    settings.hasSepayApiToken = 'true';
-    settings.sepayApiToken = '***MASKED***';
-  }
+  const settings = readSettings_(ss.getSheetByName(SHEET_NAMES.SETTINGS));
+  if (props_().getProperty('SEPAY_API_TOKEN')) settings.hasSepayApiToken = 'true';
 
   // 5. Đọc toàn bộ các Sheet lớp học gốc trong file Google Sheet (ngoài 4 sheet hệ thống)
   const systemSheetSet = new Set([
@@ -607,25 +970,20 @@ function writeStudentsToSheet(sheet, students) {
     return [
       s.id || '',
       s.studentCode || '',
-      s.fullName || '',
-      s.className || '',
-      s.parentName || '',
+      textCell_(s.fullName),
+      textCell_(s.className),
+      textCell_(s.parentName),
       "'" + (s.parentPhone || ''),
       s.period || '',
       normalizeMoneyVnd(s.tuitionFee),
       status,
       s.receiptUrl || '',
       updatedAt,
-      note
+      textCell_(note)
     ];
   });
 
-  if (sheet.getLastRow() > 1) {
-    sheet.getRange(2, 1, sheet.getLastRow() - 1, 12).clearContent();
-  }
-  if (rows.length > 0) {
-    sheet.getRange(2, 1, rows.length, 12).setValues(rows);
-  }
+  replaceRows_(sheet, rows, 12);
 }
 
 function writeTransactionsToSheet(sheet, transactions) {
@@ -667,11 +1025,11 @@ function writeTransactionsToSheet(sheet, transactions) {
       t.type || 'Thu',
       t.category || '',
       amt,
-      t.description || '',
+      textCell_(t.description),
       t.studentCode || '',
       t.method || 'Chuyển khoản',
       t.receiptUrl || '',
-      t.createdBy || 'Quản lý'
+      textCell_(t.createdBy || 'Quản lý')
     ];
   });
 
@@ -721,36 +1079,27 @@ function writeTransactionsToSheet(sheet, transactions) {
     }
   } catch (rawErr) {}
 
-  if (sheet.getLastRow() > 1) {
-    sheet.getRange(2, 1, sheet.getLastRow() - 1, 10).clearContent();
-  }
-  if (rows.length > 0) {
-    sheet.getRange(2, 1, rows.length, 10).setValues(rows);
-  }
+  replaceRows_(sheet, rows, 10);
 }
 
 function writeRequestsToSheet(sheet, requests) {
-  if (sheet.getLastRow() > 1) {
-    sheet.getRange(2, 1, sheet.getLastRow() - 1, 14).clearContent();
-  }
-  if (!requests || requests.length === 0) return;
-  const rows = requests.map(r => [
+  const rows = (requests || []).map(r => [
     r.id || '',
     r.submittedAt || '',
     r.studentRecordId || '',
     r.studentCode || '',
-    r.studentName || '',
-    r.className || '',
+    textCell_(r.studentName),
+    textCell_(r.className),
     r.period || '',
     normalizeMoneyVnd(r.amount),
     "'" + (r.parentPhone || ''),
-    r.payerName || '',
-    r.note || '',
+    textCell_(r.payerName),
+    textCell_(r.note),
     r.receiptUrl || '',
     r.status || 'Chờ duyệt',
     r.reviewedAt || ''
   ]);
-  sheet.getRange(2, 1, rows.length, 14).setValues(rows);
+  replaceRows_(sheet, rows, 14);
 }
 
 function writeSettingsToSheet(sheet, settings) {
@@ -760,24 +1109,23 @@ function writeSettingsToSheet(sheet, settings) {
     bankAccountNo: 'Số tài khoản nhận học phí',
     bankAccountName: 'Tên chủ tài khoản',
     defaultPeriod: 'Kỳ thu học phí mặc định hiện tại',
-    adminPassword: 'Mật khẩu đăng nhập Quản lý trên Web App',
     teacherPhone: 'Số điện thoại/Zalo liên hệ giáo viên',
-    sepayApiToken: 'API Token kết nối trực tiếp my.sepay.vn',
+    outstandingFeeJson: 'Số tiền còn thiếu của học sinh đóng nhiều lần',
     sepayVaByAccJson: 'Mã tài khoản ảo VA SePay (96247...)'
   };
-  const existingToken = getSettingValueByKey(sheet, 'sepayApiToken');
-  if (sheet.getLastRow() > 1) {
-    sheet.getRange(2, 1, sheet.getLastRow() - 1, 3).clearContent();
-  }
   const safeSettings = Object.assign({}, settings || {});
   delete safeSettings._sepaySheetConnected;
-  if (safeSettings.sepayApiToken === '***MASKED***' || (safeSettings.sepayApiToken === undefined && existingToken)) {
-    safeSettings.sepayApiToken = existingToken;
-  }
-  const keys = Object.keys(safeSettings);
-  if (keys.length === 0) return;
-  const rows = keys.map(k => [k, "'" + String(safeSettings[k] ?? ''), descriptions[k] || '']);
-  sheet.getRange(2, 1, rows.length, 3).setValues(rows);
+  delete safeSettings.hasSepayApiToken;
+  SECRET_SETTINGS.forEach(k => delete safeSettings[k]);
+  const rows = [];
+  Object.keys(safeSettings).forEach(k => {
+    const val = String(safeSettings[k] ?? '');
+    // Một ô của Google Sheet chứa tối đa 50.000 ký tự nên giá trị dài được chia thành nhiều dòng
+    for (let pos = 0, part = 1; pos === 0 || pos < val.length; pos += 45000, part++) {
+      rows.push([part === 1 ? k : k + '#' + part, "'" + val.slice(pos, pos + 45000), descriptions[k] || '']);
+    }
+  });
+  if (rows.length > 0) replaceRows_(sheet, rows, 3);
 }
 
 /**
@@ -799,8 +1147,9 @@ function saveBase64ImageToDrive(base64Data, fileName) {
 
     return 'https://drive.google.com/uc?export=view&id=' + file.getId();
   } catch (e) {
-    // Nếu không cấp quyền Drive thì trả lại chuỗi ảnh thu nhỏ Base64
-    return base64Data;
+    // Ô của Sheet không chứa được ảnh lớn; bỏ ảnh nhưng vẫn giữ yêu cầu của phụ huynh
+    console.error(e);
+    return base64Data.length < 45000 ? base64Data : '';
   }
 }
 
@@ -1003,7 +1352,7 @@ function processIncomingBankWebhook(ss, payload) {
         }
       }
 
-      // Vòng 2: Nếu chưa khớp, thử khớp theo 2 từ cuối của tên học sinh (VD: MINH ANH, GIA HUY)
+      // Vòng 2: Nếu chưa khớp, thử khớp theo 2 từ cuối của tên học sinh 
       if (matchedRowIdx === -1 && contentForName) {
         for (let i = 1; i < stValues.length; i++) {
           const stName = removeAccentsGas(String(stValues[i][2] || '')).toUpperCase().replace(/\s+/g, ' ').trim();
@@ -1152,13 +1501,7 @@ function processIncomingBankWebhook(ss, payload) {
 }
 
 function getSettingValueByKey(shSettings, key) {
-  const rows = shSettings.getDataRange().getValues();
-  for (let i = 1; i < rows.length; i++) {
-    if (String(rows[i][0]).trim() === key) {
-      return String(rows[i][1] || '').replace(/^'/, '').trim();
-    }
-  }
-  return '';
+  return String(readSettings_(shSettings)[key] || '').trim();
 }
 
 function upsertSettingKey(shSettings, key, val, desc) {
@@ -1186,8 +1529,8 @@ function removeAccentsGas(str) {
 function pullSepayApiTransactions(ss, tokenOverride, useThrottle) {
   const shSettings = ss.getSheetByName(SHEET_NAMES.SETTINGS);
   if (!shSettings) return { ok: false, skipped: true };
-  const token = String(tokenOverride || getSettingValueByKey(shSettings, 'sepayApiToken') || '').trim();
-  if (!token || token === '***MASKED***') {
+  const token = String(tokenOverride || props_().getProperty('SEPAY_API_TOKEN') || '').trim();
+  if (!token) {
     return { ok: false, skipped: true, error: 'Chưa nhập SePay API Token' };
   }
 

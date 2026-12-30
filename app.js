@@ -30,6 +30,7 @@ const STORAGE_KEYS = {
 };
 
 var appState = null;
+var parentPortal = { config: null, students: [], modalStudents: [], query: '' };
 var _bootedFromEmptyStorage = false;
 
 // Chỉ chuyển đổi các icon chưa render hoặc vừa đổi data-lucide thay vì quét lại toàn bộ SVG trên trang
@@ -971,1765 +972,28 @@ function purgeDraftDataFromState(state) {
   return state;
 }
 
-// Khởi tạo dữ liệu từ Google Sheet thực tế của Lớp Toán Anh Chí (17 lớp / ca học, 130 học sinh)
-function getInitialDemoState() {
+// Trạng thái trống cho máy mới. Không nhúng dữ liệu học sinh vào mã nguồn vì file này công khai trên mạng:
+// Quản lý đăng nhập xong sẽ tải dữ liệu từ Google Sheet, phụ huynh tra cứu qua máy chủ.
+function getInitialAppState() {
   return {
-  "settings": {
-    "centerName": "LỚP TOÁN ANH CHÍ",
-    "bankBin": "BIDV",
-    "bankAccountNo": "8601774789",
-    "bankAccountName": "HKD TRUNG TAM HUYNH THANH CHI",
-    "defaultPeriod": "Tháng 9-10/2026",
-    "adminPassword": "336699",
-    "teacherPhone": "0905957716",
-    "customQrUrl": "",
-    "sepayBalance": "0",
-    "autoApproveBankTransfer": "false",
-    "classSchedulesJson": "{\"9 2K12\":{\"className\":\"9 2K12\",\"subject\":\"Toán 9\",\"periodLabel\":\"Tháng 9-10/2026\",\"batchLabel\":\"ĐỢT 3\",\"status\":\"Đang diễn ra\",\"startDate\":\"2026-09-17\",\"endDate\":\"2026-10-10\",\"daysOfWeek\":[2,4,6],\"sessionStates\":{\"2026-09-17\":1,\"2026-09-19\":1,\"2026-09-22\":1,\"2026-09-26\":1,\"2026-10-01\":1,\"2026-10-06\":1,\"2026-10-08\":1,\"2026-10-10\":1}},\"12B 2K9\":{\"className\":\"12B 2K9\",\"subject\":\"Toán 12\",\"periodLabel\":\"Tháng 10/2026\",\"batchLabel\":\"ĐỢT 6\",\"status\":\"Đang diễn ra\",\"startDate\":\"2026-10-22\",\"endDate\":\"2026-11-26\",\"daysOfWeek\":[2,4,6],\"sessionStates\":{\"2026-10-22\":1,\"2026-10-24\":1,\"2026-10-27\":1},\"rolledOverAt\":\"2026-10-28 21:00\"},\"12A 2K9\":{\"className\":\"12A 2K9\",\"subject\":\"Toán 12\",\"periodLabel\":\"Tháng 10/2026\",\"batchLabel\":\"ĐỢT 6\",\"status\":\"Đang diễn ra\",\"startDate\":\"2026-10-23\",\"endDate\":\"2026-11-27\",\"daysOfWeek\":[1,3,5],\"sessionStates\":{},\"rolledOverAt\":\"2026-10-26 11:09\"},\"11B 2K10\":{\"className\":\"11B 2K10\",\"subject\":\"Toán 11\",\"periodLabel\":\"Tháng 9-10/2026\",\"batchLabel\":\"ĐỢT 4\",\"status\":\"Đang diễn ra\",\"startDate\":\"2026-10-03\",\"endDate\":\"2026-10-24\",\"daysOfWeek\":[2,4,6],\"sessionStates\":{\"2026-10-03\":1,\"2026-10-06\":1,\"2026-10-08\":1,\"2026-10-10\":1,\"2026-10-13\":1,\"2026-10-15\":1,\"2026-10-17\":1,\"2026-10-20\":1,\"2026-10-22\":1,\"2026-10-24\":1}},\"11A 2K10\":{\"className\":\"11A 2K10\",\"subject\":\"Toán 11\",\"periodLabel\":\"Tháng 9-10/2026\",\"batchLabel\":\"ĐỢT 4\",\"status\":\"Đang diễn ra\",\"startDate\":\"2026-10-02\",\"endDate\":\"2026-10-23\",\"daysOfWeek\":[1,3,5],\"sessionStates\":{\"2026-10-02\":1,\"2026-10-05\":1,\"2026-10-07\":1,\"2026-10-09\":1,\"2026-10-12\":1,\"2026-10-14\":1,\"2026-10-16\":1,\"2026-10-19\":1,\"2026-10-21\":1,\"2026-10-23\":1}},\"10A 2K11\":{\"className\":\"10A 2K11\",\"subject\":\"Toán 10\",\"periodLabel\":\"Tháng 9-10/2026\",\"batchLabel\":\"ĐỢT 3\",\"status\":\"Đang diễn ra\",\"startDate\":\"2026-09-21\",\"endDate\":\"2026-10-19\",\"daysOfWeek\":[1,3,5],\"sessionStates\":{\"2026-09-21\":1,\"2026-09-25\":1,\"2026-09-28\":1,\"2026-09-30\":1,\"2026-10-02\":1,\"2026-10-05\":1,\"2026-10-07\":1,\"2026-10-09\":1,\"2026-10-12\":1,\"2026-10-14\":1,\"2026-10-16\":1,\"2026-10-19\":1}},\"7 2K14\":{\"className\":\"7 2K14\",\"subject\":\"Toán 7\",\"periodLabel\":\"Tháng 9-10/2026\",\"batchLabel\":\"ĐỢT 3\",\"status\":\"Đang diễn ra\",\"startDate\":\"2026-09-25\",\"endDate\":\"2026-10-09\",\"daysOfWeek\":[1,3,5],\"sessionStates\":{\"2026-09-25\":1,\"2026-09-28\":1,\"2026-09-30\":1,\"2026-10-02\":1,\"2026-10-05\":1,\"2026-10-07\":1,\"2026-10-09\":1}},\"7 Onl\":{\"className\":\"7 Onl\",\"subject\":\"Toán 7\",\"periodLabel\":\"Tháng 9-10/2026\",\"batchLabel\":\"ĐỢT 3\",\"status\":\"Đang diễn ra\",\"startDate\":\"2025-08-22\",\"endDate\":\"2026-01-18\",\"daysOfWeek\":[1,3,5],\"sessionStates\":{\"2025-08-22\":1,\"2025-08-25\":1,\"2025-08-27\":1,\"2025-08-29\":1,\"2025-09-01\":1,\"2025-09-03\":1,\"2025-09-05\":1,\"2025-09-08\":1,\"2025-09-10\":1,\"2025-09-12\":1,\"2025-09-15\":1,\"2025-09-17\":1,\"2025-09-19\":1,\"2025-09-22\":1}},\"12 nháp\":{\"className\":\"12 nháp\",\"subject\":\"Toán 12\",\"periodLabel\":\"Tháng 9-10/2026\",\"batchLabel\":\"ĐỢT SỐ 1\",\"status\":\"Đang diễn ra\",\"startDate\":\"2026-10-01\",\"endDate\":\"2026-11-30\",\"daysOfWeek\":[1,3,5,0],\"sessionStates\":{}},\"10B 2K11\":{\"className\":\"10B 2K11\",\"subject\":\"Toán 10\",\"periodLabel\":\"Tháng 9-10/2026\",\"batchLabel\":\"ĐỢT 3\",\"status\":\"Đang diễn ra\",\"startDate\":\"2026-09-26\",\"endDate\":\"2026-10-20\",\"daysOfWeek\":[2,4,6],\"sessionStates\":{\"2026-09-26\":1,\"2026-09-29\":1,\"2026-10-01\":1,\"2026-10-03\":1,\"2026-10-06\":1,\"2026-10-08\":1,\"2026-10-10\":1,\"2026-10-13\":1,\"2026-10-15\":1,\"2026-10-17\":1,\"2026-10-20\":1}},\"10C 2K11\":{\"className\":\"10C 2K11\",\"subject\":\"Toán 10\",\"periodLabel\":\"Tháng 9-10/2026\",\"batchLabel\":\"ĐỢT 2\",\"status\":\"Đang diễn ra\",\"startDate\":\"2026-09-29\",\"endDate\":\"2026-10-10\",\"daysOfWeek\":[2,4,6],\"sessionStates\":{\"2026-09-29\":1,\"2026-10-01\":1,\"2026-10-03\":1,\"2026-10-06\":1,\"2026-10-08\":1,\"2026-10-10\":1}},\"8A 2K13\":{\"className\":\"8A 2K13\",\"subject\":\"Toán 8\",\"periodLabel\":\"Tháng 9-10/2026\",\"batchLabel\":\"ĐỢT SỐ 1\",\"status\":\"Đang diễn ra\",\"startDate\":\"2026-10-02\",\"endDate\":\"2026-11-30\",\"daysOfWeek\":[1,3,5,0],\"sessionStates\":{}},\"8B 2K13\":{\"className\":\"8B 2K13\",\"subject\":\"Toán 8\",\"periodLabel\":\"Tháng 9-10/2026\",\"batchLabel\":\"ĐỢT SỐ 1\",\"status\":\"Đang diễn ra\",\"startDate\":\"2026-08-01\",\"endDate\":\"2026-10-31\",\"daysOfWeek\":[2,4,6],\"sessionStates\":{}},\"12D\":{\"className\":\"12D\",\"subject\":\"Toán 12\",\"periodLabel\":\"Tháng 9-10/2026\",\"batchLabel\":\"ĐỢT SỐ 1\",\"status\":\"Đang diễn ra\",\"startDate\":\"2026-10-01\",\"endDate\":\"2026-11-30\",\"daysOfWeek\":[1,3,5,0],\"sessionStates\":{}}}",
-    "classHistoryJson": "[{\"id\":\"HIST_1792987987983\",\"archivedAt\":\"2026-10-26 11:13\",\"className\":\"12B 2K9\",\"subject\":\"Toán 12\",\"periodLabel\":\"Tháng 9-10/2026\",\"batchLabel\":\"ĐỢT 5\",\"startDate\":\"2026-09-26\",\"endDate\":\"2026-10-22\",\"daysOfWeek\":[2,4,6],\"sessionStates\":{\"2026-09-26\":1,\"2026-09-29\":1,\"2026-10-01\":1,\"2026-10-03\":1,\"2026-10-06\":1,\"2026-10-08\":1,\"2026-10-10\":1,\"2026-10-13\":1,\"2026-10-15\":1,\"2026-10-17\":1,\"2026-10-20\":1,\"2026-10-22\":1},\"checkedSessions\":12,\"totalStudents\":10,\"paidCount\":7,\"totalExpected\":6000000,\"totalCollected\":4200000,\"totalMissing\":1800000,\"studentsSnapshot\":[{\"id\":\"ST_REAL_001\",\"studentCode\":\"HS001\",\"fullName\":\"Quốc Việt\",\"className\":\"12B 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Chưa đóng\",\"receiptUrl\":\"\",\"updatedAt\":\"Sun Oct 25 2026 20:51:00 GMT+0700 (Indochina Time)\",\"note\":\"\"},{\"id\":\"ST_REAL_002\",\"studentCode\":\"HS002\",\"fullName\":\"Đăng Quang\",\"className\":\"12B 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Đã hoàn thành\",\"receiptUrl\":\"\",\"updatedAt\":\"2026-10-26 11:12\",\"note\":\"Đã chuyển khoản học phí\"},{\"id\":\"ST_REAL_003\",\"studentCode\":\"HS003\",\"fullName\":\"Rum\",\"className\":\"12B 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Đã hoàn thành\",\"receiptUrl\":\"\",\"updatedAt\":\"2026-10-26 11:12\",\"note\":\"Đã chuyển khoản học phí\"},{\"id\":\"ST_REAL_004\",\"studentCode\":\"HS004\",\"fullName\":\"Châu Hiểu Nhiên\",\"className\":\"12B 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Chưa đóng\",\"receiptUrl\":\"\",\"updatedAt\":\"Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)\",\"note\":\"\"},{\"id\":\"ST_REAL_005\",\"studentCode\":\"HS005\",\"fullName\":\"Ngọc Uyên\",\"className\":\"12B 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Đã hoàn thành\",\"receiptUrl\":\"\",\"updatedAt\":\"2026-10-26 11:12\",\"note\":\"Đã thanh toán\"},{\"id\":\"ST_REAL_006\",\"studentCode\":\"HS006\",\"fullName\":\"Đặng Hân\",\"className\":\"12B 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Đã hoàn thành\",\"receiptUrl\":\"\",\"updatedAt\":\"2026-10-26 11:12\",\"note\":\"Đã thanh toán\"},{\"id\":\"ST_REAL_007\",\"studentCode\":\"HS007\",\"fullName\":\"Tuệ Nhi\",\"className\":\"12B 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Đã hoàn thành\",\"receiptUrl\":\"\",\"updatedAt\":\"2026-10-26 11:12\",\"note\":\"Đã thanh toán\"},{\"id\":\"ST_REAL_008\",\"studentCode\":\"HS008\",\"fullName\":\"Nhật Phi\",\"className\":\"12B 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Chưa đóng\",\"receiptUrl\":\"\",\"updatedAt\":\"Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)\",\"note\":\"\"},{\"id\":\"ST_REAL_009\",\"studentCode\":\"HS009\",\"fullName\":\"Bảo Thy\",\"className\":\"12B 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Đã hoàn thành\",\"receiptUrl\":\"\",\"updatedAt\":\"Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)\",\"note\":\"Đã chuyển khoản học phí\"},{\"id\":\"ST_REAL_010\",\"studentCode\":\"HS010\",\"fullName\":\"Khánh Vy\",\"className\":\"12B 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Đã hoàn thành\",\"receiptUrl\":\"\",\"updatedAt\":\"2026-10-26 11:12\",\"note\":\"Đã chuyển khoản\"}]},{\"id\":\"HIST_1792987783284\",\"archivedAt\":\"2026-10-26 11:09\",\"className\":\"12A 2K9\",\"subject\":\"Toán 12\",\"periodLabel\":\"Tháng 9-10/2026\",\"batchLabel\":\"ĐỢT 5\",\"startDate\":\"2026-09-23\",\"endDate\":\"2026-10-23\",\"daysOfWeek\":[1,3,5],\"sessionStates\":{\"2026-09-23\":1,\"2026-09-28\":1,\"2026-09-30\":1,\"2026-10-02\":1,\"2026-10-07\":1,\"2026-10-09\":1,\"2026-10-12\":1,\"2026-10-14\":1,\"2026-10-16\":1,\"2026-10-19\":1,\"2026-10-21\":1,\"2026-10-23\":1},\"checkedSessions\":12,\"totalStudents\":6,\"paidCount\":5,\"totalExpected\":3600000,\"totalCollected\":3000000,\"totalMissing\":600000,\"studentsSnapshot\":[{\"id\":\"ST_REAL_011\",\"studentCode\":\"HS011\",\"fullName\":\"Hoàng Như\",\"className\":\"12A 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Đã hoàn thành\",\"receiptUrl\":\"\",\"updatedAt\":\"2026-10-26 11:09\",\"note\":\"\"},{\"id\":\"ST_REAL_012\",\"studentCode\":\"HS012\",\"fullName\":\"Gia Khánh\",\"className\":\"12A 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Đã hoàn thành\",\"receiptUrl\":\"\",\"updatedAt\":\"2026-10-26 11:09\",\"note\":\"\"},{\"id\":\"ST_REAL_013\",\"studentCode\":\"HS013\",\"fullName\":\"Tùng\",\"className\":\"12A 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Đã hoàn thành\",\"receiptUrl\":\"\",\"updatedAt\":\"2026-10-26 11:09\",\"note\":\"\"},{\"id\":\"ST_REAL_014\",\"studentCode\":\"HS014\",\"fullName\":\"Bảo An\",\"className\":\"12A 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Đã hoàn thành\",\"receiptUrl\":\"\",\"updatedAt\":\"2026-10-26 11:09\",\"note\":\"\"},{\"id\":\"ST_REAL_015\",\"studentCode\":\"HS015\",\"fullName\":\"Thủy Tiên\",\"className\":\"12A 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Chưa đóng\",\"receiptUrl\":\"\",\"updatedAt\":\"Sun Oct 25 2026 20:12:00 GMT+0700 (Indochina Time)\",\"note\":\"\"},{\"id\":\"ST_REAL_016\",\"studentCode\":\"HS016\",\"fullName\":\"Lâm Anh\",\"className\":\"12A 2K9\",\"parentName\":\"\",\"parentPhone\":\"\",\"period\":\"Tháng 9-10/2026\",\"tuitionFee\":600000,\"status\":\"Đã hoàn thành\",\"receiptUrl\":\"\",\"updatedAt\":\"2026-10-26 11:09\",\"note\":\"\"}]}]",
-    "studentMetaJson": "{\"HS001\":{\"startDate\":\"2026-09-26\"},\"HS002\":{\"startDate\":\"2026-09-26\"},\"HS003\":{\"startDate\":\"2026-09-26\"},\"HS004\":{\"startDate\":\"2026-09-26\"},\"HS005\":{\"startDate\":\"2026-09-26\"},\"HS006\":{\"startDate\":\"2026-09-26\"},\"HS007\":{\"startDate\":\"2026-09-26\"},\"HS008\":{\"startDate\":\"2026-09-26\"},\"HS009\":{\"startDate\":\"2026-09-26\"},\"HS010\":{\"startDate\":\"2026-09-26\"},\"HS011\":{\"startDate\":\"2026-09-23\"},\"HS012\":{\"startDate\":\"2026-09-23\"},\"HS013\":{\"startDate\":\"2026-09-23\"},\"HS014\":{\"startDate\":\"2026-09-23\"},\"HS015\":{\"startDate\":\"2026-09-23\"},\"HS016\":{\"startDate\":\"2026-09-23\"},\"HS017\":{\"startDate\":\"2026-10-03\"},\"HS018\":{\"startDate\":\"2026-10-03\"},\"HS019\":{\"startDate\":\"2026-10-03\"},\"HS020\":{\"startDate\":\"2026-10-03\"},\"HS021\":{\"startDate\":\"2026-10-03\"},\"HS022\":{\"startDate\":\"2026-10-03\"},\"HS023\":{\"startDate\":\"2026-10-03\"},\"HS024\":{\"startDate\":\"2026-10-03\"},\"HS025\":{\"startDate\":\"2026-10-03\"},\"HS026\":{\"startDate\":\"2026-10-03\"},\"HS027\":{\"startDate\":\"2026-10-03\"},\"HS028\":{\"startDate\":\"2026-10-03\"},\"HS029\":{\"startDate\":\"2026-10-03\"},\"HS030\":{\"startDate\":\"2026-10-03\"},\"HS031\":{\"startDate\":\"2026-10-03\"},\"HS032\":{\"startDate\":\"2026-10-03\"},\"HS033\":{\"startDate\":\"2026-10-03\"},\"HS034\":{\"startDate\":\"2026-10-03\"},\"HS035\":{\"startDate\":\"2026-10-03\"},\"HS036\":{\"startDate\":\"2026-10-03\"},\"HS037\":{\"startDate\":\"2026-10-03\"},\"HS038\":{\"startDate\":\"2026-10-02\"},\"HS039\":{\"startDate\":\"2026-10-02\"},\"HS040\":{\"startDate\":\"2026-10-02\"},\"HS041\":{\"startDate\":\"2026-10-02\"},\"HS042\":{\"startDate\":\"2026-10-02\"},\"HS043\":{\"startDate\":\"2026-10-02\"},\"HS044\":{\"startDate\":\"2026-10-02\"},\"HS045\":{\"startDate\":\"2026-10-02\"},\"HS046\":{\"startDate\":\"2026-10-02\"},\"HS047\":{\"startDate\":\"2026-10-02\"},\"HS048\":{\"startDate\":\"2026-10-02\"},\"HS049\":{\"startDate\":\"2026-10-02\"},\"HS050\":{\"startDate\":\"2026-10-02\"},\"HS051\":{\"startDate\":\"2026-10-02\"},\"HS052\":{\"startDate\":\"2026-09-21\"},\"HS053\":{\"startDate\":\"2026-09-21\"},\"HS054\":{\"startDate\":\"2026-09-21\"},\"HS055\":{\"startDate\":\"2026-09-21\"},\"HS056\":{\"startDate\":\"2026-09-21\"},\"HS057\":{\"startDate\":\"2026-09-21\"},\"HS058\":{\"startDate\":\"2026-09-21\"},\"HS059\":{\"startDate\":\"2026-09-21\"},\"HS060\":{\"startDate\":\"2026-09-21\"},\"HS061\":{\"startDate\":\"2026-09-21\"},\"HS062\":{\"startDate\":\"2026-09-26\"},\"HS063\":{\"startDate\":\"2026-09-26\"},\"HS064\":{\"startDate\":\"2026-09-26\"},\"HS065\":{\"startDate\":\"2026-09-26\"},\"HS066\":{\"startDate\":\"2026-09-26\"},\"HS067\":{\"startDate\":\"2026-09-26\"},\"HS068\":{\"startDate\":\"2026-09-26\"},\"HS069\":{\"startDate\":\"2026-09-26\"},\"HS070\":{\"startDate\":\"2026-09-26\"},\"HS071\":{\"startDate\":\"2026-09-26\"},\"HS072\":{\"startDate\":\"2026-09-26\"},\"HS073\":{\"startDate\":\"2026-09-26\"},\"HS074\":{\"startDate\":\"2026-09-26\"},\"HS075\":{\"startDate\":\"2026-09-26\"},\"HS076\":{\"startDate\":\"2026-09-29\"},\"HS077\":{\"startDate\":\"2026-09-29\"},\"HS078\":{\"startDate\":\"2026-09-29\"},\"HS079\":{\"startDate\":\"2026-09-29\"},\"HS080\":{\"startDate\":\"2026-09-17\"},\"HS081\":{\"startDate\":\"2026-09-17\"},\"HS082\":{\"startDate\":\"2026-01-01\"},\"HS083\":{\"startDate\":\"2026-01-01\"},\"HS084\":{\"startDate\":\"2026-09-25\"},\"HS085\":{\"startDate\":\"2026-09-25\"},\"HS086\":{\"startDate\":\"2026-09-25\"},\"HS087\":{\"startDate\":\"2026-09-25\",\"feeMode\":\"FIXED\"},\"HS088\":{\"startDate\":\"2026-10-23\"},\"HS089\":{\"startDate\":\"2026-07-06\"},\"HS090\":{\"startDate\":\"2026-04-26\"},\"HS091\":{\"startDate\":\"2026-04-26\"},\"HS092\":{\"startDate\":\"2026-04-26\"},\"HS093\":{\"startDate\":\"2026-04-26\"},\"HS094\":{\"startDate\":\"2025-08-22\"},\"HS095\":{\"startDate\":\"2026-05-03\",\"manualPaidBatches\":0},\"HS096\":{\"startDate\":\"2026-10-23\"},\"HS097\":{\"startDate\":\"2026-05-03\"},\"HS098\":{\"startDate\":\"2026-05-03\"},\"HS099\":{\"startDate\":\"2026-05-03\"},\"HS100\":{\"startDate\":\"2026-10-23\",\"manualPaidBatches\":0},\"HS101\":{\"startDate\":\"2026-05-03\",\"manualPaidBatches\":0},\"HS102\":{\"startDate\":\"2026-05-03\"},\"HS103\":{\"startDate\":\"2026-05-05\"},\"HS104\":{\"startDate\":\"2026-05-05\"},\"HS105\":{\"startDate\":\"2026-05-05\"},\"HS106\":{\"startDate\":\"2026-05-05\"},\"HS107\":{\"startDate\":\"2026-05-05\"},\"HS108\":{\"startDate\":\"2026-05-05\"},\"HS109\":{\"startDate\":\"2026-05-05\"},\"HS110\":{\"startDate\":\"2026-05-05\"},\"HS111\":{\"startDate\":\"2026-05-05\"},\"HS112\":{\"startDate\":\"2026-05-05\"},\"HS113\":{\"startDate\":\"2026-05-05\"},\"HS114\":{\"startDate\":\"2026-05-05\"},\"HS115\":{\"startDate\":\"2026-05-05\"},\"HS116\":{\"startDate\":\"2026-05-05\"},\"HS117\":{\"startDate\":\"2026-05-05\"},\"HS118\":{\"startDate\":\"2026-05-05\"},\"HS119\":{\"startDate\":\"2026-05-05\"},\"HS120\":{\"startDate\":\"2026-05-05\"},\"HS121\":{\"startDate\":\"2026-05-05\"},\"HS122\":{\"startDate\":\"2026-05-05\"},\"HS123\":{\"startDate\":\"2026-05-12\"},\"HS124\":{\"startDate\":\"2026-05-12\"},\"HS125\":{\"startDate\":\"2026-05-12\"},\"HS126\":{\"startDate\":\"2026-05-12\"},\"HS127\":{\"startDate\":\"2026-05-06\"},\"HS128\":{\"startDate\":\"2026-05-06\"},\"HS129\":{\"startDate\":\"2026-05-06\"},\"HS130\":{\"startDate\":\"2026-05-06\"},\"HS131\":{\"startDate\":\"2026-10-01\",\"manualPaidBatches\":0,\"transferHistory\":[{\"id\":\"TR_1792952496662\",\"transferredAt\":\"2026-10-26 01:21\",\"mode\":\"NEW_BATCH\",\"fromClass\":\"12 nháp\",\"toClass\":\"12D\",\"startDate\":\"2026-10-01\",\"batchLabel\":\"ĐỢT SỐ 1\",\"periodLabel\":\"Tháng 9-10/2026\",\"dateRange\":\"01/10/2026 → 30/11/2026\",\"tuitionFee\":5000,\"status\":\"Chưa đóng\",\"note\":\"\"}]},\"HS132\":{\"startDate\":\"2026-10-01\",\"manualPaidBatches\":0},\"HS133\":{\"startDate\":\"2026-10-01\",\"manualPaidBatches\":0},\"HS134\":{\"startDate\":\"2026-10-01\",\"manualPaidBatches\":0},\"HS135\":{\"startDate\":\"2026-10-01\",\"manualPaidBatches\":0},\"HS136\":{\"startDate\":\"2026-01-01\",\"manualPaidBatches\":0},\"HS137\":{\"startDate\":\"2026-10-02\",\"manualPaidBatches\":0},\"HS138\":{\"startDate\":\"2026-08-01\",\"manualPaidBatches\":0},\"HS139\":{\"startDate\":\"2025-08-22\",\"manualPaidBatches\":0,\"feeMode\":\"PER_SESSION\",\"perSessionRate\":150000,\"lastSessionCount\":14}}",
-    "deletedClassesJson": "[\"12 2K8 (Ca 2 - T3,5,7,CN)\",\"12 2K8 (Ca 1 - T2,4,6,CN)\",\"6 (Ca 1 - T4-5)\",\"9 2K11 (Ca 2 - T2,4,6)\",\"9 2K11 (Ca 1 - T3,5,7)\",\"12 2K9 (Ca 1 - T3,5,7)\",\"12 2K9 (Ca 2 - T2,4,6)\",\"11 2K10 (Ca 1 - T3,5,7)\",\"11 2K10 (Ca 2 - T2,4,6)\",\"10 2K11 (Ca 1 - T2,4,6)\",\"10 2K11 (Ca 3 - Đợt 2)\",\"10 2K11 (Ca 2 - T3,5,7)\",\"7 2K14 (Ca 2 - T7-8)\",\"7 2K14 (Ca 1 - T9-10)\",\"6 (Na và Nin)\",\"11B1\",\"10A2\",\"10A1\",\"10AB 2K11\",\"8 2K13\",\"8B 2k13\"]",
-    "exactAmountsJson": "{\"ST_1792759143949\":5000,\"HS100\":5000,\"ST_1792759460958\":5000,\"HS101\":5000,\"YC_STK_1792759710531\":5000,\"ST_1792772564014\":5000,\"HS131\":5000,\"ST_1792772572149\":5000,\"HS132\":5000,\"ST_1792830254167\":10000,\"HS133\":10000,\"ST_1792830646018\":5000,\"HS134\":5000,\"ST_1792854291574\":5000,\"HS135\":5000,\"ST_1792938304725\":0,\"HS138\":0,\"GD_f242a99e-082f-4f02-a5c5-a9830efe19c5\":3000,\"GD_99531315-1ccc-410f-a4a9-4c0b9e6d7b59\":7000,\"GD_a03e0891-9f99-4a6b-a9c0-e413a77182fb\":11000,\"GD_SEPAY_dea21157-86bb-4d4b-800b-7575d95eca20\":3000,\"GD_e8a5f2cc-04f4-4b1a-84c1-9725bb24a554\":2000,\"GD_SEPAY_8e809d08-f9c3-4dff-8046-8a799096d934\":5000,\"GD_SEPAY_711bdb9b-b7b0-4fd7-8c87-b4bba7e9fa79\":5000,\"GD_SEPAY_4f472a3e-5c21-4b9e-a431-1c0c5c9f286b\":5000,\"GD_SEPAY_62b4853d-d098-459c-8e29-eac50d513881\":10000,\"GD_SEPAY_1c8deae5-e25e-4f6c-8d15-fd4fa31741cf\":5000}",
-    "dismissedNotifIdsJson": "[\"GD_1792936777067\",\"GD_1792936402245\",\"GD_1792936393856\",\"GD_1792936290375\",\"GD_5c44b4be-751b-4e28-ae00-0e8b47eaad90\",\"GD_1792934741181\",\"GD_1792934740649\",\"GD_f242a99e-082f-4f02-a5c5-a9830efe19c5\",\"GD_SEPAY_2b73f513-c00b-45d8-980c-a02d496578d0\",\"GD_99531315-1ccc-410f-a4a9-4c0b9e6d7b59\",\"GD_a03e0891-9f99-4a6b-a9c0-e413a77182fb\",\"GD_SEPAY_dea21157-86bb-4d4b-800b-7575d95eca20\",\"GD_e8a5f2cc-04f4-4b1a-84c1-9725bb24a554\",\"GD_SEPAY_8e809d08-f9c3-4dff-8046-8a799096d934\",\"GD_SEPAY_711bdb9b-b7b0-4fd7-8c87-b4bba7e9fa79\",\"GD_SEPAY_4f472a3e-5c21-4b9e-a431-1c0c5c9f286b\",\"GD_SEPAY_62b4853d-d098-459c-8e29-eac50d513881\",\"GD_SEPAY_1c8deae5-e25e-4f6c-8d15-fd4fa31741cf\"]",
-    "processedSepayTxIdsJson": "[\"GD_SEPAY_c71e29bb-aba2-4ecc-a4a0-a73ae1129a09\",\"c71e29bb-aba2-4ecc-a4a0-a73ae1129a09\",\"GD_SEPAY_63c5b2ac-4ab9-4c85-be22-90f1ef8c4a91\",\"63c5b2ac-4ab9-4c85-be22-90f1ef8c4a91\",\"GD_SEPAY_6c9436ae-0d8f-4e55-b0f5-4a9a6456d47d\",\"6c9436ae-0d8f-4e55-b0f5-4a9a6456d47d\",\"GD_SEPAY_2239bce8-0e79-42c1-beae-7091d66bfb3f\",\"2239bce8-0e79-42c1-beae-7091d66bfb3f\",\"GD_SEPAY_b813a2a1-785c-41ef-957c-34116f0211e3\",\"b813a2a1-785c-41ef-957c-34116f0211e3\",\"GD_SEPAY_2bc94cbd-7f6c-4212-8499-552cec0359a0\",\"2bc94cbd-7f6c-4212-8499-552cec0359a0\",\"GD_SEPAY_a9334a2a-07ec-4e55-a4b3-259e63cf1a6c\",\"a9334a2a-07ec-4e55-a4b3-259e63cf1a6c\",\"GD_981b9925-f579-4630-b895-21f02d6535a7\",\"981b9925-f579-4630-b895-21f02d6535a7\",\"GD_1793177555806\",\"1793177555806\",\"GD_1793177562852\",\"1793177562852\",\"GD_1793177565146\",\"1793177565146\",\"GD_1793177565793\",\"1793177565793\",\"GD_1793177568634\",\"1793177568634\",\"GD_1793177602573\",\"1793177602573\",\"GD_1793177763170\",\"1793177763170\",\"GD_1793178076565\",\"1793178076565\",\"GD_1792936777067\",\"1792936777067\",\"GD_1792936402245\",\"1792936402245\",\"GD_1792936393856\",\"1792936393856\",\"GD_1792936290375\",\"1792936290375\",\"GD_5c44b4be-751b-4e28-ae00-0e8b47eaad90\",\"5c44b4be-751b-4e28-ae00-0e8b47eaad90\",\"GD_1792934741181\",\"1792934741181\",\"GD_1792934740649\",\"1792934740649\",\"GD_f242a99e-082f-4f02-a5c5-a9830efe19c5\",\"f242a99e-082f-4f02-a5c5-a9830efe19c5\",\"GD_SEPAY_2b73f513-c00b-45d8-980c-a02d496578d0\",\"2b73f513-c00b-45d8-980c-a02d496578d0\",\"GD_99531315-1ccc-410f-a4a9-4c0b9e6d7b59\",\"99531315-1ccc-410f-a4a9-4c0b9e6d7b59\",\"GD_a03e0891-9f99-4a6b-a9c0-e413a77182fb\",\"a03e0891-9f99-4a6b-a9c0-e413a77182fb\",\"GD_SEPAY_dea21157-86bb-4d4b-800b-7575d95eca20\",\"dea21157-86bb-4d4b-800b-7575d95eca20\",\"GD_e8a5f2cc-04f4-4b1a-84c1-9725bb24a554\",\"e8a5f2cc-04f4-4b1a-84c1-9725bb24a554\",\"GD_SEPAY_8e809d08-f9c3-4dff-8046-8a799096d934\",\"8e809d08-f9c3-4dff-8046-8a799096d934\",\"GD_SEPAY_711bdb9b-b7b0-4fd7-8c87-b4bba7e9fa79\",\"711bdb9b-b7b0-4fd7-8c87-b4bba7e9fa79\",\"GD_SEPAY_4f472a3e-5c21-4b9e-a431-1c0c5c9f286b\",\"4f472a3e-5c21-4b9e-a431-1c0c5c9f286b\",\"GD_SEPAY_62b4853d-d098-459c-8e29-eac50d513881\",\"62b4853d-d098-459c-8e29-eac50d513881\",\"GD_SEPAY_1c8deae5-e25e-4f6c-8d15-fd4fa31741cf\",\"1c8deae5-e25e-4f6c-8d15-fd4fa31741cf\",\"GD_SEPAY_e8a5f2cc-04f4-4b1a-84c1-9725bb24a554\",\"GD_SEPAY_a03e0891-9f99-4a6b-a9c0-e413a77182fb\",\"GD_SEPAY_99531315-1ccc-410f-a4a9-4c0b9e6d7b59\",\"GD_SEPAY_f242a99e-082f-4f02-a5c5-a9830efe19c5\",\"GD_SEPAY_5c44b4be-751b-4e28-ae00-0e8b47eaad90\",\"GD_SEPAY_981b9925-f579-4630-b895-21f02d6535a7\"]",
-    "_lastSavedAtMs": 1793199229492
-  },
-  "students": [
-    {
-      "id": "ST_REAL_001",
-      "studentCode": "HS001",
-      "fullName": "Quốc Việt",
-      "className": "12B 2K9",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "2026-10-28 21:00",
-      "note": "",
-      "manualStatusUpdatedAt": "2026-10-28 21:00"
-    },
-    {
-      "id": "ST_REAL_002",
-      "studentCode": "HS002",
-      "fullName": "Đăng Quang",
-      "className": "12B 2K9",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "2026-10-28 21:00",
-      "note": "",
-      "manualStatusUpdatedAt": "2026-10-28 21:00"
-    },
-    {
-      "id": "ST_REAL_003",
-      "studentCode": "HS003",
-      "fullName": "Rum",
-      "className": "12B 2K9",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "2026-10-28 21:00",
-      "note": "",
-      "manualStatusUpdatedAt": "2026-10-28 21:00"
-    },
-    {
-      "id": "ST_REAL_004",
-      "studentCode": "HS004",
-      "fullName": "Châu Hiểu Nhiên",
-      "className": "12B 2K9",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "2026-10-28 21:00",
-      "note": "",
-      "manualStatusUpdatedAt": "2026-10-28 21:00"
-    },
-    {
-      "id": "ST_REAL_005",
-      "studentCode": "HS005",
-      "fullName": "Ngọc Uyên",
-      "className": "12B 2K9",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "2026-10-28 21:00",
-      "note": "",
-      "manualStatusUpdatedAt": "2026-10-28 21:00"
-    },
-    {
-      "id": "ST_REAL_006",
-      "studentCode": "HS006",
-      "fullName": "Đặng Hân",
-      "className": "12B 2K9",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "2026-10-28 21:00",
-      "note": "",
-      "manualStatusUpdatedAt": "2026-10-28 21:00"
-    },
-    {
-      "id": "ST_REAL_007",
-      "studentCode": "HS007",
-      "fullName": "Tuệ Nhi",
-      "className": "12B 2K9",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "2026-10-28 21:02",
-      "note": "Đã nhận CK: +600.000 ₫ (2026-10-28 13:36:14)",
-      "manualStatusUpdatedAt": "2026-10-28 21:02"
-    },
-    {
-      "id": "ST_REAL_008",
-      "studentCode": "HS008",
-      "fullName": "Nhật Phi",
-      "className": "12B 2K9",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "2026-10-28 21:00",
-      "note": "",
-      "manualStatusUpdatedAt": "2026-10-28 21:00"
-    },
-    {
-      "id": "ST_REAL_009",
-      "studentCode": "HS009",
-      "fullName": "Bảo Thy",
-      "className": "12B 2K9",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "2026-10-28 21:00",
-      "note": "",
-      "manualStatusUpdatedAt": "2026-10-28 21:00"
-    },
-    {
-      "id": "ST_REAL_010",
-      "studentCode": "HS010",
-      "fullName": "Khánh Vy",
-      "className": "12B 2K9",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "2026-10-28 21:00",
-      "note": "Đã chuyển khoản",
-      "manualStatusUpdatedAt": "2026-10-28 21:00"
-    },
-    {
-      "id": "ST_REAL_011",
-      "studentCode": "HS011",
-      "fullName": "Hoàng Như",
-      "className": "12A 2K9",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "2026-10-26 11:09",
-      "note": "",
-      "manualStatusUpdatedAt": "2026-10-26 11:09"
-    },
-    {
-      "id": "ST_REAL_012",
-      "studentCode": "HS012",
-      "fullName": "Gia Khánh",
-      "className": "12A 2K9",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "2026-10-26 11:09",
-      "note": "",
-      "manualStatusUpdatedAt": "2026-10-26 11:09"
-    },
-    {
-      "id": "ST_REAL_013",
-      "studentCode": "HS013",
-      "fullName": "Tùng",
-      "className": "12A 2K9",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "2026-10-26 11:09",
-      "note": "",
-      "manualStatusUpdatedAt": "2026-10-26 11:09"
-    },
-    {
-      "id": "ST_REAL_014",
-      "studentCode": "HS014",
-      "fullName": "Bảo An",
-      "className": "12A 2K9",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "2026-10-26 11:09",
-      "note": "",
-      "manualStatusUpdatedAt": "2026-10-26 11:09"
-    },
-    {
-      "id": "ST_REAL_015",
-      "studentCode": "HS015",
-      "fullName": "Thủy Tiên",
-      "className": "12A 2K9",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "2026-10-26 11:09",
-      "note": "",
-      "manualStatusUpdatedAt": "2026-10-26 11:09"
-    },
-    {
-      "id": "ST_REAL_016",
-      "studentCode": "HS016",
-      "fullName": "Lâm Anh",
-      "className": "12A 2K9",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "2026-10-26 11:09",
-      "note": "",
-      "manualStatusUpdatedAt": "2026-10-26 11:09"
-    },
-    {
-      "id": "ST_REAL_017",
-      "studentCode": "HS017",
-      "fullName": "Bảo Nghi",
-      "className": "11B 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã nhận CK: +600.000 ₫ (2026-10-25 20:40:14)"
-    },
-    {
-      "id": "ST_REAL_018",
-      "studentCode": "HS018",
-      "fullName": "Linh Đan",
-      "className": "11B 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_019",
-      "studentCode": "HS019",
-      "fullName": "Nhân",
-      "className": "11B 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_020",
-      "studentCode": "HS020",
-      "fullName": "Nhật Lâm",
-      "className": "11B 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_021",
-      "studentCode": "HS021",
-      "fullName": "Hoàng Ngân",
-      "className": "11B 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_022",
-      "studentCode": "HS022",
-      "fullName": "Trúc Phương",
-      "className": "11B 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_023",
-      "studentCode": "HS023",
-      "fullName": "Bảo Trân",
-      "className": "11B 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": ""
-    },
-    {
-      "id": "ST_REAL_024",
-      "studentCode": "HS024",
-      "fullName": "Gia Huy",
-      "className": "11B 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_025",
-      "studentCode": "HS025",
-      "fullName": "Anh Thi",
-      "className": "11B 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_026",
-      "studentCode": "HS026",
-      "fullName": "Hà My",
-      "className": "11B 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_027",
-      "studentCode": "HS027",
-      "fullName": "Khánh Ngân",
-      "className": "11B 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_028",
-      "studentCode": "HS028",
-      "fullName": "Gia Minh",
-      "className": "11B 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_029",
-      "studentCode": "HS029",
-      "fullName": "Trần Hạnh",
-      "className": "11B 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_030",
-      "studentCode": "HS030",
-      "fullName": "Tường Vy",
-      "className": "11B 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": ""
-    },
-    {
-      "id": "ST_REAL_031",
-      "studentCode": "HS031",
-      "fullName": "Ngọc Hân",
-      "className": "11B 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_032",
-      "studentCode": "HS032",
-      "fullName": "Đức Thắng",
-      "className": "11B 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": ""
-    },
-    {
-      "id": "ST_REAL_033",
-      "studentCode": "HS033",
-      "fullName": "Phương Ngọc",
-      "className": "11B 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": ""
-    },
-    {
-      "id": "ST_REAL_034",
-      "studentCode": "HS034",
-      "fullName": "Vĩnh Khang",
-      "className": "11B 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_035",
-      "studentCode": "HS035",
-      "fullName": "Khánh Vy",
-      "className": "11B 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_036",
-      "studentCode": "HS036",
-      "fullName": "Khánh Quỳnh",
-      "className": "11B 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_037",
-      "studentCode": "HS037",
-      "fullName": "Phương Thảo",
-      "className": "11B 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": ""
-    },
-    {
-      "id": "ST_REAL_038",
-      "studentCode": "HS038",
-      "fullName": "Gia Phát",
-      "className": "11A 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã chuyển khoản học phí"
-    },
-    {
-      "id": "ST_REAL_039",
-      "studentCode": "HS039",
-      "fullName": "Mai Khanh",
-      "className": "11A 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": ""
-    },
-    {
-      "id": "ST_REAL_040",
-      "studentCode": "HS040",
-      "fullName": "Ngọc Nhi",
-      "className": "11A 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_041",
-      "studentCode": "HS041",
-      "fullName": "Như Quỳnh",
-      "className": "11A 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_042",
-      "studentCode": "HS042",
-      "fullName": "Hồng Nhung",
-      "className": "11A 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_043",
-      "studentCode": "HS043",
-      "fullName": "Quỳnh Như",
-      "className": "11A 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_044",
-      "studentCode": "HS044",
-      "fullName": "Quang Tiến",
-      "className": "11A 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "2026-10-28 21:07",
-      "note": "Đã thanh toán",
-      "manualStatusUpdatedAt": "2026-10-28 21:07"
-    },
-    {
-      "id": "ST_REAL_045",
-      "studentCode": "HS045",
-      "fullName": "Thái Sơn",
-      "className": "11A 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": ""
-    },
-    {
-      "id": "ST_REAL_046",
-      "studentCode": "HS046",
-      "fullName": "Trường Sơn",
-      "className": "11A 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_047",
-      "studentCode": "HS047",
-      "fullName": "Nguyễn Thi",
-      "className": "11A 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": ""
-    },
-    {
-      "id": "ST_REAL_048",
-      "studentCode": "HS048",
-      "fullName": "Khánh Ngọc",
-      "className": "11A 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": ""
-    },
-    {
-      "id": "ST_REAL_049",
-      "studentCode": "HS049",
-      "fullName": "Quỳnh Nghi",
-      "className": "11A 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_050",
-      "studentCode": "HS050",
-      "fullName": "Ngọc Nhi (LQĐ)",
-      "className": "11A 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_051",
-      "studentCode": "HS051",
-      "fullName": "Quỳnh Anh",
-      "className": "11A 2K10",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": ""
-    },
-    {
-      "id": "ST_REAL_052",
-      "studentCode": "HS052",
-      "fullName": "Hoài Giang",
-      "className": "10A 2K11",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_053",
-      "studentCode": "HS053",
-      "fullName": "Nhật Duy",
-      "className": "10A 2K11",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_054",
-      "studentCode": "HS054",
-      "fullName": "Trương Nhi",
-      "className": "10A 2K11",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_055",
-      "studentCode": "HS055",
-      "fullName": "Hồ Kiên",
-      "className": "10A 2K11",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Sun Oct 25 2026 20:51:00 GMT+0700 (Indochina Time)",
-      "note": "Đã chuyển khoản"
-    },
-    {
-      "id": "ST_REAL_056",
-      "studentCode": "HS056",
-      "fullName": "Quốc Khánh",
-      "className": "10A 2K11",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_057",
-      "studentCode": "HS057",
-      "fullName": "Khánh Ny",
-      "className": "10A 2K11",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": ""
-    },
-    {
-      "id": "ST_REAL_058",
-      "studentCode": "HS058",
-      "fullName": "Hà Giang",
-      "className": "10A 2K11",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_059",
-      "studentCode": "HS059",
-      "fullName": "Huỳnh Huyền",
-      "className": "10A 2K11",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": ""
-    },
-    {
-      "id": "ST_REAL_060",
-      "studentCode": "HS060",
-      "fullName": "Nhã Uyên",
-      "className": "10A 2K11",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_061",
-      "studentCode": "HS061",
-      "fullName": "Khánh Phương",
-      "className": "10A 2K11",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_062",
-      "studentCode": "HS062",
-      "fullName": "Phạm Đ Khoa",
-      "className": "10B 2K11",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Sun Oct 25 2026 20:53:00 GMT+0700 (Indochina Time)",
-      "note": "Đã chuyển khoản"
-    },
-    {
-      "id": "ST_REAL_063",
-      "studentCode": "HS063",
-      "fullName": "Nguyễn Đ Khoa",
-      "className": "10B 2K11",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_064",
-      "studentCode": "HS064",
-      "fullName": "Ngọc Bảo",
-      "className": "10B 2K11",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_065",
-      "studentCode": "HS065",
-      "fullName": "Hữu Thời",
-      "className": "10B 2K11",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_066",
-      "studentCode": "HS066",
-      "fullName": "Bảo Trân",
-      "className": "10B 2K11",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_067",
-      "studentCode": "HS067",
-      "fullName": "Thanh Nhàn",
-      "className": "10B 2K11",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_068",
-      "studentCode": "HS068",
-      "fullName": "Phước An",
-      "className": "10B 2K11",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "Sun Oct 25 2026 20:53:00 GMT+0700 (Indochina Time)",
-      "note": ""
-    },
-    {
-      "id": "ST_REAL_069",
-      "studentCode": "HS069",
-      "fullName": "Khánh An",
-      "className": "10B 2K11",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_070",
-      "studentCode": "HS070",
-      "fullName": "Diệu Linh",
-      "className": "10B 2K11",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã chuyển khoản học phí"
-    },
-    {
-      "id": "ST_REAL_071",
-      "studentCode": "HS071",
-      "fullName": "Thành Nam",
-      "className": "10B 2K11",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_072",
-      "studentCode": "HS072",
-      "fullName": "Minh Nguyệt",
-      "className": "10B 2K11",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_073",
-      "studentCode": "HS073",
-      "fullName": "Thanh Nhi",
-      "className": "10B 2K11",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_074",
-      "studentCode": "HS074",
-      "fullName": "Bảo Trân Sinh",
-      "className": "10B 2K11",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Sun Oct 25 2026 20:53:00 GMT+0700 (Indochina Time)",
-      "note": "Đã chuyển khoản"
-    },
-    {
-      "id": "ST_REAL_075",
-      "studentCode": "HS075",
-      "fullName": "Thảo Vy",
-      "className": "10B 2K11",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã chuyển khoản học phí"
-    },
-    {
-      "id": "ST_REAL_076",
-      "studentCode": "HS076",
-      "fullName": "Ánh Linh",
-      "className": "10C 2K11",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_077",
-      "studentCode": "HS077",
-      "fullName": "Ánh Ngọc",
-      "className": "10C 2K11",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_078",
-      "studentCode": "HS078",
-      "fullName": "Minh Bảo",
-      "className": "10C 2K11",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": ""
-    },
-    {
-      "id": "ST_REAL_079",
-      "studentCode": "HS079",
-      "fullName": "Phan Quý",
-      "className": "10C 2K11",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Sun Oct 25 2026 20:59:00 GMT+0700 (Indochina Time)",
-      "note": "Đã chuyển khoản"
-    },
-    {
-      "id": "ST_REAL_080",
-      "studentCode": "HS080",
-      "fullName": "Thịnh",
-      "className": "9 2K12",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "Sun Oct 25 2026 21:06:00 GMT+0700 (Indochina Time)",
-      "note": ""
-    },
-    {
-      "id": "ST_REAL_081",
-      "studentCode": "HS081",
-      "fullName": "Thanh",
-      "className": "9 2K12",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "2026-10-27 12:04",
-      "note": "Đã nhận CK: +600.000 ₫ (2026-10-27 12:04:01)",
-      "manualStatusUpdatedAt": "2026-10-27 12:04"
-    },
-    {
-      "id": "ST_REAL_083",
-      "studentCode": "HS083",
-      "fullName": "Phú",
-      "className": "8A 2K13",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Sun Oct 25 2026 20:25:00 GMT+0700 (Indochina Time)",
-      "note": "Đã chuyển khoản"
-    },
-    {
-      "id": "ST_REAL_084",
-      "studentCode": "HS084",
-      "fullName": "Phú Quý",
-      "className": "7 2K14",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_085",
-      "studentCode": "HS085",
-      "fullName": "Quỳnh Như",
-      "className": "7 2K14",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Fri Oct 23 2026 01:20:00 GMT+0700 (Indochina Time)",
-      "note": "Đã thanh toán"
-    },
-    {
-      "id": "ST_REAL_087",
-      "studentCode": "HS087",
-      "fullName": "Khang",
-      "className": "7 2K14",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "Mon Oct 26 2026 00:21:00 GMT+0700 (Indochina Time)",
-      "note": ""
-    },
-    {
-      "id": "ST_1792772564014",
-      "studentCode": "HS131",
-      "fullName": "Đô",
-      "className": "12D",
-      "parentName": "PH em Đô",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 5000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "2026-10-26 01:21",
-      "note": "Chuyển từ Lớp 12 nháp"
-    },
-    {
-      "id": "ST_1792772572149",
-      "studentCode": "HS132",
-      "fullName": "thuần",
-      "className": "12 nháp",
-      "parentName": "PH em thuần",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 5000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "Mon Oct 26 2026 00:49:17 GMT+0700 (Giờ Đông Dương)",
-      "note": ""
-    },
-    {
-      "id": "ST_1792830254167",
-      "studentCode": "HS133",
-      "fullName": "Nguyệt",
-      "className": "12 nháp",
-      "parentName": "PH em Nguyệt",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 10000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "Mon Oct 26 2026 00:49:16 GMT+0700 (Giờ Đông Dương)",
-      "note": ""
-    },
-    {
-      "id": "ST_1792830646018",
-      "studentCode": "HS134",
-      "fullName": "Minh",
-      "className": "12 nháp",
-      "parentName": "PH em Minh",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 5000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "Sat Oct 24 2026 22:50:00 GMT+0700 (Indochina Time)",
-      "note": ""
-    },
-    {
-      "id": "ST_1792854291574",
-      "studentCode": "HS135",
-      "fullName": "Tuấn",
-      "className": "12 nháp",
-      "parentName": "PH em Tuấn",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 5000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "Sat Oct 24 2026 23:00:00 GMT+0700 (Indochina Time)",
-      "note": ""
-    },
-    {
-      "id": "ST_1792934734152",
-      "studentCode": "HS136",
-      "fullName": "Kiệt",
-      "className": "8A 2K13",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Đã hoàn thành",
-      "receiptUrl": "",
-      "updatedAt": "Sun Oct 25 2026 20:25:00 GMT+0700 (Indochina Time)",
-      "note": "Đã chuyển khoản"
-    },
-    {
-      "id": "ST_1792934887374",
-      "studentCode": "HS137",
-      "fullName": "Bảo Ngân",
-      "className": "8A 2K13",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 600000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "Sun Oct 25 2026 20:29:00 GMT+0700 (Indochina Time)",
-      "note": ""
-    },
-    {
-      "id": "ST_1792938304725",
-      "studentCode": "HS138",
-      "fullName": "Chi",
-      "className": "8B 2K13",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 0,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "Sun Oct 25 2026 21:25:00 GMT+0700 (Indochina Time)",
-      "note": ""
-    },
-    {
-      "id": "ST_1792948831121",
-      "studentCode": "HS139",
-      "fullName": "Mai Chi",
-      "className": "7 Onl",
-      "parentName": "",
-      "parentPhone": "",
-      "period": "Tháng 9-10/2026",
-      "tuitionFee": 2100000,
-      "status": "Chưa đóng",
-      "receiptUrl": "",
-      "updatedAt": "Mon Oct 26 2026 00:21:00 GMT+0700 (Indochina Time)",
-      "note": ""
-    }
-  ],
-  "transactions": [
-    {
-      "id": "GD_1793178076565",
-      "date": "2026-10-28",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 600000,
-      "description": "Thu học phí Tháng 9-10/2026 - HS044 Quang Tiến",
-      "studentCode": "HS044",
-      "method": "Chuyển khoản",
-      "receiptUrl": "",
-      "createdBy": "Quản lý"
-    },
-    {
-      "id": "GD_1793177602573",
-      "date": "2026-10-28",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 600000,
-      "description": "Thu học phí Tháng 10/2026 - HS010 Khánh Vy",
-      "studentCode": "HS010",
-      "method": "Chuyển khoản",
-      "receiptUrl": "",
-      "createdBy": "Quản lý"
-    },
-    {
-      "id": "GD_1793177568634",
-      "date": "2026-10-28",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 600000,
-      "description": "Thu học phí Tháng 9-10/2026 - HS009 Bảo Thy",
-      "studentCode": "HS009",
-      "method": "Chuyển khoản",
-      "receiptUrl": "",
-      "createdBy": "Quản lý"
-    },
-    {
-      "id": "GD_1793177565793",
-      "date": "2026-10-28",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 600000,
-      "description": "Thu học phí Tháng 9-10/2026 - HS006 Đặng Hân",
-      "studentCode": "HS006",
-      "method": "Chuyển khoản",
-      "receiptUrl": "",
-      "createdBy": "Quản lý"
-    },
-    {
-      "id": "GD_1793177565146",
-      "date": "2026-10-28",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 600000,
-      "description": "Thu học phí Tháng 9-10/2026 - HS005 Ngọc Uyên",
-      "studentCode": "HS005",
-      "method": "Chuyển khoản",
-      "receiptUrl": "",
-      "createdBy": "Quản lý"
-    },
-    {
-      "id": "GD_1793177562852",
-      "date": "2026-10-28",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 600000,
-      "description": "Thu học phí Tháng 9-10/2026 - HS003 Rum",
-      "studentCode": "HS003",
-      "method": "Chuyển khoản",
-      "receiptUrl": "",
-      "createdBy": "Quản lý"
-    },
-    {
-      "id": "GD_1793177555806",
-      "date": "2026-10-28",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 600000,
-      "description": "Thu học phí Tháng 9-10/2026 - HS002 Đăng Quang",
-      "studentCode": "HS002",
-      "method": "Chuyển khoản",
-      "receiptUrl": "",
-      "createdBy": "Quản lý"
-    },
-    {
-      "id": "GD_981b9925-f579-4630-b895-21f02d6535a7",
-      "date": "2026-10-28",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 600000,
-      "description": "Tự động lưu CK vào STK: HS007 - Tuệ Nhi (Tháng 10-11/2026) | ND: MBVCB.16755047338.875895.tue nhi.CT tu 1016802656 LE THI THANH THUY toi 96247E8DEZ HO KINH DOANH TRU",
-      "studentCode": "HS007",
-      "method": "Chuyển khoản STK (Tự động)",
-      "receiptUrl": "",
-      "createdBy": "Tự động từ STK (SePay)"
-    },
-    {
-      "id": "GD_SEPAY_a9334a2a-07ec-4e55-a4b3-259e63cf1a6c",
-      "date": "2026-10-27",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 20000,
-      "description": "[STK Nháp 5801434567] Tự động lưu GD SePay (5801434567): HUYNH THANH CHI chuyen tien",
-      "studentCode": "",
-      "method": "Chuyển khoản STK Nháp",
-      "receiptUrl": "",
-      "createdBy": "Tự động từ STK (SePay)"
-    },
-    {
-      "id": "GD_SEPAY_2bc94cbd-7f6c-4212-8499-552cec0359a0",
-      "date": "2026-10-27",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 50000,
-      "description": "Tự động lưu CK SePay: HS061 - Khánh Phương (Tháng 9-10/2026) | ND: 153811640773 0975850637 NGUYEN HUYNH KHANH PHUONG chuyen tien qua MoMo",
-      "studentCode": "HS061",
-      "method": "Chuyển khoản STK (Tự động)",
-      "receiptUrl": "",
-      "createdBy": "Tự động từ STK (SePay)"
-    },
-    {
-      "id": "GD_SEPAY_b813a2a1-785c-41ef-957c-34116f0211e3",
-      "date": "2026-10-27",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 600000,
-      "description": "Tự động lưu CK SePay: HS016 - Lâm Anh (Tháng 9-10/2026) | ND: NGUYEN HUYNH LAM ANH chuyen tien",
-      "studentCode": "HS016",
-      "method": "Chuyển khoản STK (Tự động)",
-      "receiptUrl": "",
-      "createdBy": "Tự động từ STK (SePay)"
-    },
-    {
-      "id": "GD_SEPAY_2239bce8-0e79-42c1-beae-7091d66bfb3f",
-      "date": "2026-10-27",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 600000,
-      "description": "Tự động lưu GD SePay (8601774789): PHAN THI THUY TRINH CHUYEN KHOAN",
-      "studentCode": "HS069",
-      "method": "Chuyển khoản STK (Tự động)",
-      "receiptUrl": "",
-      "createdBy": "Tự động từ STK (SePay)"
-    },
-    {
-      "id": "GD_SEPAY_6c9436ae-0d8f-4e55-b0f5-4a9a6456d47d",
-      "date": "2026-10-27",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 600000,
-      "description": "Tự động lưu CK SePay: HS081 - Thanh (Tháng 9-10/2026) | ND: Thanh Van chuyen khoan nhanh qua Zalo",
-      "studentCode": "HS081",
-      "method": "Chuyển khoản STK (Tự động)",
-      "receiptUrl": "",
-      "createdBy": "Tự động từ STK (SePay)"
-    },
-    {
-      "id": "GD_SEPAY_63c5b2ac-4ab9-4c85-be22-90f1ef8c4a91",
-      "date": "2026-10-26",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 600000,
-      "description": "Tự động lưu GD SePay (8601774789): Thanhvan Tran chuyen khoan nhanh qua Zalo",
-      "studentCode": "",
-      "method": "Chuyển khoản STK (Tự động)",
-      "receiptUrl": "",
-      "createdBy": "Tự động từ STK (SePay)"
-    },
-    {
-      "id": "GD_SEPAY_c71e29bb-aba2-4ecc-a4a0-a73ae1129a09",
-      "date": "2026-10-26",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 950000,
-      "description": "Tự động lưu CK SePay: HS010 - Khánh Vy (Tháng 9-10/2026) | ND: Khanh Vy chuyen khoan nhanh qua Zalo",
-      "studentCode": "HS010",
-      "method": "Chuyển khoản STK (Tự động)",
-      "receiptUrl": "",
-      "createdBy": "Tự động từ STK (SePay)"
-    },
-    {
-      "id": "GD_1792936777067",
-      "date": "2026-10-25",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 600000,
-      "description": "Thu học phí HS079 - Phan Quý (Lớp 10C 2K11 - Tháng 9-10/2026)",
-      "studentCode": "HS079",
-      "method": "Chuyển khoản",
-      "receiptUrl": "",
-      "createdBy": "Quản lý"
-    },
-    {
-      "id": "GD_1792936402245",
-      "date": "2026-10-25",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 600000,
-      "description": "Thu học phí HS074 - Bảo Trân Sinh (Lớp 10B 2K11 - Tháng 9-10/2026)",
-      "studentCode": "HS074",
-      "method": "Chuyển khoản",
-      "receiptUrl": "",
-      "createdBy": "Quản lý"
-    },
-    {
-      "id": "GD_1792936393856",
-      "date": "2026-10-25",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 600000,
-      "description": "Thu học phí HS062 - Phạm Đ Khoa (Lớp 10B 2K11 - Tháng 9-10/2026)",
-      "studentCode": "HS062",
-      "method": "Chuyển khoản",
-      "receiptUrl": "",
-      "createdBy": "Quản lý"
-    },
-    {
-      "id": "GD_1792936290375",
-      "date": "2026-10-25",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 600000,
-      "description": "Thu học phí HS055 - Hồ Kiên (Lớp 10A 2K11 - Tháng 9-10/2026)",
-      "studentCode": "HS055",
-      "method": "Chuyển khoản",
-      "receiptUrl": "",
-      "createdBy": "Quản lý"
-    },
-    {
-      "id": "GD_5c44b4be-751b-4e28-ae00-0e8b47eaad90",
-      "date": "2026-10-25",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 600000,
-      "description": "Tự động lưu CK SePay: HS017 - Bảo Nghi (Tháng 9-10/2026) | ND: MBVCB.16716754463.798969.TRAN THI BICH HANH chuyen tien.CT tu 0051000503735 TRAN THI BICH HANH toi 9",
-      "studentCode": "HS017",
-      "method": "Chuyển khoản STK (Tự động)",
-      "receiptUrl": "",
-      "createdBy": "Tự động từ STK (SePay)"
-    },
-    {
-      "id": "GD_1792934741181",
-      "date": "2026-10-25",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 600000,
-      "description": "Thu học phí HS136 - Kiệt (Lớp 8A 2K13 - Tháng 9-10/2026)",
-      "studentCode": "HS136",
-      "method": "Chuyển khoản",
-      "receiptUrl": "",
-      "createdBy": "Quản lý"
-    },
-    {
-      "id": "GD_1792934740649",
-      "date": "2026-10-25",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 600000,
-      "description": "Thu học phí HS083 - Phú (Lớp 8A 2K13 - Tháng 9-10/2026)",
-      "studentCode": "HS083",
-      "method": "Chuyển khoản",
-      "receiptUrl": "",
-      "createdBy": "Quản lý"
-    },
-    {
-      "id": "GD_f242a99e-082f-4f02-a5c5-a9830efe19c5",
-      "date": "2026-10-25",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 3000,
-      "description": "[STK Nháp 5801434567] Tự động lưu GD SePay (5801434567): HUYNH THANH CHI chuyen tien",
-      "studentCode": "",
-      "method": "Chuyển khoản STK Nháp",
-      "receiptUrl": "",
-      "createdBy": "Tự động từ STK (SePay)"
-    },
-    {
-      "id": "GD_SEPAY_2b73f513-c00b-45d8-980c-a02d496578d0",
-      "date": "2026-10-25",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 20000,
-      "description": "[STK Nháp 5801434567] Tự động lưu GD SePay (5801434567): hoc phi",
-      "studentCode": "",
-      "method": "Chuyển khoản STK Nháp",
-      "receiptUrl": "",
-      "createdBy": "Tự động từ STK (SePay)"
-    },
-    {
-      "id": "GD_99531315-1ccc-410f-a4a9-4c0b9e6d7b59",
-      "date": "2026-10-25",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 7000,
-      "description": "[STK Nháp 5801434567] Tự động lưu GD SePay (5801434567): HUYNH THANH CHI chuyen tien",
-      "studentCode": "",
-      "method": "Chuyển khoản STK Nháp",
-      "receiptUrl": "",
-      "createdBy": "Tự động từ STK (SePay)"
-    },
-    {
-      "id": "GD_a03e0891-9f99-4a6b-a9c0-e413a77182fb",
-      "date": "2026-10-25",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 11000,
-      "description": "[STK Nháp 5801434567] Tự động lưu GD SePay (5801434567): HOC PHI",
-      "studentCode": "",
-      "method": "Chuyển khoản STK Nháp",
-      "receiptUrl": "",
-      "createdBy": "Tự động từ STK (SePay)"
-    },
-    {
-      "id": "GD_SEPAY_dea21157-86bb-4d4b-800b-7575d95eca20",
-      "date": "2026-10-25",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 3000,
-      "description": "[STK Nháp 5801434567] Tự động lưu GD SePay (5801434567): HOC PHI",
-      "studentCode": "",
-      "method": "Chuyển khoản STK Nháp",
-      "receiptUrl": "",
-      "createdBy": "Tự động từ STK (SePay)"
-    },
-    {
-      "id": "GD_e8a5f2cc-04f4-4b1a-84c1-9725bb24a554",
-      "date": "2026-10-25",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 2000,
-      "description": "[STK Nháp 5801434567] Tự động lưu GD SePay (5801434567): HOC PHI",
-      "studentCode": "",
-      "method": "Chuyển khoản STK Nháp",
-      "receiptUrl": "",
-      "createdBy": "Tự động từ STK (SePay)"
-    },
-    {
-      "id": "GD_SEPAY_8e809d08-f9c3-4dff-8046-8a799096d934",
-      "date": "2026-10-25",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 5000,
-      "description": "[STK Nháp 5801434567] Tự động lưu GD SePay (5801434567): HOC PHI",
-      "studentCode": "",
-      "method": "Chuyển khoản STK Nháp",
-      "receiptUrl": "",
-      "createdBy": "Tự động từ STK (SePay)"
-    },
-    {
-      "id": "GD_SEPAY_711bdb9b-b7b0-4fd7-8c87-b4bba7e9fa79",
-      "date": "2026-10-25",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 5000,
-      "description": "[STK Nháp 5801434567] Tự động lưu GD SePay (5801434567): HOC PHI",
-      "studentCode": "",
-      "method": "Chuyển khoản STK Nháp",
-      "receiptUrl": "",
-      "createdBy": "Tự động từ STK (SePay)"
-    },
-    {
-      "id": "GD_SEPAY_4f472a3e-5c21-4b9e-a431-1c0c5c9f286b",
-      "date": "2026-10-24",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 5000,
-      "description": "[STK Nháp 5801434567] Tự động lưu CK SePay: HS132 - thuần (Tháng 9-10/2026) | ND: HP HS132 THUAN",
-      "studentCode": "HS132",
-      "method": "Chuyển khoản STK Nháp",
-      "receiptUrl": "",
-      "createdBy": "Tự động từ STK (SePay)"
-    },
-    {
-      "id": "GD_SEPAY_62b4853d-d098-459c-8e29-eac50d513881",
-      "date": "2026-10-24",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 10000,
-      "description": "[STK Nháp 5801434567] Tự động lưu CK SePay: HS133 - Nguyệt (Tháng 9-10/2026) | ND: HP HS133 NGUYET",
-      "studentCode": "HS133",
-      "method": "Chuyển khoản STK Nháp",
-      "receiptUrl": "",
-      "createdBy": "Tự động từ STK (SePay)"
-    },
-    {
-      "id": "GD_SEPAY_1c8deae5-e25e-4f6c-8d15-fd4fa31741cf",
-      "date": "2026-10-24",
-      "type": "Thu",
-      "category": "Thu học phí",
-      "amount": 5000,
-      "description": "[STK Nháp 5801434567] Tự động lưu CK SePay: HS131 - Đô (Tháng 9-10/2026) | ND: HP HS131 DO",
-      "studentCode": "HS131",
-      "method": "Chuyển khoản STK Nháp",
-      "receiptUrl": "",
-      "createdBy": "Tự động từ STK (SePay)"
-    }
-  ],
-  "paymentRequests": []
-};
+    settings: {
+      centerName: 'LỚP TOÁN ANH CHÍ',
+      bankBin: 'BIDV',
+      bankAccountNo: '8601774789',
+      bankAccountName: 'HKD TRUNG TAM HUYNH THANH CHI',
+      defaultPeriod: '',
+      teacherPhone: '',
+      customQrUrl: '',
+      sepayBalance: '0',
+      autoApproveBankTransfer: 'false',
+      classSchedulesJson: '{}',
+      classHistoryJson: '[]',
+      studentMetaJson: '{}'
+    },
+    students: [],
+    transactions: [],
+    paymentRequests: []
+  };
 }
 
 // Dữ liệu mẫu được viết quanh tháng 10/2026: dời theo số tuần chẵn để lịch, điểm danh và hạn đợt luôn sát hôm nay
@@ -3355,9 +1619,153 @@ let uploadedReceiptBase64 = '';
 let financeBarChartInstance = null;
 let tuitionPieChartInstance = null;
 
+// Phiên Quản lý thật là token do máy chủ (Apps Script) cấp sau khi kiểm tra mật khẩu; trình duyệt không biết mật khẩu đúng
+function readAdminToken() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEYS.ADMIN_AUTH) || 'null');
+    return (saved && saved.token) || '';
+  } catch (e) {
+    return '';
+  }
+}
+
+function saveAdminSession(token) {
+  sessionStorage.setItem(STORAGE_KEYS.ADMIN_AUTH, JSON.stringify({ token }));
+}
+
 function isAdminAuthenticated() {
-  const authKey = isSandboxDraftMode ? STORAGE_KEYS.SANDBOX_AUTH : STORAGE_KEYS.ADMIN_AUTH;
-  return sessionStorage.getItem(authKey) === 'true';
+  if (isSandboxDraftMode) return sessionStorage.getItem(STORAGE_KEYS.SANDBOX_AUTH) === 'true';
+  return Boolean(readAdminToken());
+}
+
+// Gọi chức năng cần đăng nhập. Phiên hết hạn thì quay về ô mật khẩu; dữ liệu chưa đẩy vẫn còn trong trình duyệt
+async function postAdmin(payload) {
+  const json = await postToGas(getGasUrl(), { ...payload, token: readAdminToken() });
+  if (json && json.code === 'UNAUTHORIZED') {
+    if (readAdminToken()) {
+      sessionStorage.removeItem(STORAGE_KEYS.ADMIN_AUTH);
+      _adminDataReady = false;
+      showToast('Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại, dữ liệu trên máy vẫn được giữ.', 'warning');
+      checkAdminAuthStatus();
+    }
+    throw new Error(json.message);
+  }
+  return json;
+}
+
+// Chỉ được đẩy dữ liệu lên Sheet sau khi đã so sánh với bản trên Sheet, tránh máy trống hoặc máy cũ ghi đè
+let _adminDataReady = false;
+let _preparingAdminData = null;
+
+function isLocalStateEmpty() {
+  return !(appState.students || []).length && !(appState.transactions || []).length && !(appState.paymentRequests || []).length;
+}
+
+function applySheetDataToWeb(data) {
+  appState = repairCorruptedStatusAndPeriodV58(
+    purgeDraftDataFromState({
+      students: data.students || [],
+      transactions: data.transactions || [],
+      paymentRequests: data.paymentRequests || [],
+      settings: { ...getInitialAppState().settings, ...(data.settings || {}) }
+    })
+  );
+  delete appState._repairedV63;
+  syncAllTransactionsBatchWithClassbook(appState);
+  selectedClassbookClass = Object.keys(getClassSchedulesMap())[0] || '';
+  actionUndoStack = [];
+  actionRedoStack = [];
+  seedCurrentBankTxAsNotified(appState);
+  isSilentServerSync = true;
+  try {
+    saveStateToLocal();
+  } finally {
+    isSilentServerSync = false;
+  }
+  saveUndoRedoHistoryToLocal();
+  try {
+    localStorage.removeItem(STORAGE_KEYS.DIRTY_SYNC);
+  } catch (e) {}
+  populateSettingsForm();
+}
+
+async function fetchSheetData(forceSepay = false) {
+  const json = await postAdmin({ action: 'getAll', forceSepay });
+  if (!json || !json.success || !json.data || !Array.isArray(json.data.students)) {
+    throw new Error((json && json.message) || 'Không đọc được dữ liệu từ Google Sheet');
+  }
+  return json.data;
+}
+
+function prepareAdminData() {
+  if (_adminDataReady || isSandboxDraftMode || !isAdminAuthenticated()) return Promise.resolve();
+  if (_preparingAdminData) return _preparingAdminData;
+  _preparingAdminData = (async () => {
+    const data = await fetchSheetData();
+    const localMs = Number(appState.settings?._lastSavedAtMs || 0);
+    const sheetMs = Number(data.settings?._lastSavedAtMs || 0);
+    if (isLocalStateEmpty()) {
+      applySheetDataToWeb(data);
+      showToast(`Đã tải ${appState.students.length} học sinh từ Google Sheet.`, 'success');
+    } else if (data.students.length > 0 && sheetMs > localMs + 60000) {
+      const when = ms => (ms ? new Date(ms).toLocaleString('vi-VN') : 'không rõ');
+      const useSheet = await appConfirm(
+        `Google Sheet có dữ liệu mới hơn máy này.\n\nTrên Sheet: ${data.students.length} học sinh, lưu lúc ${when(sheetMs)}.\nTrên máy này: ${appState.students.length} học sinh, lưu lúc ${when(localMs)}.\n\nTải bản trên Sheet sẽ thay toàn bộ dữ liệu của máy này. Nếu bấm Hủy, dữ liệu của máy này sẽ ghi đè lên Sheet ở lần đồng bộ tới.`,
+        { title: 'Chọn bản dữ liệu', okText: 'Tải bản trên Sheet', icon: 'cloud-download' }
+      );
+      if (useSheet) applySheetDataToWeb(data);
+    }
+    _adminDataReady = true;
+    refreshAllViews();
+  })().finally(() => {
+    _preparingAdminData = null;
+  });
+  return _preparingAdminData;
+}
+
+// Chạy sau khi đăng nhập hoặc khi tải lại trang lúc phiên còn hạn
+async function startAdminSession() {
+  try {
+    await prepareAdminData();
+    await pollSepayNewResults(false, true);
+  } catch (err) {
+    console.warn('Chưa tải được dữ liệu từ Google Sheet:', err);
+    if (isAdminAuthenticated()) showToast('Chưa tải được dữ liệu từ Google Sheet: ' + err.message, 'warning');
+  }
+}
+
+// ---------------------------------------------------------------- Cổng phụ huynh khi chưa đăng nhập
+// Máy phụ huynh không giữ danh sách học sinh: chỉ có kết quả của đúng lần tra cứu, do máy chủ trả về
+function isRemoteParentPortal() {
+  return !isSandboxDraftMode && !isAdminAuthenticated();
+}
+
+function parentStudents() {
+  return isRemoteParentPortal() ? parentPortal.students.concat(parentPortal.modalStudents) : appState.students || [];
+}
+
+function parentSettings() {
+  return isRemoteParentPortal() ? { ...getInitialAppState().settings, ...parentPortal.config } : appState.settings || {};
+}
+
+async function loadParentPortalConfig() {
+  if (parentPortal.config || !isRemoteParentPortal() || !getGasUrl()) return;
+  try {
+    const json = await postToGas(getGasUrl(), { action: 'publicConfig' });
+    if (json && json.success) {
+      parentPortal.config = json.config;
+      refreshOpenPaymentModalBankQr();
+    }
+  } catch (e) {
+    console.warn('Chưa tải được thông tin chuyển khoản:', e);
+  }
+}
+
+async function lookupStudentsOnServer(query) {
+  const json = await postToGas(getGasUrl(), { action: 'parentLookup', query });
+  if (!json || !json.success) throw new Error((json && json.message) || 'Không tra cứu được, vui lòng thử lại.');
+  parentPortal.config = json.config || parentPortal.config;
+  return json.students || [];
 }
 
 function handleOpenGoogleSheetLink(event) {
@@ -3519,28 +1927,10 @@ function enterSandboxDraftMode(silent = false) {
 }
 
 async function exitSandboxDraftMode() {
-  // Nếu đường link được mở trực tiếp từ ?mode=nhap (dành cho bạn bè), yêu cầu mật khẩu chủ hệ thống trước khi cho xem dữ liệu thật
+  // Dữ liệu thật nằm sau ô đăng nhập, mật khẩu do máy chủ kiểm tra
   if (isOpenedViaFriendSandboxUrl) {
-    const realStateCandidate = loadStateFromLocal();
-    const ownerPass = String(realStateCandidate?.settings?.adminPassword || '336699').trim();
-    const entered = await appPrompt(
-      'Khu vực Dữ Liệu Thật dành riêng cho Chủ hệ thống (LỚP TOÁN ANH CHÍ).\nNhập mật khẩu quản lý chính để chuyển về dữ liệu thật (Nếu bạn đang dùng thử, hãy bấm Hủy để tiếp tục ở Tab Nháp):',
-      '',
-      {
-        title: 'Xác Thực Chủ Hệ Thống',
-        icon: 'lock',
-        inputType: 'password',
-        placeholder: 'Nhập mật khẩu quản lý chính...',
-        confirmText: 'Mở Dữ Liệu Thật'
-      }
-    );
-    if (entered === null) return;
-    if (entered.trim() !== ownerPass) {
-      showToast('Mật khẩu Quản lý chính không đúng! Bạn vẫn đang ở Tab Nháp Dùng Thử.', 'warning');
-      return;
-    }
     isOpenedViaFriendSandboxUrl = false;
-    sessionStorage.setItem(STORAGE_KEYS.ADMIN_AUTH, 'true');
+    modeBeforeEnteringSandbox = 'admin';
   }
 
   isSandboxDraftMode = false;
@@ -3582,14 +1972,15 @@ async function exitSandboxDraftMode() {
     checkAdminAuthStatus();
   } else {
     refreshAllViews();
+    startAdminSession();
   }
+  startLiveBankPolling();
+  loadParentPortalConfig();
 
-  const gasUrl = getGasUrl();
-  if (gasUrl && isAutoSyncEnabled()) {
-    syncAllToGoogleSheet(false);
-  }
-
-  showToast('Đã quay về Dữ Liệu Thật của bạn (LỚP TOÁN ANH CHÍ)!', 'success');
+  showToast(
+    isAdminAuthenticated() ? 'Đã quay về dữ liệu thật (LỚP TOÁN ANH CHÍ)!' : 'Đã thoát bản dùng thử. Hãy đăng nhập để xem dữ liệu thật.',
+    'success'
+  );
 }
 
 function toggleSandboxDraftMode() {
@@ -3725,7 +2116,7 @@ function initStandaloneIosLifecycle() {
 
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && window.location?.protocol?.startsWith('http')) {
     navigator.serviceWorker
-      .register('./sw.js?v=20261230_v84', { updateViaCache: 'none' })
+      .register('./sw.js?v=20261230_v85', { updateViaCache: 'none' })
       .then(reg => {
         if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
       })
@@ -3802,7 +2193,6 @@ function bootstrapApp() {
 
   const savedView = restoreUiViewState();
   initAppUI();
-  checkPasswordResetUrlRequest();
 
   if (openDirectAdminApp || (savedView && savedView.mode === 'admin')) {
     switchAppMode('admin');
@@ -3816,21 +2206,9 @@ function bootstrapApp() {
   if (gasUrl) {
     if (typeof seedCurrentBankTxAsNotified === 'function') seedCurrentBankTxAsNotified(appState);
     startLiveBankPolling();
-    const hasDirtySync = (() => {
-      try {
-        return localStorage.getItem(STORAGE_KEYS.DIRTY_SYNC) === '1';
-      } catch (e) {
-        return false;
-      }
-    })();
-    // Luôn kéo & gộp giao dịch/yêu cầu Chờ duyệt mới từ Google Sheet TRƯỚC khi đẩy bản lưu local lên Sheet
-    pollSepayNewResults(false, true)
-      .catch(() => {})
-      .finally(() => {
-        if (hasDirtySync && isAutoSyncEnabled() && isAdminAuthenticated()) {
-          syncAllToGoogleSheet(false, { skipPrePull: true }).catch(() => {});
-        }
-      });
+    // Luôn so sánh với Google Sheet và gộp yêu cầu mới TRƯỚC khi đẩy bản lưu trên máy lên Sheet
+    if (isAdminAuthenticated()) startAdminSession();
+    else loadParentPortalConfig();
   }
 }
 
@@ -4192,11 +2570,16 @@ function loadStateFromLocal() {
       parsed = candidateLocal || candidateSession;
     }
 
+    // Bản web cũ chép sẵn dữ liệu học sinh thật vào mọi máy từng mở trang. Dấu thời gian còn nguyên nghĩa là
+    // máy này chưa từng sửa gì, nên bỏ bản chép đó; Quản lý đăng nhập sẽ tải lại từ Google Sheet.
+    if (Number(parsed?.settings?._lastSavedAtMs) === 1793199229492 && localStorage.getItem(STORAGE_KEYS.DIRTY_SYNC) !== '1') {
+      parsed = null;
+      sessionStorage.removeItem(STORAGE_KEYS.STATE);
+    }
+
     if (parsed && parsed.students && parsed.transactions && parsed.settings) {
       _bootedFromEmptyStorage = false;
-      if (!parsed.settings.adminPassword || parsed.settings.adminPassword === '123456') {
-        parsed.settings.adminPassword = '336699';
-      }
+      delete parsed.settings.adminPassword;
       let cleaned = parsed;
       try {
         cleaned = purgeDraftDataFromState(parsed);
@@ -4220,7 +2603,7 @@ function loadStateFromLocal() {
     }
   }
   _bootedFromEmptyStorage = true;
-  const initial = repairCorruptedStatusAndPeriodV58(getInitialDemoState());
+  const initial = repairCorruptedStatusAndPeriodV58(getInitialAppState());
   safeWriteLocalStorage(STORAGE_KEYS.STATE, JSON.stringify(initial));
   return initial;
 }
@@ -4697,263 +3080,132 @@ function toggleAdminLoginPasswordVisibility() {
   if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
 }
 
-function handleAdminLogin(e) {
-  if (e && typeof e.preventDefault === 'function') e.preventDefault();
-  const rawInput = document.getElementById('admin-password-input')?.value || '';
-  const inputPass = rawInput.trim();
-  const actualPass = isSandboxDraftMode
-    ? String(appState?.settings?.sandboxAdminPassword || 'DEMO-NHAP-2026').trim()
-    : String(appState?.settings?.adminPassword || '336699').trim();
+function describeServerError(json) {
+  if (json && json.code) return json.message;
+  return 'Apps Script chưa được cập nhật bản mới. Xem file HUONG_DAN_CAI_DAT.md.';
+}
 
-  if (inputPass === actualPass) {
-    const authKey = isSandboxDraftMode ? STORAGE_KEYS.SANDBOX_AUTH : STORAGE_KEYS.ADMIN_AUTH;
-    sessionStorage.setItem(authKey, 'true');
-    const inputEl = document.getElementById('admin-password-input');
+async function handleAdminLogin(e) {
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  const inputEl = document.getElementById('admin-password-input');
+  const inputPass = (inputEl?.value || '').trim();
+
+  if (isSandboxDraftMode) {
+    if (inputPass !== String(appState?.settings?.sandboxAdminPassword || 'DEMO-NHAP-2026').trim()) {
+      showToast('Mật khẩu quản trị không đúng!', 'error');
+      return;
+    }
+    sessionStorage.setItem(STORAGE_KEYS.SANDBOX_AUTH, 'true');
+    inputEl.value = '';
+    showToast('Đăng nhập Quản lý (Bản Nháp) thành công!', 'success');
+    checkAdminAuthStatus();
+    return;
+  }
+
+  const submitBtn = document.querySelector('#admin-login-box button[type="submit"]');
+  if (submitBtn) submitBtn.disabled = true;
+  try {
+    const json = await postToGas(getGasUrl(), { action: 'login', password: inputPass });
+    if (!json || !json.success) {
+      showToast(describeServerError(json), 'error');
+      return;
+    }
+    saveAdminSession(json.token);
+    _adminDataReady = false;
     if (inputEl) inputEl.value = '';
-    showToast(
-      isSandboxDraftMode ? 'Đăng nhập Quản lý (Bản Nháp) thành công!' : 'Đăng nhập Quản lý chính thành công!',
-      'success'
-    );
+    showToast('Đăng nhập Quản lý chính thành công!', 'success');
     checkAdminAuthStatus();
     saveUiViewState();
-  } else {
-    showToast('Mật khẩu quản trị không đúng!', 'error');
+    startAdminSession();
+  } catch (err) {
+    showToast('Không kết nối được máy chủ. Hãy kiểm tra mạng rồi thử lại.', 'error');
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
   }
 }
 
 function handleAdminLogout() {
-  const authKey = isSandboxDraftMode ? STORAGE_KEYS.SANDBOX_AUTH : STORAGE_KEYS.ADMIN_AUTH;
-  sessionStorage.removeItem(authKey);
+  if (isSandboxDraftMode) {
+    sessionStorage.removeItem(STORAGE_KEYS.SANDBOX_AUTH);
+  } else {
+    if (readAdminToken()) postToGas(getGasUrl(), { action: 'logout', token: readAdminToken() }).catch(() => {});
+    sessionStorage.removeItem(STORAGE_KEYS.ADMIN_AUTH);
+    _adminDataReady = false;
+    loadParentPortalConfig();
+  }
   showToast('Đã đăng xuất khỏi phiên Quản lý.', 'info');
   checkAdminAuthStatus();
   saveUiViewState();
 }
 
 // ============================================================================
-// KHÔI PHỤC MẬT KHẨU / GỬI LINK ĐẶT LẠI VỀ MAIL BADAOQN132@GMAIL.COM
+// ĐẶT LẠI MẬT KHẨU: MÃ OTP DO MÁY CHỦ TẠO VÀ CHỈ GỬI VỀ EMAIL CỦA CHỦ HỆ THỐNG
 // ============================================================================
-let _activeResetToken = '';
-let _activeResetOtp = '';
-
-function checkPasswordResetUrlRequest() {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const resetToken = params.get('reset_token') || params.get('token');
-    const otp = params.get('otp') || '';
-    if (resetToken) {
-      openResetPasswordModal(resetToken, otp);
-    }
-  } catch (e) {}
-}
-
 function openForgotPasswordModal() {
   const modal = document.getElementById('forgot-password-modal');
   if (!modal) return;
-  const sentBox = document.getElementById('forgot-pwd-sent-status');
-  const otpSec = document.getElementById('forgot-pwd-otp-section');
-  const sendBtn = document.getElementById('btn-send-reset-link');
-  const btnText = document.getElementById('btn-send-reset-link-text');
-  if (sentBox) sentBox.classList.add('hidden');
-  if (otpSec) otpSec.classList.add('hidden');
-  if (sendBtn) {
-    sendBtn.disabled = false;
-    sendBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+  if (isSandboxDraftMode) {
+    showToast('Bản dùng thử không cần đặt lại mật khẩu.', 'info');
+    return;
   }
-  if (btnText) btnText.textContent = 'Gửi link về mail badaoqn132@gmail.com';
+  document.getElementById('forgot-pwd-sent-status')?.classList.add('hidden');
+  document.getElementById('forgot-pwd-otp-section')?.classList.add('hidden');
+  setResetButtonState(false, 'Gửi mã về email');
   modal.classList.remove('hidden');
   if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
 }
 
 function closeForgotPasswordModal() {
-  const modal = document.getElementById('forgot-password-modal');
-  if (modal) modal.classList.add('hidden');
+  document.getElementById('forgot-password-modal')?.classList.add('hidden');
 }
 
-function openResetPasswordModal(token = '', otp = '') {
-  _activeResetToken = token || 'RST_DIRECT';
-  _activeResetOtp = otp || '';
-  const modal = document.getElementById('reset-password-modal');
-  if (!modal) return;
-  const newPassInput = document.getElementById('modal-new-password');
-  const confirmPassInput = document.getElementById('modal-confirm-password');
-  if (newPassInput) newPassInput.value = '';
-  if (confirmPassInput) confirmPassInput.value = '';
-  modal.classList.remove('hidden');
-  if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
-}
-
-function closeResetPasswordModal() {
-  const modal = document.getElementById('reset-password-modal');
-  if (modal) modal.classList.add('hidden');
+function setResetButtonState(busy, text) {
+  const btn = document.getElementById('btn-send-reset-link');
+  if (btn) {
+    btn.disabled = busy;
+    btn.classList.toggle('opacity-60', busy);
+    btn.classList.toggle('cursor-not-allowed', busy);
+  }
+  const label = document.getElementById('btn-send-reset-link-text');
+  if (label) label.textContent = text;
 }
 
 async function handleSendResetPasswordLink() {
-  const sendBtn = document.getElementById('btn-send-reset-link');
-  const btnText = document.getElementById('btn-send-reset-link-text');
-  const sentBox = document.getElementById('forgot-pwd-sent-status');
-  const otpSec = document.getElementById('forgot-pwd-otp-section');
-  const otpInput = document.getElementById('reset-otp-input');
-  const directBtn = document.getElementById('btn-direct-reset-here');
-
-  if (sendBtn) {
-    sendBtn.disabled = true;
-    sendBtn.classList.add('opacity-60', 'cursor-not-allowed');
-  }
-  if (btnText) btnText.textContent = 'Đang gửi link về badaoqn132@gmail.com...';
-
-  const token = 'RST_' + Date.now() + '_' + Math.floor(Math.random() * 899999 + 100000);
-  const otp = String(Math.floor(Math.random() * 899999 + 100000));
-  _activeResetToken = token;
-  _activeResetOtp = otp;
-
+  setResetButtonState(true, 'Đang gửi mã...');
   try {
-    localStorage.setItem(
-      'TC_PWD_RESET_SESSION',
-      JSON.stringify({ token, otp, expiresAt: Date.now() + 30 * 60 * 1000 })
-    );
-  } catch (e) {}
-
-  let resetUrl = 'https://thanhchi113.github.io/quan-ly-hoc-sinh-thu-chi/?reset_token=' + token + '&otp=' + otp;
-  try {
-    if (window.location && window.location.origin) {
-      const u = new URL(window.location.origin + window.location.pathname);
-      u.searchParams.set('reset_token', token);
-      u.searchParams.set('otp', otp);
-      resetUrl = u.toString();
-    }
-  } catch (e) {}
-
-  // 1. Gửi qua Google Apps Script Web App nếu có
-  const gasUrl = getGasUrl();
-  if (gasUrl) {
-    try {
-      await postToGas(gasUrl, {
-        action: 'sendResetEmail',
-        email: 'badaoqn132@gmail.com',
-        resetUrl,
-        otp
-      });
-    } catch (e) {}
+    const json = await postToGas(getGasUrl(), { action: 'requestPasswordReset' });
+    if (!json || !json.success) throw new Error(describeServerError(json));
+    document.getElementById('forgot-pwd-sent-status')?.classList.remove('hidden');
+    document.getElementById('forgot-pwd-otp-section')?.classList.remove('hidden');
+    document.getElementById('reset-otp-input')?.focus();
+    showToast('Đã gửi mã đặt lại mật khẩu về email của chủ hệ thống.', 'success');
+    setResetButtonState(false, 'Gửi lại mã');
+  } catch (err) {
+    showToast('Chưa gửi được mã: ' + err.message, 'error');
+    setResetButtonState(false, 'Gửi mã về email');
   }
-
-  // 2. Gửi qua FormSubmit trực tiếp đến badaoqn132@gmail.com
-  try {
-    await fetch('https://formsubmit.co/ajax/badaoqn132@gmail.com', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json'
-      },
-      body: JSON.stringify({
-        _subject: `[Thanh Chí Edu] Link đặt lại mật khẩu Quản lý (Mã OTP: ${otp})`,
-        email: 'badaoqn132@gmail.com',
-        _template: 'table',
-        _captcha: 'false',
-        'Link đặt lại mật khẩu': resetUrl,
-        'Mã OTP 6 số': otp,
-        'Thời gian': new Date().toLocaleString('vi-VN'),
-        'Hướng dẫn': 'Bấm vào đường link trên để mở trang đặt lại mật khẩu mới cho trang Quản lý Thanh Chí Edu.'
-      })
-    });
-  } catch (e) {}
-
-  if (sentBox) sentBox.classList.remove('hidden');
-  if (otpSec) otpSec.classList.remove('hidden');
-  if (otpInput) otpInput.value = otp;
-  if (directBtn) {
-    directBtn.onclick = () => {
-      closeForgotPasswordModal();
-      openResetPasswordModal(token, otp);
-    };
-  }
-
-  if (sendBtn) {
-    sendBtn.disabled = false;
-    sendBtn.classList.remove('opacity-60', 'cursor-not-allowed');
-  }
-  if (btnText) btnText.textContent = 'Gửi lại link về badaoqn132@gmail.com';
-
-  showToast('Đã gửi link đặt lại mật khẩu về email badaoqn132@gmail.com!', 'success');
-  if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
 }
 
 async function handleVerifyOtpAndResetPassword(e) {
   if (e && typeof e.preventDefault === 'function') e.preventDefault();
-  const enteredOtp = (document.getElementById('reset-otp-input')?.value || '').trim();
-  const newPass = (document.getElementById('reset-new-password-input')?.value || '').trim();
-
-  if (!newPass) {
-    showToast('Vui lòng nhập mật khẩu mới!', 'warning');
-    return;
-  }
-
-  let sessionInfo = null;
+  const otpInput = document.getElementById('reset-otp-input');
+  const passInput = document.getElementById('reset-new-password-input');
   try {
-    const raw = localStorage.getItem('TC_PWD_RESET_SESSION');
-    if (raw) sessionInfo = JSON.parse(raw);
-  } catch (err) {}
-
-  const validOtp = sessionInfo?.otp || _activeResetOtp;
-  if (validOtp && enteredOtp !== validOtp) {
-    showToast('Mã OTP không đúng! Vui lòng kiểm tra lại email badaoqn132@gmail.com.', 'error');
-    return;
-  }
-
-  if (sessionInfo && sessionInfo.expiresAt && Date.now() > sessionInfo.expiresAt) {
-    showToast('Mã OTP đã hết hạn (quá 30 phút). Vui lòng bấm gửi lại link!', 'error');
-    return;
-  }
-
-  await applyNewAdminPassword(newPass);
-  closeForgotPasswordModal();
-}
-
-async function handleDirectResetPasswordSubmit(e) {
-  if (e && typeof e.preventDefault === 'function') e.preventDefault();
-  const newPass = (document.getElementById('modal-new-password')?.value || '').trim();
-  const confirmPass = (document.getElementById('modal-confirm-password')?.value || '').trim();
-
-  if (!newPass) {
-    showToast('Vui lòng nhập mật khẩu mới!', 'warning');
-    return;
-  }
-  if (newPass !== confirmPass) {
-    showToast('Xác nhận mật khẩu không khớp! Vui lòng nhập lại.', 'error');
-    return;
-  }
-
-  await applyNewAdminPassword(newPass);
-  closeResetPasswordModal();
-
-  try {
-    const cleanUrl = new URL(window.location.href);
-    cleanUrl.searchParams.delete('reset_token');
-    cleanUrl.searchParams.delete('token');
-    cleanUrl.searchParams.delete('otp');
-    window.history.replaceState({}, '', cleanUrl.toString());
-  } catch (err) {}
-}
-
-async function applyNewAdminPassword(newPassword) {
-  if (!appState.settings) appState.settings = {};
-  appState.settings.adminPassword = newPassword;
-  saveStateToLocal();
-
-  try {
-    localStorage.removeItem('TC_PWD_RESET_SESSION');
-  } catch (e) {}
-
-  // Tự động đăng nhập
-  sessionStorage.setItem(STORAGE_KEYS.ADMIN_AUTH, 'true');
-  switchAppMode('admin');
-  checkAdminAuthStatus();
-
-  showToast('Đã đặt lại mật khẩu mới thành công! Chào mừng bạn vào trang Quản lý.', 'success');
-
-  // Đẩy mật khẩu mới lên Google Sheet nếu có kết nối
-  const gasUrl = getGasUrl();
-  if (gasUrl && isAutoSyncEnabled()) {
-    await syncAllToGoogleSheet(false, { allowUnauthenticated: true });
+    const json = await postToGas(getGasUrl(), {
+      action: 'confirmPasswordReset',
+      otp: (otpInput?.value || '').trim(),
+      newPassword: (passInput?.value || '').trim()
+    });
+    if (!json || !json.success) throw new Error(describeServerError(json));
+    if (otpInput) otpInput.value = '';
+    if (passInput) passInput.value = '';
+    saveAdminSession(json.token);
+    closeForgotPasswordModal();
+    showToast('Đã đặt mật khẩu mới và đăng nhập.', 'success');
+    switchAppMode('admin');
+    startAdminSession();
+  } catch (err) {
+    showToast(err.message, 'error');
   }
 }
 
@@ -6109,6 +4361,11 @@ function handleParentSearch(showNotification = true) {
     return;
   }
 
+  if (isRemoteParentPortal()) {
+    searchParentOnServer(rawQuery, showNotification);
+    return;
+  }
+
   const matched = (appState.students || []).filter(s => {
     const code = removeVietnameseTones((s.studentCode || '').toLowerCase()).trim();
     if (code && code === q) return true;
@@ -6118,6 +4375,35 @@ function handleParentSearch(showNotification = true) {
     }
     return false;
   });
+  renderParentResults(matched, rawQuery);
+}
+
+let _parentLookupSeq = 0;
+async function searchParentOnServer(rawQuery, isSubmit) {
+  const container = document.getElementById('parent-results-container');
+  // Gõ phím hoặc vẽ lại giao diện chỉ hiện kết quả đã có, không gọi máy chủ
+  if (!isSubmit) {
+    if (parentPortal.query === rawQuery) renderParentResults(parentPortal.students, rawQuery);
+    return;
+  }
+  const seq = ++_parentLookupSeq;
+  container.innerHTML = '<p class="text-center text-sm text-slate-500 py-6" role="status">Đang tra cứu...</p>';
+  try {
+    const found = await lookupStudentsOnServer(rawQuery);
+    if (seq !== _parentLookupSeq) return;
+    parentPortal.query = rawQuery;
+    parentPortal.students = found;
+    renderParentResults(found, rawQuery);
+  } catch (err) {
+    if (seq !== _parentLookupSeq) return;
+    container.innerHTML = '';
+    showToast(err.message, 'error');
+  }
+}
+
+function renderParentResults(matched, rawQuery) {
+  const container = document.getElementById('parent-results-container');
+  if (!container) return;
 
   if (matched.length === 0) {
     container.innerHTML = `
@@ -6234,7 +4520,7 @@ function renderParentStudentCard(s) {
         <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-100 grid grid-cols-2 gap-2 text-xs">
           <div>
             <span class="text-slate-400 block">Phụ huynh:</span>
-            <span class="font-semibold text-slate-700">${escapeHtml(s.parentName || '---')} (${escapeHtml(maskPhone(s.parentPhone))})</span>
+            <span class="font-semibold text-slate-700">${s.limited ? 'Tra bằng SĐT để xem' : `${escapeHtml(s.parentName || '---')}${s.parentPhone ? ` (${escapeHtml(maskPhone(s.parentPhone))})` : ''}`}</span>
           </div>
           <div>
             <span class="text-slate-400 block">Kỳ thu học phí:</span>
@@ -6259,7 +4545,7 @@ function renderParentStudentCard(s) {
 
 function applyMatchedStudentToPaymentModal(student, updateFullnameInput = false) {
   if (!student) return;
-  const stg = appState.settings || {};
+  const stg = parentSettings();
   const feeAmount = outstandingFee(student) || 600000;
   const memo = buildTransferMemo(student);
   const qrUrl = stg.customQrUrl
@@ -6292,7 +4578,7 @@ function applyMatchedStudentToPaymentModal(student, updateFullnameInput = false)
 }
 
 function selectSuggestedParentStudent(studentId) {
-  const student = (appState.students || []).find(s => s.id === studentId);
+  const student = parentStudents().find(s => s.id === studentId);
   const suggestBox = document.getElementById('pay-student-suggest-box');
   if (suggestBox) suggestBox.classList.add('hidden');
   if (!student) return;
@@ -6311,14 +4597,15 @@ function handleParentAmountInput(inputEl, forceNow = false) {
 
 // Mở Modal Quét QR & Xác nhận chuyển khoản (Chỉ hiển thị mã QR, tuyệt đối chưa ghi nhận hay báo thành công cho đến khi Phụ huynh bấm Xác nhận)
 function openPaymentModal(studentRecordId = '') {
-  const student = studentRecordId ? appState.students.find(s => s.id === studentRecordId) : null;
+  const student = studentRecordId ? parentStudents().find(s => s.id === studentRecordId) : null;
+  loadParentPortalConfig();
 
   uploadedReceiptBase64 = '';
   clearReceiptPreview();
   const suggestBox = document.getElementById('pay-student-suggest-box');
   if (suggestBox) suggestBox.classList.add('hidden');
 
-  const stg = appState.settings;
+  const stg = parentSettings();
   const feeAmount = student ? outstandingFee(student) : 600000;
   const memo = student ? buildTransferMemo(student) : 'HP HOC SINH';
   const qrUrl = stg.customQrUrl
@@ -6366,20 +4653,37 @@ function openPaymentModal(studentRecordId = '') {
   lucide.createIcons();
 }
 
+let _modalLookupTimer = null;
+function scheduleModalCodeLookup(typedCode) {
+  clearTimeout(_modalLookupTimer);
+  _modalLookupTimer = setTimeout(async () => {
+    const input = document.getElementById('pay-form-student-fullname');
+    if (!input || input.value.trim() !== typedCode || parentPortal.modalQuery === typedCode) return;
+    parentPortal.modalQuery = typedCode;
+    try {
+      parentPortal.modalStudents = await lookupStudentsOnServer(typedCode);
+      if (parentPortal.modalStudents.length && input.value.trim() === typedCode) handleParentTypedStudentName(typedCode);
+    } catch (e) {
+      parentPortal.modalQuery = '';
+    }
+  }, 600);
+}
+
 function handleParentTypedStudentName(typedName) {
   const rawTrimmed = (typedName || '').trim();
   const cleanTyped = removeVietnameseTones(rawTrimmed.toLowerCase()).replace(/\s+/g, ' ').trim();
-  const stg = appState.settings;
+  const stg = parentSettings();
   const suggestBox = document.getElementById('pay-student-suggest-box');
 
   // Chỉ hiển thị gợi ý & tự động khớp thông tin học sinh khi gõ đúng Mã học sinh
   const candidates =
     cleanTyped.length >= 2 && cleanTyped !== 'hs'
-      ? (appState.students || []).filter(s => {
+      ? parentStudents().filter(s => {
           const sCode = removeVietnameseTones((s.studentCode || '').toLowerCase()).trim();
           return Boolean(sCode && sCode === cleanTyped);
         })
       : [];
+  if (isRemoteParentPortal() && candidates.length === 0 && /^[a-z]{1,6}\d{2,8}$/.test(cleanTyped)) scheduleModalCodeLookup(rawTrimmed);
 
   if (suggestBox) {
     if (candidates.length > 0 && cleanTyped.length >= 1) {
@@ -6453,10 +4757,11 @@ function closePaymentModal() {
 function buildTransferMemo(student) {
   const cleanName = removeVietnameseTones(student.fullName || '').toUpperCase().replace(/[^A-Z0-9 ]/g, '');
   const cleanCode = (student.studentCode || 'HS').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  return `HP ${cleanCode} ${cleanName}`.substring(0, 45).trim();
+  // Tra bằng mã chỉ có tên viết tắt; ngân hàng đối soát theo mã học sinh nên không cần tên
+  return (student.limited ? `HP ${cleanCode}` : `HP ${cleanCode} ${cleanName}`).substring(0, 45).trim();
 }
 
-function getSepayVaMap(settingsObj = appState.settings) {
+function getSepayVaMap(settingsObj = parentSettings()) {
   const defaultMap = {
     '5801434567': '962478SJJ2',
     '8601774789': '96247E8DEZ'
@@ -6471,7 +4776,7 @@ function getSepayVaMap(settingsObj = appState.settings) {
   return defaultMap;
 }
 
-function getEffectiveQrAccountNo(rawAccountNo, settingsObj = appState.settings) {
+function getEffectiveQrAccountNo(rawAccountNo, settingsObj = parentSettings()) {
   const cleanRaw = String(rawAccountNo || '8601774789').trim();
   if (/^96247[A-Z0-9]+$/i.test(cleanRaw)) return cleanRaw.toUpperCase();
   const map = getSepayVaMap(settingsObj);
@@ -6479,7 +4784,7 @@ function getEffectiveQrAccountNo(rawAccountNo, settingsObj = appState.settings) 
   return mappedVa || cleanRaw;
 }
 
-function formatDisplayBankAccWithVa(rawAccountNo, settingsObj = appState.settings) {
+function formatDisplayBankAccWithVa(rawAccountNo, settingsObj = parentSettings()) {
   const cleanRaw = String(rawAccountNo || '8601774789').trim();
   const effectiveAcc = getEffectiveQrAccountNo(cleanRaw, settingsObj);
   return effectiveAcc !== cleanRaw ? `${effectiveAcc} (TK gốc: ${cleanRaw})` : cleanRaw;
@@ -6640,7 +4945,29 @@ function checkHasVerifiedBankTransfer(student, typedStudentName = '') {
   return false;
 }
 
-// Phụ huynh / Học sinh gửi thông tin xác nhận đã chuyển khoản:
+// Phụ huynh gửi từ máy của mình: máy chủ tự đối chiếu học sinh và luôn đưa vào hàng Chờ duyệt
+async function submitParentPaymentToServer(typedStudentName) {
+  const value = id => document.getElementById(id).value.trim();
+  const student = parentStudents().find(s => s.id === value('pay-student-record-id'));
+  const json = await postToGas(getGasUrl(), {
+    action: 'submitParentPayment',
+    request: {
+      studentCode: student ? student.studentCode : '',
+      studentName: typedStudentName,
+      period: student ? student.period : '',
+      amount: fromShortMoney(value('pay-form-amount')) || (student ? outstandingFee(student) : 600000),
+      payerName: value('pay-form-payer'),
+      parentPhone: value('pay-form-phone'),
+      note: value('pay-form-note'),
+      receiptBase64: uploadedReceiptBase64 || ''
+    }
+  });
+  if (!json || !json.success) throw new Error(describeServerError(json));
+  if (student && student.status === 'Chưa đóng') student.status = json.status === 'Đã duyệt' ? 'Đã hoàn thành' : 'Chờ duyệt';
+  return json.message;
+}
+
+// Phụ huynh / Học sinh gửi thông tin xác nhận đã chuyển khoản (bản dùng thử hoặc Quản lý nhập hộ):
 // Phải có chuyển tiền thành công & ghi nhận kết quả mới duyệt tự động (khi bật Duyệt tự động), hoặc chuyển sang Chờ duyệt để Quản lý duyệt
 async function submitParentPaymentConfirm(event) {
   event.preventDefault();
@@ -6658,6 +4985,21 @@ async function submitParentPaymentConfirm(event) {
   submitBtn.disabled = true;
   submitBtn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> <span>Đang gửi xác nhận...</span>`;
   lucide.createIcons();
+
+  if (isRemoteParentPortal()) {
+    try {
+      const message = await submitParentPaymentToServer(typedStudentName);
+      showToast(message, 'success');
+      closePaymentModal();
+      handleParentSearch(false);
+    } catch (err) {
+      showToast('Chưa gửi được: ' + err.message, 'error');
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = originalBtnHtml;
+    }
+    return;
+  }
 
   const studentRecordId = document.getElementById('pay-student-record-id').value;
   let student = studentRecordId ? appState.students.find(s => s.id === studentRecordId) : null;
@@ -6870,28 +5212,8 @@ async function submitParentPaymentConfirm(event) {
 
   const feedbackType = shouldAutoApproveNow ? 'success' : 'info';
 
-  // 3. Nếu có cấu hình Google Sheet -> CHỈ gọi submitParentPayment (append an toàn, TUYỆT ĐỐI KHÔNG gọi syncAllToGoogleSheet từ cổng Phụ huynh để tránh ghi đè yêu cầu của phụ huynh khác!)
-  const gasUrl = getGasUrl();
-  if (gasUrl && !isSandboxDraftMode) {
-    try {
-      const submitRes = await postToGas(gasUrl, {
-        action: 'submitParentPayment',
-        request: newRequest,
-        autoApprove: shouldAutoApproveNow
-      });
-      if (submitRes && submitRes.receiptUrl) {
-        newRequest.receiptUrl = submitRes.receiptUrl;
-        student.receiptUrl = submitRes.receiptUrl;
-        saveStateToLocal();
-      }
-      showToast(feedbackMsg, feedbackType);
-    } catch (err) {
-      console.warn('Lỗi gửi lên Sheet, đã lưu cục bộ:', err);
-      showToast(feedbackMsg, feedbackType);
-    }
-  } else {
-    showToast(feedbackMsg, feedbackType);
-  }
+  showToast(feedbackMsg, feedbackType);
+  if (getGasUrl() && isAutoSyncEnabled()) syncAllToGoogleSheet(false);
 
   submitBtn.disabled = false;
   submitBtn.innerHTML = originalBtnHtml;
@@ -16444,7 +14766,7 @@ function resolveStudentFromModalInput(rawCodeOrName = '', explicitStuId = '', st
     }
     if (!raw) return null;
 
-    // 1. Tách mã HS nếu có trong chuỗi (kể cả khi đi kèm số đợt như "HS037 ĐỢT 4" hoặc "[HS037] Phương Thảo")
+    // 1. Tách mã HS nếu có trong chuỗi (kể cả khi đi kèm số đợt như "HS001 ĐỢT 4" hoặc "[HS001] Nguyễn Văn A")
     const extractedCode = extractCleanStudentCodeToken(raw);
     if (extractedCode) {
       const byExtractedCode = students.find(
@@ -17448,7 +15770,7 @@ function populateSettingsForm() {
   if (vaSettingInput) vaSettingInput.value = getSepayVaMap(stg)[curSettingAcc] || '';
   document.getElementById('setting-bank-owner').value =
     stg.bankAccountName || 'HKD TRUNG TAM HUYNH THANH CHI';
-  document.getElementById('setting-teacher-phone').value = stg.teacherPhone || (isSandboxDraftMode ? '0901234567' : '0905957716');
+  document.getElementById('setting-teacher-phone').value = stg.teacherPhone || (isSandboxDraftMode ? '0901234567' : '');
 
   if (typeof renderReceivingBankAccountSelectors === 'function') {
     renderReceivingBankAccountSelectors();
@@ -17473,7 +15795,13 @@ function populateSettingsForm() {
     if (isSandboxDraftMode) {
       passInput.value = stg.sandboxAdminPassword || 'DEMO-NHAP-2026';
     } else {
-      passInput.value = stg.adminPassword || '336699';
+      passInput.value = '';
+    }
+    passInput.placeholder = isSandboxDraftMode ? '' : 'Mật khẩu mới (để trống nếu không đổi)';
+    const currentInput = document.getElementById('setting-admin-pass-current');
+    if (currentInput) {
+      currentInput.value = '';
+      currentInput.classList.toggle('hidden', isSandboxDraftMode);
     }
   }
 
@@ -17491,14 +15819,14 @@ function populateSettingsForm() {
     }
   } else {
     if (passBox) passBox.className = 'p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1.5';
-    if (passLabel) passLabel.textContent = 'Mật khẩu Quản lý Chính trên Web App';
+    if (passLabel) passLabel.textContent = 'Đổi mật khẩu Quản lý';
     if (passBadge) {
       passBadge.textContent = 'Bảo mật riêng Quản lý chính';
       passBadge.className = 'px-2 py-0.5 rounded-full bg-slate-100 text-slate-900 border border-slate-200 text-xs font-extrabold';
     }
     if (passHint) {
       passHint.textContent =
-        'Mật khẩu Quản lý chính được tách biệt hoàn toàn và không bao giờ hiển thị bên Tab Nháp dùng thử.';
+        'Mật khẩu được lưu dạng mã hóa trên máy chủ, web không hiển thị lại được. Đổi mật khẩu sẽ đăng xuất các thiết bị khác.';
       passHint.className = 'text-[11px] text-slate-500 leading-snug';
     }
   }
@@ -17537,7 +15865,7 @@ function populateSettingsForm() {
     if (autobankGuideTitle) {
       autobankGuideTitle.textContent = `Cách kích hoạt tự động 100% cho STK ${curBin} (${curAcc}) miễn phí:`;
     }
-    if (simContent) simContent.value = 'HP HS001 QUOC VIET';
+    if (simContent) simContent.value = 'HP HS001 NGUYEN VAN A';
     if (simAmount) simAmount.value = '600000';
     if (ghBox) ghBox.classList.remove('hidden');
   }
@@ -17661,7 +15989,7 @@ function saveGasUrlConfig() {
   }
 }
 
-function saveGeneralSettings(event) {
+async function saveGeneralSettings(event) {
   event.preventDefault();
   const passValue = document.getElementById('setting-admin-pass').value.trim();
   const savedAcc = document.getElementById('setting-bank-acc').value.trim();
@@ -17689,6 +16017,22 @@ function saveGeneralSettings(event) {
     return;
   }
 
+  if (passValue) {
+    try {
+      const json = await postAdmin({
+        action: 'changePassword',
+        currentPassword: document.getElementById('setting-admin-pass-current')?.value.trim() || '',
+        newPassword: passValue
+      });
+      if (!json || !json.success) throw new Error(describeServerError(json));
+      saveAdminSession(json.token);
+      showToast(json.message, 'success');
+    } catch (err) {
+      showToast('Chưa đổi mật khẩu và chưa lưu cài đặt: ' + err.message, 'error');
+      return;
+    }
+  }
+
   appState.settings = {
     ...appState.settings,
     centerName: document.getElementById('setting-center-name').value.trim(),
@@ -17697,8 +16041,7 @@ function saveGeneralSettings(event) {
     bankAccountNo: savedAcc,
     sepayVaByAccJson: JSON.stringify(nextVaMap),
     bankAccountName: document.getElementById('setting-bank-owner').value.trim().toUpperCase(),
-    teacherPhone: document.getElementById('setting-teacher-phone').value.trim(),
-    adminPassword: passValue || appState.settings.adminPassword || '336699'
+    teacherPhone: document.getElementById('setting-teacher-phone').value.trim()
   };
 
   saveStateToLocal();
@@ -17765,6 +16108,8 @@ async function pollSepayNewResults(showUserToast = false, force = false) {
     return { changed: false, newlyPaid: [], newTxs: [] };
   }
 
+  if (!isAdminAuthenticated()) return { changed: false, newlyPaid: [], newTxs: [] };
+
   if (inFlightSheetPushCount > 0 || _isPollingSepay) {
     return { changed: false, newlyPaid: [], newTxs: [] };
   }
@@ -17783,12 +16128,8 @@ async function pollSepayNewResults(showUserToast = false, force = false) {
     if (showUserToast) {
       showToast('Đang kiểm tra giao dịch chuyển khoản mới từ SePay...', 'info');
     }
-    const res = await fetch(`${gasUrl}?action=getAll&forceSepay=1&t=${Date.now()}`, {
-      method: 'GET',
-      cache: 'no-store',
-      redirect: 'follow'
-    });
-    const json = await res.json();
+    await prepareAdminData();
+    const json = { data: await fetchSheetData(true) };
     let resMerge = { changed: false, newlyPaid: [], newTxs: [], newPendingReqs: [] };
     if (json && json.data && inFlightSheetPushCount === 0) {
       resMerge = ingestNewSepayOnlyFromServerData(json.data);
@@ -17876,9 +16217,7 @@ async function syncAllToGoogleSheet(showUserToast = true, opts = {}) {
     return;
   }
 
-  if (!opts?.allowUnauthenticated && typeof isAdminAuthenticated === 'function' && !isAdminAuthenticated()) {
-    return;
-  }
+  if (!isAdminAuthenticated()) return;
 
   const gasUrl = getGasUrl();
   if (!gasUrl) {
@@ -17889,6 +16228,12 @@ async function syncAllToGoogleSheet(showUserToast = true, opts = {}) {
     return;
   }
 
+  // Dữ liệu chưa so sánh với Sheet thì chưa được đẩy; thay đổi vẫn được đánh dấu để đẩy ở lần kiểm tra sau
+  if (!_adminDataReady || isLocalStateEmpty()) {
+    if (showUserToast) showToast('Chưa tải xong dữ liệu từ Google Sheet nên chưa đẩy lên được. Hãy thử lại sau ít giây.', 'warning');
+    return;
+  }
+
   inFlightSheetPushCount++;
   const pushStartedAtMs = lastLocalMutationAtMs;
   try {
@@ -17896,12 +16241,7 @@ async function syncAllToGoogleSheet(showUserToast = true, opts = {}) {
     // Pull-before-push: hợp nhất yêu cầu Chờ duyệt & giao dịch SePay mới trên Sheet trước khi đẩy để vô hiệu hóa nguy cơ clearContent() làm mất yêu cầu chưa kịp tải về
     if (!opts?.skipPrePull) {
       try {
-        const preRes = await fetch(`${gasUrl}?action=getAll&t=${Date.now()}`, {
-          method: 'GET',
-          cache: 'no-store',
-          redirect: 'follow'
-        });
-        const preJson = await preRes.json();
+        const preJson = { data: await fetchSheetData() };
         if (preJson && preJson.data) {
           const preMerge = ingestNewSepayOnlyFromServerData(preJson.data);
           if (preMerge.changed) {
@@ -17918,13 +16258,30 @@ async function syncAllToGoogleSheet(showUserToast = true, opts = {}) {
       }
     }
 
-    const json = await postToGas(gasUrl, {
+    // Máy chủ không tự tính được phần còn thiếu của học sinh đóng nhiều lần, nên gửi kèm cho cổng phụ huynh
+    const outstanding = {};
+    appState.students.forEach(s => {
+      if (s.splitPaid && s.status !== 'Đã hoàn thành') outstanding[s.id] = outstandingFee(s);
+    });
+    const pushPayload = {
       action: 'syncAllToSheet',
       students: appState.students,
       transactions: appState.transactions,
       paymentRequests: appState.paymentRequests,
-      settings: appState.settings
-    });
+      settings: { ...appState.settings, outstandingFeeJson: JSON.stringify(outstanding) }
+    };
+    let json = await postAdmin(pushPayload);
+    if (json && json.code === 'SUSPICIOUS_SHRINK') {
+      const overwrite =
+        showUserToast &&
+        (await appConfirm(`${json.message}\n\nNếu bạn thật sự đã xóa bớt học sinh, bấm Ghi đè.`, {
+          title: 'Số học sinh giảm bất thường',
+          okText: 'Ghi đè Sheet',
+          icon: 'triangle-alert'
+        }));
+      if (overwrite) json = await postAdmin({ ...pushPayload, confirmShrink: true });
+      else if (!showUserToast) showToast(`${json.message} Bấm nút đồng bộ nếu bạn muốn ghi đè.`, 'warning');
+    }
 
     if (json && json.success) {
       if (lastLocalMutationAtMs === pushStartedAtMs) {
@@ -19357,17 +17714,21 @@ async function resetDemoData() {
     return;
   }
   if (
-    !(await appConfirm('Khôi phục lại bộ dữ liệu mẫu ban đầu? Các thay đổi chưa lưu lên Sheet sẽ bị đặt lại.', {
-      title: 'Khôi phục dữ liệu mẫu',
+    !(await appConfirm('Thay toàn bộ dữ liệu trên máy này bằng bản đang có trên Google Sheet? Thay đổi chưa đẩy lên Sheet sẽ mất.', {
+      title: 'Tải lại từ Google Sheet',
       tone: 'amber',
-      okText: 'Khôi phục'
+      okText: 'Tải lại'
     }))
   ) {
     return;
   }
-  appState = getInitialDemoState();
-  saveStateToLocal();
-  showToast('Đã khôi phục dữ liệu mẫu thành công!', 'success');
+  try {
+    applySheetDataToWeb(await fetchSheetData());
+    _adminDataReady = true;
+    showToast('Đã tải lại dữ liệu từ Google Sheet.', 'success');
+  } catch (err) {
+    showToast('Chưa tải lại được: ' + err.message, 'error');
+  }
 }
 
 function copyTextById(elementId) {
@@ -19495,8 +17856,17 @@ async function autoDeployToGitHubPages() {
       if (!localRes.ok) continue;
       let textContent = await localRes.text();
 
+      // Repo là công khai: dừng nếu file chứa tên học sinh thật
+      const leakedNames = (appState.students || []).filter(s => {
+        const name = String(s.fullName || '').trim();
+        return name.length >= 10 && textContent.includes(name);
+      });
+      if (leakedNames.length >= 3) {
+        throw new Error(`${filePath} chứa tên của ${leakedNames.length} học sinh thật. Đã dừng, chưa đẩy file này lên GitHub.`);
+      }
+
       // Nếu là app.js, nhúng sẵn DEFAULT_GAS_WEBAPP_URL để mọi điện thoại Phụ huynh đều tự động kết nối
-      if (filePath === 'app.js' && currentGasUrl) {
+      if (filePath === 'app.js' && /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(currentGasUrl)) {
         textContent = textContent.replace(
           /const DEFAULT_GAS_WEBAPP_URL = '.*?';/,
           `const DEFAULT_GAS_WEBAPP_URL = '${currentGasUrl}';`
@@ -25800,9 +24170,9 @@ function refreshOpenPaymentModalBankQr() {
   const modal = document.getElementById('payment-modal');
   if (!modal || modal.classList.contains('hidden')) return;
   const studentRecordId = document.getElementById('pay-student-record-id')?.value || '';
-  const student = studentRecordId ? (appState.students || []).find(s => s.id === studentRecordId) : null;
-  const stg = appState.settings || {};
-  const feeAmount = student ? student.tuitionFee : 600000;
+  const student = studentRecordId ? parentStudents().find(s => s.id === studentRecordId) : null;
+  const stg = parentSettings();
+  const feeAmount = student ? outstandingFee(student) : 600000;
   const memo = student ? buildTransferMemo(student) : 'HP HOC SINH';
   const qrUrl = stg.customQrUrl
     ? stg.customQrUrl
@@ -26286,9 +24656,9 @@ function refreshSepayGuideModalDynamicText() {
     vaInput.value = currentVa;
   }
   if (tokenInput) {
-    tokenInput.value = stg.sepayApiToken && stg.sepayApiToken !== '***MASKED***' ? stg.sepayApiToken : '';
+    tokenInput.value = '';
     if (stg.hasSepayApiToken === 'true' || stg.sepayApiToken === '***MASKED***') {
-      tokenInput.placeholder = 'Đã lưu API Token trên Google Sheet (Nhập mới nếu muốn đổi)';
+      tokenInput.placeholder = 'Đã lưu API Token trên máy chủ (Nhập mới nếu muốn đổi)';
     }
   }
 }
@@ -26400,9 +24770,25 @@ function openSepayDirectLink(mode = 'bank') {
 async function saveSepayApiTokenFromModal() {
   const input = document.getElementById('sepay-api-token-input');
   const token = (input?.value || '').trim();
-  if (!appState.settings) appState.settings = {};
-  appState.settings.sepayApiToken = token;
-  saveStateToLocal();
+  if (token && !isSandboxDraftMode) {
+    try {
+      const stg = appState.settings || {};
+      const json = await postAdmin({
+        action: 'verifySepayConnection',
+        sepayApiToken: token,
+        bankBin: stg.bankBin,
+        bankAccountNo: stg.bankAccountNo,
+        bankAccountName: stg.bankAccountName
+      });
+      if (!json || !json.success) throw new Error(describeServerError(json));
+      input.value = '';
+      appState.settings.hasSepayApiToken = 'true';
+      showToast(json.message, json.connected ? 'success' : 'warning');
+    } catch (err) {
+      showToast('Chưa lưu được API Token: ' + err.message, 'error');
+      return;
+    }
+  }
   await autoConnectAndVerifySepay(true);
 }
 

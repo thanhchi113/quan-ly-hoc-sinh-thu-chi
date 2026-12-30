@@ -1164,23 +1164,14 @@ Nếu đã chuyển rồi, anh/chị bỏ qua tin này giúp lớp. Cảm ơn an
   }
 
   // ------------------------------------------------------------------ Cổng phụ huynh
-  // Máy phụ huynh chỉ có bản dữ liệu kèm theo web; lịch và điểm danh mới nhất nằm trong lần tải từ Google Sheet
-  let serverState = null;
-  const baseIngest = window.ingestNewSepayOnlyFromServerData;
-  window.ingestNewSepayOnlyFromServerData = function (data) {
-    if (data && data.settings) {
-      serverState = { students: data.students || [], settings: data.settings };
-      const q = $('parent-search-input')?.value.trim();
-      if (currentMode === 'parent' && q) setTimeout(() => handleParentSearch(false), 0);
-    }
-    return baseIngest.apply(this, arguments);
-  };
-
+  // Chưa đăng nhập thì chỉ có phần dữ liệu máy chủ trả cho đúng học sinh được tra (s.study)
   window.renderParentStudyPanel = function (s) {
-    const state = isAdminAuthenticated() ? appState : serverState;
-    if (!state) return '';
-    const stu = (state.students || []).find(x => x.studentCode && x.studentCode === s.studentCode && x.className === s.className);
-    const cfg = readJson('classSchedulesJson', state)[s.className];
+    const remote = isRemoteParentPortal();
+    if (remote && s.limited) {
+      return '<dl class="ws-parent-study"><div><dt>Lịch học</dt><dd>Tra cứu bằng số điện thoại phụ huynh để xem lịch học, bài tập và chuyên cần.</dd></div></dl>';
+    }
+    const stu = remote ? s : (appState.students || []).find(x => x.studentCode && x.studentCode === s.studentCode && x.className === s.className);
+    const cfg = remote ? s.study?.schedule : readJson('classSchedulesJson', appState)[s.className];
     if (!stu || !cfg) return '';
     const today = getTodayDateKey();
     const sessions = getScheduledSessionListForConfig(cfg).filter(x => Number(cfg.sessionStates?.[x.dateKey] || 0) !== 3);
@@ -1188,12 +1179,16 @@ Nếu đã chuyển rồi, anh/chị bỏ qua tin này giúp lớp. Cảm ơn an
     // Mã học sinh dễ đoán, nên chỉ hiện ngày vắng khi tra bằng đúng số điện thoại phụ huynh
     const typed = String($('parent-search-input')?.value || '').replace(/\D/g, '');
     const phone = String(s.parentPhone || '').replace(/\D/g, '');
-    const byPhone = typed.length >= 9 && typed === phone;
-    const att = readJson('studentAttendanceJson', state)[s.className] || {};
-    const past = sessions.filter(x => x.dateKey <= today).map(x => ({ ...x, v: Number(att[x.dateKey]?.[stu.id] || 0) })).filter(x => x.v > 0);
+    const byPhone = remote || (typed.length >= 9 && typed === phone);
+    const att = remote ? {} : readJson('studentAttendanceJson', appState)[s.className] || {};
+    const stateOn = d => Number((remote ? s.study.attendance?.[d] : att[d]?.[stu.id]) || 0);
+    const past = sessions.filter(x => x.dateKey <= today).map(x => ({ ...x, v: stateOn(x.dateKey) })).filter(x => x.v > 0);
     const away = past.filter(x => x.v === 2);
     const excused = past.filter(x => x.v === 3);
-    const lesson = Object.entries(readJson('lessonLogJson', state)[s.className] || {}).filter(([d, l]) => d <= today && l.homework).sort((a, b) => b[0].localeCompare(a[0]))[0];
+    const lesson = (remote
+      ? Object.entries(s.study.homework || {}).map(([d, homework]) => [d, { homework }])
+      : Object.entries(readJson('lessonLogJson', appState)[s.className] || {})
+    ).filter(([d, l]) => d <= today && l.homework).sort((a, b) => b[0].localeCompare(a[0]))[0];
     const rows = [];
     if (upcoming.length) {
       rows.push(['Buổi học sắp tới', upcoming.map(x => dayAndDate(x.dateKey)).join(', ') + (cfg.timeStart ? `, lúc ${esc(cfg.timeStart)}` : '')]);
