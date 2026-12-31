@@ -361,6 +361,11 @@ function xemMaWebhook() {
   console.log('Thêm vào cuối link webhook (sau /exec): ?key=' + getWebhookKey_());
 }
 
+/** Chạy hàm này trong Apps Script khi không nhận được mã đặt lại mật khẩu: lỗi thật sẽ hiện ở Nhật ký thực thi. */
+function guiThuMaDatLai() {
+  console.log(handleRequestPasswordReset_().message);
+}
+
 /** Cắt độ dài và bỏ ký tự điều khiển trong dữ liệu người ngoài gửi lên. */
 function cleanText_(value, maxLength) {
   return String(value === null || value === undefined ? '' : value)
