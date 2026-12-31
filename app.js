@@ -1612,7 +1612,9 @@ let selectedHistoryGradeFilter = 'ALL';
 let selectedAllStuGradeFilter = 'ALL';
 let selectedStuStatTimeMode = 'ALL';
 let expandedHistoryIds = new Set();
-let collapsedHistoryClassGroups = new Set();
+// Mục Lịch sử: khối lớp mở sẵn, từng lớp thu gọn sẵn và chỉ mở khi được bấm
+let openHistoryClassGroups = new Set();
+let collapsedHistoryGrades = new Set();
 let livePollingTimer = null;
 let currentCalendarBrush = 'cycle'; // 'cycle' | 1 | 2 | 3 | 0
 let uploadedReceiptBase64 = '';
@@ -1901,7 +1903,9 @@ function enterSandboxDraftMode(silent = false) {
   selectedClassbookClass = Object.keys(clsMap)[0] || '';
   selectedClassbookGradeFilter = 'ALL';
   selectedHistoryGradeFilter = 'ALL';
-  collapsedHistoryClassGroups.clear();
+  openHistoryClassGroups.clear();
+  collapsedHistoryGrades.clear();
+  expandedHistoryIds.clear();
   selectedAllStuGradeFilter = 'ALL';
 
   // Chỉ mở quyền phiên Nháp (SANDBOX_AUTH), tuyệt đối không đụng vào quyền Quản lý chính (ADMIN_AUTH)
@@ -1952,7 +1956,9 @@ async function exitSandboxDraftMode() {
   selectedClassbookClass = Object.keys(clsMap)[0] || '';
   selectedClassbookGradeFilter = 'ALL';
   selectedHistoryGradeFilter = 'ALL';
-  collapsedHistoryClassGroups.clear();
+  openHistoryClassGroups.clear();
+  collapsedHistoryGrades.clear();
+  expandedHistoryIds.clear();
   selectedAllStuGradeFilter = 'ALL';
 
   try {
@@ -2006,7 +2012,9 @@ function resetSandboxDraftData() {
   selectedClassbookClass = Object.keys(clsMap)[0] || '';
   selectedClassbookGradeFilter = 'ALL';
   selectedHistoryGradeFilter = 'ALL';
-  collapsedHistoryClassGroups.clear();
+  openHistoryClassGroups.clear();
+  collapsedHistoryGrades.clear();
+  expandedHistoryIds.clear();
   selectedAllStuGradeFilter = 'ALL';
 
   populateSettingsForm();
@@ -2116,7 +2124,7 @@ function initStandaloneIosLifecycle() {
 
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && window.location?.protocol?.startsWith('http')) {
     navigator.serviceWorker
-      .register('./sw.js?v=20261230_v85', { updateViaCache: 'none' })
+      .register('./sw.js?v=20261231_v86', { updateViaCache: 'none' })
       .then(reg => {
         if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
       })
@@ -9813,9 +9821,7 @@ function syncActiveBatchSelectionContext(target) {
       ) {
         selectedHistoryGradeFilter = 'ALL';
       }
-      if (typeof collapsedHistoryClassGroups !== 'undefined' && collapsedHistoryClassGroups instanceof Set) {
-        collapsedHistoryClassGroups.delete(exactCls);
-      }
+      openHistoryClassGroup(exactCls);
       if (histFilterEl) {
         if (!Array.from(histFilterEl.options || []).some(o => o.value === exactCls)) {
           const opt = document.createElement('option');
@@ -9916,9 +9922,7 @@ function jumpToLinkedBatchTarget(className, batchLabel = '', historyId = '', stu
       ) {
         selectedHistoryGradeFilter = 'ALL';
       }
-      if (typeof collapsedHistoryClassGroups !== 'undefined' && collapsedHistoryClassGroups instanceof Set) {
-        collapsedHistoryClassGroups.delete(resolved.className);
-      }
+      openHistoryClassGroup(resolved.className);
     }
     syncActiveBatchSelectionContext(resolved);
     switchAdminTab('history');
@@ -10083,14 +10087,6 @@ function handleFinanceBatchFilterChange() {
     const histId = val.slice(6).trim();
     const resolved = resolveTargetBatchForClass('', `HIST::${histId}`, appState);
     syncActiveBatchSelectionContext(resolved);
-  } else if (val.startsWith('NUM::')) {
-    const numKey = val.slice(5).trim();
-    const histList = readCachedJsonSetting(appState, 'classHistoryJson', []);
-    (Array.isArray(histList) ? histList : []).forEach(h => {
-      if (h && normalizeBatchCompareKey(h.batchLabel) === numKey) {
-        expandedHistoryIds.add(h.id);
-      }
-    });
   }
   renderAdminTransactions();
 }
@@ -22104,7 +22100,7 @@ function openHistoryForCurrentClass(specificHistId = '') {
     ) {
       selectedHistoryGradeFilter = 'ALL';
     }
-    collapsedHistoryClassGroups.delete(exactMatch);
+    openHistoryClassGroup(exactMatch);
   }
   if (histToExpand) {
     expandedHistoryIds.add(histToExpand);
@@ -22139,7 +22135,7 @@ function setHistoryClassFilter(className) {
   const cls = String(className || 'ALL').trim() || 'ALL';
   const filterSelect = document.getElementById('history-filter-class');
   if (cls !== 'ALL') {
-    collapsedHistoryClassGroups.delete(cls);
+    openHistoryClassGroup(cls);
     const clsGrade = getGradeCategoryForClassName(cls);
     if (selectedHistoryGradeFilter !== 'ALL' && clsGrade !== selectedHistoryGradeFilter) {
       selectedHistoryGradeFilter = clsGrade;
@@ -22162,21 +22158,44 @@ function handleHistoryClassFilterChange() {
   const filterSelect = document.getElementById('history-filter-class');
   const val = String(filterSelect?.value || 'ALL').trim() || 'ALL';
   if (val !== 'ALL') {
-    collapsedHistoryClassGroups.delete(val);
+    openHistoryClassGroup(val);
   }
   saveUiViewState();
   renderAdminHistory();
 }
 
+function openHistoryClassGroup(className) {
+  const cls = String(className || '').trim();
+  if (!cls) return;
+  openHistoryClassGroups.add(cls);
+  collapsedHistoryGrades.delete(getGradeCategoryForClassName(cls));
+}
+
+// Vẽ lại nhưng giữ khối vừa bấm đứng yên trên màn hình
+function rerenderHistoryKeeping(findEl) {
+  const before = findEl()?.getBoundingClientRect().top;
+  renderAdminHistory();
+  const after = findEl()?.getBoundingClientRect().top;
+  if (before === undefined || after === undefined || Math.abs(after - before) < 1) return;
+  window.scrollBy({ top: after - before, behavior: 'instant' });
+}
+
+function findHistoryBlock(attr, value) {
+  return Array.from(document.querySelectorAll(`#history-batches-container [${attr}]`)).find(
+    el => el.getAttribute(attr) === value
+  );
+}
+
+function toggleHistoryGradeGroup(gradeKey) {
+  if (!collapsedHistoryGrades.delete(gradeKey)) collapsedHistoryGrades.add(gradeKey);
+  rerenderHistoryKeeping(() => findHistoryBlock('data-history-grade', gradeKey));
+}
+
 function toggleHistoryClassGroup(className) {
   const cls = String(className || '').trim();
   if (!cls) return;
-  if (collapsedHistoryClassGroups.has(cls)) {
-    collapsedHistoryClassGroups.delete(cls);
-  } else {
-    collapsedHistoryClassGroups.add(cls);
-  }
-  renderAdminHistory();
+  if (!openHistoryClassGroups.delete(cls)) openHistoryClassGroups.add(cls);
+  rerenderHistoryKeeping(() => findHistoryBlock('data-history-class', cls));
 }
 
 function toggleExpandAllHistoryForClass(className) {
@@ -22188,7 +22207,7 @@ function toggleExpandAllHistoryForClass(className) {
   if (allExpanded) {
     classHists.forEach(h => expandedHistoryIds.delete(h.id));
   } else {
-    collapsedHistoryClassGroups.delete(cls);
+    openHistoryClassGroup(cls);
     classHists.forEach(h => expandedHistoryIds.add(h.id));
   }
   renderAdminHistory();
@@ -22200,7 +22219,7 @@ function toggleHistoryBatchDetail(histId) {
   } else {
     expandedHistoryIds.add(histId);
   }
-  renderAdminHistory();
+  rerenderHistoryKeeping(() => document.getElementById(`history-batch-card-${histId}`));
 }
 
 function historySplitReceiptLinksHtml(st) {
@@ -22427,7 +22446,11 @@ function renderHistoryBatchRowHtml(hist, batchIndexInClass, totalInClass) {
     <div id="history-batch-card-${escapeAttr(hist.id)}" class="tc-history-batch-row is-expanded animate-fade-in">
       <div class="bg-white rounded-2xl border-2 border-slate-900/80 overflow-hidden">
         <!-- Banner Đợt Lịch Sử -->
-        <div class="bg-[#141414] from-[#1f3d6e] text-white py-3 px-4 flex flex-wrap items-center justify-between gap-2">
+        <div
+          onclick="toggleHistoryBatchDetail('${escapeAttr(hist.id)}')"
+          title="Bấm để thu gọn đợt này"
+          class="bg-[#141414] from-[#1f3d6e] text-white py-3 px-4 flex flex-wrap items-center justify-between gap-2 cursor-pointer"
+        >
           <div class="flex flex-wrap items-center gap-2">
             <span class="px-2.5 py-0.5 rounded-md bg-amber-400 text-slate-950 font-extrabold text-xs uppercase">
               ${escapeHtml(hist.batchLabel || 'ĐỢT CŨ')}
@@ -22440,7 +22463,7 @@ function renderHistoryBatchRowHtml(hist, batchIndexInClass, totalInClass) {
             </span>
           </div>
 
-          <div class="flex flex-wrap items-center gap-1.5">
+          <div class="flex flex-wrap items-center gap-1.5 cursor-default" onclick="event.stopPropagation()">
             <button
               type="button"
               onclick="captureHistoryScheduleToClipboard('${escapeAttr(hist.id)}', this)"
@@ -22868,7 +22891,7 @@ function renderAdminHistory() {
           });
           gradeTotalBatches += classBatches.length;
 
-          const isClassCollapsed = collapsedHistoryClassGroups.has(clsName);
+          const isClassCollapsed = !openHistoryClassGroups.has(clsName);
           const allExpanded = classBatches.every(h => expandedHistoryIds.has(h.id));
           const batchSummaryTags = classBatches.map(h => h.batchLabel || 'ĐỢT CŨ').join(' • ');
           const batchRowsHtml = isClassCollapsed
@@ -22878,7 +22901,7 @@ function renderAdminHistory() {
                 .join('');
 
           return `
-            <div class="tc-history-class-group" data-history-class="${escapeAttr(clsName)}">
+            <div class="tc-history-class-group${isClassCollapsed ? '' : ' is-open'}" data-history-class="${escapeAttr(clsName)}">
               <div class="tc-history-class-header">
                 <div
                   class="flex flex-wrap items-center gap-2.5 min-w-0 flex-1 cursor-pointer"
@@ -22908,7 +22931,7 @@ function renderAdminHistory() {
 
                 <div class="flex flex-wrap items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">
                   ${
-                    classBatches.length > 1
+                    !isClassCollapsed && classBatches.length > 1
                       ? `<button
                           type="button"
                           onclick="toggleExpandAllHistoryForClass('${escapeAttr(clsName)}')"
@@ -22919,7 +22942,7 @@ function renderAdminHistory() {
                         </button>`
                       : ''
                   }
-                  <button
+                  ${isClassCollapsed ? '' : `<button
                     type="button"
                     onclick="openHistoryBatchModal('', '${escapeAttr(clsName)}')"
                     title="Bổ sung thêm một đợt lịch sử cũ cho Lớp ${escapeAttr(clsName)}"
@@ -22936,9 +22959,10 @@ function renderAdminHistory() {
                   >
                     <i data-lucide="book-open-check" class="w-3.5 h-3.5"></i>
                     <span>Sổ lớp hiện tại ↗</span>
-                  </button>
+                  </button>`}
                   <button
                     type="button"
+                    aria-expanded="${!isClassCollapsed}"
                     onclick="toggleHistoryClassGroup('${escapeAttr(clsName)}')"
                     title="${isClassCollapsed ? 'Mở danh sách đợt cũ' : 'Thu gọn danh sách lớp'}"
                     class="p-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition cursor-pointer"
@@ -22957,10 +22981,18 @@ function renderAdminHistory() {
         })
         .join('');
 
+      const isGradeCollapsed = collapsedHistoryGrades.has(gradeKey);
       return `
         <section class="tc-history-grade-section" data-history-grade="${escapeAttr(gradeKey)}">
-          <div class="tc-history-grade-header">
+          <div
+            class="tc-history-grade-header cursor-pointer"
+            onclick="toggleHistoryGradeGroup('${escapeAttr(gradeKey)}')"
+            title="Bấm để mở hoặc thu gọn ${escapeAttr(gradeLabel)}"
+          >
             <div class="flex flex-wrap items-center gap-2">
+              <button type="button" aria-expanded="${!isGradeCollapsed}" aria-label="Mở hoặc thu gọn ${escapeAttr(gradeLabel)}" class="cursor-pointer text-slate-600 dark:text-slate-300">
+                <i data-lucide="${isGradeCollapsed ? 'chevron-right' : 'chevron-down'}" class="w-4 h-4"></i>
+              </button>
               <span class="px-2.5 py-1 rounded-lg bg-[#1f3d6e] text-white font-extrabold text-xs uppercase tracking-wide">
                 ${escapeHtml(gradeLabel)}
               </span>
@@ -22972,15 +23004,13 @@ function renderAdminHistory() {
               selectedHistoryGradeFilter === 'ALL' && orderedGradeKeys.length > 1
                 ? `<button
                     type="button"
-                    onclick="setHistoryGradeFilter('${escapeAttr(gradeKey)}')"
+                    onclick="event.stopPropagation(); collapsedHistoryGrades.delete('${escapeAttr(gradeKey)}'); setHistoryGradeFilter('${escapeAttr(gradeKey)}')"
                     class="text-[11px] font-extrabold text-blue-700 dark:text-blue-300 hover:underline cursor-pointer"
                   >Chỉ xem ${escapeHtml(gradeLabel)} →</button>`
                 : ''
             }
           </div>
-          <div class="space-y-4">
-            ${classCardsHtml}
-          </div>
+          ${isGradeCollapsed ? '' : `<div class="tc-history-class-grid">${classCardsHtml}</div>`}
         </section>
       `;
     })
@@ -23828,7 +23858,7 @@ async function saveHistoryBatchForm(ctx) {
 
     recalcHistoryRecordTotals(hist);
     expandedHistoryIds.add(hist.id);
-    collapsedHistoryClassGroups.delete(className);
+    openHistoryClassGroup(className);
     closeClassScheduleModal();
     await commitHistoryList(
       historyList,
@@ -23858,7 +23888,7 @@ async function saveHistoryBatchForm(ctx) {
   };
   historyList.unshift(newHist);
   expandedHistoryIds.add(newHist.id);
-  collapsedHistoryClassGroups.delete(className);
+  openHistoryClassGroup(className);
   if (
     selectedHistoryGradeFilter !== 'ALL' &&
     typeof getGradeCategoryForClassName === 'function' &&

@@ -3617,6 +3617,26 @@ html.dark-mode .tc-cb-finance-link:hover {
   border-left: 4px solid var(--brand-navy);
 }
 
+.tc-history-class-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 0.75rem;
+}
+
+.tc-history-class-group.is-open {
+  grid-column: 1 / -1;
+}
+
+.tc-history-class-group:not(.is-open) .tc-history-class-header {
+  flex-wrap: nowrap;
+  height: 100%;
+  border-bottom: 0;
+}
+
+.tc-history-class-group:not(.is-open):hover {
+  border-color: #3b82f6;
+}
+
 .tc-history-class-group {
   background-color: #ffffff;
   border: 1px solid #cbd5e1;
