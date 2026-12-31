@@ -71,9 +71,19 @@ Chỉ làm bước này nếu SePay, Casso hoặc SMS Forwarder đang gọi th�
 | --- | --- |
 | "Apps Script chưa được cập nhật bản mới" | Làm lại bước 4, nhớ chọn **Phiên bản mới** trên đúng link. |
 | "Nhập sai quá nhiều lần" | Đợi 15 phút hoặc dùng **Quên mật khẩu**. |
-| Không nhận được mã | Xem Thư rác. Mỗi giờ gửi được tối đa 5 mã. Nếu vẫn không có, chạy lại `setupSheets` và cấp quyền gửi email. |
+| Không nhận được mã | Xem Thư rác. Mỗi giờ gửi được tối đa 5 mã. Nếu vẫn không có, chạy hàm `guiThuMaDatLai` trong Apps Script và cho phép quyền gửi email khi được hỏi. |
 | "Số học sinh giảm bất thường" | Máy này đang có ít học sinh hơn Sheet nhiều. Nếu không phải do bạn xóa, bấm Hủy, rồi vào Cài đặt và bấm **Tải lại dữ liệu**. |
 | Phụ huynh tra số điện thoại không ra | Số đó chưa có ở cột SĐT phụ huynh. Nhập số trong hồ sơ học sinh rồi đồng bộ. |
+
+## Xem dữ liệu trên Google Sheet
+
+| Tab | Nội dung |
+| --- | --- |
+| `SoThuChi` | Mọi khoản thu và chi. |
+| `LichSuDot` | Mỗi đợt đã lưu một dòng: lớp, ngày học, sĩ số, phải thu, đã thu, còn thiếu. |
+| `LichSuDot_HocSinh` | Từng học sinh trong từng đợt đã lưu. |
+
+Web tự ghi các tab này mỗi lần đồng bộ. Hai tab lịch sử chỉ để xem: hãy sửa trên web, vì sửa tay trên Sheet sẽ bị ghi đè. Muốn ghi lại lịch sử ngay, chạy hàm `ghiLichSuDot` trong Apps Script.
 
 ## Từ nay cần nhớ
 

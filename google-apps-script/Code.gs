@@ -22,7 +22,9 @@ const SHEET_NAMES = {
   STUDENTS: 'HocSinh_HocPhi',
   TRANSACTIONS: 'SoThuChi',
   PAYMENT_REQUESTS: 'XacNhanChuyenKhoan',
-  SETTINGS: 'CaiDat'
+  SETTINGS: 'CaiDat',
+  HISTORY: 'LichSuDot',
+  HISTORY_STUDENTS: 'LichSuDot_HocSinh'
 };
 
 // Các khóa bí mật không bao giờ được ghi vào Sheet hoặc trả về trình duyệt
@@ -683,6 +685,13 @@ function runAction_(action, payload, ss) {
     if (payload.transactions) writeTransactionsToSheet(ss.getSheetByName(SHEET_NAMES.TRANSACTIONS), payload.transactions);
     if (payload.paymentRequests) writeRequestsToSheet(ss.getSheetByName(SHEET_NAMES.PAYMENT_REQUESTS), payload.paymentRequests);
     if (payload.settings) writeSettingsToSheet(ss.getSheetByName(SHEET_NAMES.SETTINGS), payload.settings);
+    if (payload.settings && payload.settings.classHistoryJson !== undefined) {
+      try {
+        writeHistorySheets_(ss, payload.settings.classHistoryJson);
+      } catch (historyErr) {
+        console.error(historyErr); // Hai tab này chỉ để xem, lỗi ở đây không được làm hỏng việc đồng bộ
+      }
+    }
     CacheService.getScriptCache().remove('PUBLIC_CONFIG');
     return { success: true, message: 'Đã đồng bộ dữ liệu lên Google Sheet thành công!', data: getAllSheetData() };
   }
@@ -927,7 +936,9 @@ function getAllSheetData() {
     SHEET_NAMES.STUDENTS,
     SHEET_NAMES.TRANSACTIONS,
     SHEET_NAMES.PAYMENT_REQUESTS,
-    SHEET_NAMES.SETTINGS
+    SHEET_NAMES.SETTINGS,
+    SHEET_NAMES.HISTORY,
+    SHEET_NAMES.HISTORY_STUDENTS
   ]);
   const rawClassSheets = [];
   const allSheets = ss.getSheets();
@@ -1131,6 +1142,80 @@ function writeSettingsToSheet(sheet, settings) {
     }
   });
   if (rows.length > 0) replaceRows_(sheet, rows, 3);
+}
+
+/** Số tiền trong lịch sử đợt; số nhỏ hơn 1000 là cách ghi tắt theo nghìn đồng. */
+function historyMoney_(value) {
+  const n = Math.round(Number(value) || 0);
+  return Math.abs(n) < 1000 ? n * 1000 : n;
+}
+
+/** Tab chỉ để xem: tạo nếu chưa có, đủ số dòng, rồi ghi lại toàn bộ. */
+function writeViewSheet_(ss, name, headers, rows, moneyCols) {
+  let sheet = ss.getSheetByName(name);
+  if (!sheet) {
+    sheet = ss.insertSheet(name, ss.getSheets().length);
+    sheet.appendRow(headers);
+    styleHeader(sheet, headers.length, '#7c2d12');
+    sheet.getRange(1, 1).setNote('Web tự ghi tab này mỗi lần đồng bộ. Sửa tay ở đây sẽ bị ghi đè, hãy sửa trên web.');
+  }
+  const missingRows = rows.length + 1 - sheet.getMaxRows();
+  if (missingRows > 0) sheet.insertRowsAfter(sheet.getMaxRows(), missingRows);
+  replaceRows_(sheet, rows, headers.length);
+  if (rows.length > 0) moneyCols.forEach(col => sheet.getRange(2, col, rows.length, 1).setNumberFormat('#,##0'));
+}
+
+/** Ghi lịch sử các đợt ra hai tab dễ đọc. Dữ liệu gốc vẫn nằm trong khóa classHistoryJson của CaiDat. */
+function writeHistorySheets_(ss, historyJson) {
+  const history = JSON.parse(historyJson || '[]');
+  if (!Array.isArray(history)) return 0;
+  const batchRows = [];
+  const studentRows = [];
+  history.filter(Boolean).forEach(h => {
+    const students = (Array.isArray(h.studentsSnapshot) ? h.studentsSnapshot : []).filter(Boolean);
+    const batch = [textCell_(h.className), textCell_(h.batchLabel), textCell_(h.periodLabel)];
+    let expected = 0, collected = 0, missing = 0, paidCount = 0;
+    students.forEach(s => {
+      const fee = historyMoney_(s.tuitionFee);
+      const done = s.status === 'Đã hoàn thành';
+      const paid = s.splitPaid ? historyMoney_(s.splitPaid) : (done ? fee : 0);
+      const left = Math.max(0, fee - paid);
+      expected += fee;
+      collected += paid;
+      missing += left;
+      if (done) paidCount++;
+      studentRows.push(batch.concat([
+        textCell_(s.studentCode), textCell_(s.fullName), fee, paid, left,
+        s.status || 'Chưa đóng', textCell_(s.updatedAt), textCell_(s.note), h.id || ''
+      ]));
+    });
+    const hasList = students.length > 0;
+    batchRows.push(batch.concat([
+      h.startDate || '', h.endDate || '', Number(h.checkedSessions) || 0,
+      hasList ? students.length : Number(h.totalStudents) || 0,
+      hasList ? paidCount : Number(h.paidCount) || 0,
+      hasList ? expected : historyMoney_(h.totalExpected),
+      hasList ? collected : historyMoney_(h.totalCollected),
+      hasList ? missing : historyMoney_(h.totalMissing),
+      textCell_(h.archivedAt), h.id || ''
+    ]));
+  });
+  writeViewSheet_(ss, SHEET_NAMES.HISTORY, [
+    'Lop', 'Dot', 'KyHocPhi', 'TuNgay', 'DenNgay', 'SoBuoiDaDay', 'SiSo',
+    'SoHSDaDong', 'PhaiThu', 'DaThu', 'ConThieu', 'NgayLuu', 'MaDot'
+  ], batchRows, [9, 10, 11]);
+  writeViewSheet_(ss, SHEET_NAMES.HISTORY_STUDENTS, [
+    'Lop', 'Dot', 'KyHocPhi', 'MaHS', 'HoTen', 'HocPhi', 'DaDong', 'ConThieu',
+    'TrangThai', 'NgayCapNhat', 'GhiChu', 'MaDot'
+  ], studentRows, [6, 7, 8]);
+  return batchRows.length;
+}
+
+/** Chạy hàm này trong Apps Script để ghi ngay lịch sử đợt đang có trong CaiDat, không cần chờ web đồng bộ. */
+function ghiLichSuDot() {
+  const ss = getTargetSpreadsheet();
+  const settings = readSettings_(ss.getSheetByName(SHEET_NAMES.SETTINGS));
+  console.log('Đã ghi ' + writeHistorySheets_(ss, settings.classHistoryJson) + ' đợt vào tab ' + SHEET_NAMES.HISTORY);
 }
 
 /**
