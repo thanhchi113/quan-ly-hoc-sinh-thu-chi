@@ -343,7 +343,7 @@
       })
       .filter(c => c.total && c.missing > 0)
       .sort((a, b) => b.missing - a.missing);
-    const log = readActivity().slice(0, 5);
+    const log = readActivity().filter(l => isRecentActivity(l, data.today)).slice(0, 5);
 
     el.innerHTML = `
       <div class="ws-today">
@@ -422,7 +422,7 @@
           ${
             log.length
               ? `<ul class="ws-log">${log.map(l => `<li><time>${esc(l.t)}</time><span>${esc(l.m)}</span></li>`).join('')}</ul>`
-              : '<p class="ws-empty">Các thay đổi trên máy này sẽ được ghi lại ở đây.</p>'
+              : '<p class="ws-empty">Không có thay đổi nào trong 3 ngày qua trên máy này.</p>'
           }
         </section>
       </div>`;
@@ -442,7 +442,7 @@
       <span class="ws-avatar" aria-hidden="true">${esc(initials(s.fullName))}</span>
       <button type="button" class="ws-person" data-ws="student" data-id="${esc(s.id)}">
         <strong>${esc(s.fullName)}</strong>
-        <small>${esc(s.className)}: ${esc(care.reasons.join(', ') || 'đi học đều')}</small>
+        <small>${esc(s.studentCode || '')} ${esc(s.className)}: ${esc(care.reasons.join(', ') || 'đi học đều')}</small>
       </button>
       <span class="ws-score ${scoreClass(care.score)}" title="Điểm chuyên cần trên 100">${care.score}</span>
       ${actions}
@@ -902,7 +902,7 @@ Nếu đã chuyển rồi, anh/chị bỏ qua tin này giúp lớp. Cảm ơn an
         <div class="ws-report-form ws-form">
           <label>Học sinh
             <select class="ws-select" data-ws-change="report-student">
-              ${list.map(x => `<option value="${esc(x.id)}" ${x.id === s.id ? 'selected' : ''}>${esc(x.fullName)} (${esc(x.className)})</option>`).join('')}
+              ${list.map(x => `<option value="${esc(x.id)}" ${x.id === s.id ? 'selected' : ''}>${esc(x.fullName)} (${esc(x.studentCode || '')}, ${esc(x.className)})</option>`).join('')}
             </select>
           </label>
           <label>Nhận xét
@@ -1087,6 +1087,11 @@ Nếu đã chuyển rồi, anh/chị bỏ qua tin này giúp lớp. Cảm ơn an
     } catch (e) {
       return [];
     }
+  }
+  // "Vừa thay đổi" chỉ hiện 3 ngày gần nhất. Dòng cũ chỉ ghi ngày/tháng nên so theo ngày/tháng.
+  function isRecentActivity(entry, today) {
+    const day = String(entry?.t || '').split(' ')[0];
+    return [0, 1, 2].some(n => dm(addDays(today, -n)) === day);
   }
   const baseTrigger = window.triggerAutoSyncIfNeeded;
   window.triggerAutoSyncIfNeeded = function (message) {

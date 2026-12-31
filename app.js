@@ -1615,6 +1615,7 @@ let expandedHistoryIds = new Set();
 // Mục Lịch sử: khối lớp mở sẵn, từng lớp thu gọn sẵn và chỉ mở khi được bấm
 let openHistoryClassGroups = new Set();
 let collapsedHistoryGrades = new Set();
+let historyOnlyMissing = false;
 let livePollingTimer = null;
 let currentCalendarBrush = 'cycle'; // 'cycle' | 1 | 2 | 3 | 0
 let uploadedReceiptBase64 = '';
@@ -2124,7 +2125,7 @@ function initStandaloneIosLifecycle() {
 
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && window.location?.protocol?.startsWith('http')) {
     navigator.serviceWorker
-      .register('./sw.js?v=20261231_v86', { updateViaCache: 'none' })
+      .register('./sw.js?v=20261231_v87', { updateViaCache: 'none' })
       .then(reg => {
         if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
       })
@@ -2362,7 +2363,7 @@ function loadUndoRedoHistoryFromLocal() {
       const parsedUndo = JSON.parse(rawUndo);
       if (Array.isArray(parsedUndo)) {
         actionUndoStack = parsedUndo
-          .filter(item => item && typeof item.stateJson === 'string')
+          .filter(item => item && typeof item.stateJson === 'string' && Date.now() - (item.createdAtMs || 0) < 86400000)
           .slice(-MAX_UNDO_HISTORY);
       }
     } else if (rawUndo && rawUndo.length > 450000) {
@@ -2375,7 +2376,7 @@ function loadUndoRedoHistoryFromLocal() {
       const parsedRedo = JSON.parse(rawRedo);
       if (Array.isArray(parsedRedo)) {
         actionRedoStack = parsedRedo
-          .filter(item => item && typeof item.stateJson === 'string')
+          .filter(item => item && typeof item.stateJson === 'string' && Date.now() - (item.createdAtMs || 0) < 86400000)
           .slice(-MAX_UNDO_HISTORY);
       }
     } else if (rawRedo && rawRedo.length > 450000) {
@@ -2638,24 +2639,28 @@ function detectActionDescription(prevJson, nextJsonOrObj) {
     if (nextSt.length < prevSt.length) {
       return `Xóa học sinh (${prevSt.length} → ${nextSt.length} HS)`;
     }
-    for (let i = 0; i < nextSt.length; i++) {
-      const a = prevSt[i];
-      const b = nextSt[i];
-      if (!a || !b) continue;
+    const prevById = new Map(prevSt.map(s => [s.id, s]));
+    for (const b of nextSt) {
+      const a = b && prevById.get(b.id);
+      if (!a) continue;
+      const who = `${b.fullName} (${b.studentCode || 'chưa có mã'})`;
+      if (a.className !== b.className) {
+        return `Chuyển lớp ${who}: ${a.className} → ${b.className}`;
+      }
       if (a.status !== b.status) {
-        return `Đổi trạng thái ${b.fullName}: ${a.status} → ${b.status}`;
+        return `Đổi trạng thái ${who}: ${a.status} → ${b.status}`;
       }
       if (Number(a.tuitionFee) !== Number(b.tuitionFee)) {
         if (prev.settings?.classSchedulesJson !== next.settings?.classSchedulesJson) {
           return `Tích buổi học & nhân học phí theo số buổi (${b.className || ''})`.trim();
         }
-        return `Đổi học phí ${b.fullName}: ${formatCurrency(a.tuitionFee)} → ${formatCurrency(b.tuitionFee)}`;
+        return `Đổi học phí ${who}: ${formatCurrency(a.tuitionFee)} → ${formatCurrency(b.tuitionFee)}`;
       }
       if ((a.note || '') !== (b.note || '')) {
-        return `Sửa ghi chú học sinh ${b.fullName}`;
+        return `Sửa ghi chú học sinh ${who}`;
       }
-      if (a.fullName !== b.fullName || a.className !== b.className) {
-        return `Cập nhật thông tin học sinh ${b.fullName}`;
+      if (a.fullName !== b.fullName) {
+        return `Cập nhật thông tin học sinh ${who}`;
       }
     }
     if (prev.settings?.studentAttendanceJson !== next.settings?.studentAttendanceJson) {
@@ -2742,7 +2747,8 @@ async function undoLastAction() {
   actionRedoStack.push({
     stateJson: currentJson,
     desc: prevSnapshot.desc || 'Thao tác trước đó',
-    time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+    createdAtMs: Date.now()
   });
   if (actionRedoStack.length > MAX_UNDO_HISTORY) {
     actionRedoStack = actionRedoStack.slice(-MAX_UNDO_HISTORY);
@@ -2780,7 +2786,8 @@ async function redoLastAction() {
   actionUndoStack.push({
     stateJson: currentJson,
     desc: nextSnapshot.desc || 'Thao tác làm lại',
-    time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+    createdAtMs: Date.now()
   });
   if (actionUndoStack.length > MAX_UNDO_HISTORY) {
     actionUndoStack = actionUndoStack.slice(-MAX_UNDO_HISTORY);
@@ -3229,7 +3236,7 @@ const WORKSPACE_PAGE_META = {
     subtitle: 'Tất cả buổi học của các lớp trong tuần, bấm vào một buổi để điểm danh và ghi nội dung'
   },
   contact: {
-    title: 'Liên lạc phụ huynh',
+    title: 'Phụ huynh',
     subtitle: 'Nhắc học phí, gửi báo cáo học tập và theo dõi học sinh hay vắng'
   },
   dashboard: {
@@ -3237,7 +3244,7 @@ const WORKSPACE_PAGE_META = {
     subtitle: 'Quản lý học sinh và tài chính • Bảng điều khiển thời gian thực'
   },
   students: {
-    title: 'Thống kê tất cả học sinh',
+    title: 'Học sinh',
     subtitle: 'Quản lý danh sách học sinh, ngày bắt đầu học và lũy kế các đợt học phí'
   },
   classbook: {
@@ -3245,7 +3252,7 @@ const WORKSPACE_PAGE_META = {
     subtitle: 'Quản lý sĩ số lớp, học phí theo đợt, duyệt học phí và lịch dạy trực tiếp'
   },
   attendance: {
-    title: 'Điểm danh & Lịch buổi học',
+    title: 'Điểm danh',
     subtitle: 'Tích chọn buổi dạy, theo dõi chuyên cần và chụp ảnh lịch học nhanh'
   },
   tuition: {
@@ -3253,19 +3260,19 @@ const WORKSPACE_PAGE_META = {
     subtitle: 'Quản lý sĩ số lớp, học phí theo đợt, duyệt học phí và lịch dạy trực tiếp'
   },
   finance: {
-    title: 'Quản lý Thu - Chi & Giao dịch',
+    title: 'Thu chi',
     subtitle: 'Duyệt chuyển khoản học phí từ Phụ huynh, quản lý phiếu thu/chi và đối soát giao dịch STK'
   },
   transactions: {
-    title: 'Quản lý Thu - Chi & Giao dịch',
+    title: 'Thu chi',
     subtitle: 'Duyệt chuyển khoản học phí từ Phụ huynh, quản lý phiếu thu/chi và đối soát giao dịch STK'
   },
   history: {
-    title: 'Báo cáo & Lịch sử các đợt',
+    title: 'Lịch sử đợt',
     subtitle: 'Lưu trữ nguyên vẹn sổ học phí và điểm danh của các đợt/tháng đã kết thúc'
   },
   settings: {
-    title: 'Cài đặt hệ thống & Đồng bộ',
+    title: 'Cài đặt',
     subtitle: 'Kết nối 2 chiều Google Sheets, cấu hình VietQR ngân hàng và SePay'
   }
 };
@@ -5835,15 +5842,12 @@ async function handleReviewPaymentRequest(requestId, decision, split = null) {
 
   // Tìm bản ghi học sinh & thông tin đợt tương ứng (Lớp học hiện tại hoặc Lịch sử cũ)
   const reqBatchInfo = resolveTransactionBatchInfo(req, appState);
-  const reqNameClean = removeVietnameseTones((req.studentName || '').toLowerCase()).trim();
+  const reqSameName = findStudentsByExactName(req.studentName);
   const student =
     reqBatchInfo.matchedStu ||
-    (appState.students || []).find(
-      s =>
-        s.id === req.studentRecordId ||
-        (s.studentCode && req.studentCode && s.studentCode === req.studentCode) ||
-        (reqNameClean && removeVietnameseTones((s.fullName || '').toLowerCase()).trim() === reqNameClean)
-    ) ||
+    (appState.students || []).find(s => s.id === req.studentRecordId) ||
+    (appState.students || []).find(s => s.studentCode && req.studentCode && s.studentCode === req.studentCode) ||
+    (!req.studentCode && reqSameName.length === 1 ? reqSameName[0] : null) ||
     reqBatchInfo.histMatchedStu ||
     findStudentAcrossCurrentAndHistory(req.studentRecordId || req.studentCode, appState);
 
@@ -6545,6 +6549,44 @@ function buildStudentStatsContext(scheduleMap = null) {
   };
 }
 
+function normalizePersonName(name) {
+  return removeVietnameseTones(String(name || '').toLowerCase()).replace(/\s+/g, ' ').trim();
+}
+
+// Hai bản ghi có phải cùng một học sinh không. Mã học sinh quyết định; trùng tên mà khác mã là hai em khác nhau.
+function isSameStudentRecord(a, b) {
+  if (!a || !b) return false;
+  const codeA = String(a.studentCode || '').trim().toUpperCase();
+  const codeB = String(b.studentCode || '').trim().toUpperCase();
+  const nameA = normalizePersonName(a.fullName);
+  const nameB = normalizePersonName(b.fullName);
+  const sameId = Boolean(a.id && a.id === b.id);
+  if (nameA && nameB && nameA !== nameB) {
+    // Cùng mã nhưng tên khác: chỉ là sửa tên / thêm tên đệm nếu còn chung từ 2 chữ, ngược lại mã đã cấp cho em khác
+    if (!sameId || codeA !== codeB) return false;
+    const wordsB = nameB.split(' ');
+    return nameA.split(' ').filter(w => wordsB.includes(w)).length >= 2;
+  }
+  if (sameId) return true;
+  if (codeA && codeB) return codeA === codeB;
+  return Boolean(nameA && nameA === nameB);
+}
+
+function findStudentsByExactName(name, list = appState.students) {
+  const q = normalizePersonName(name);
+  return q ? (list || []).filter(s => s && normalizePersonName(s.fullName) === q) : [];
+}
+
+// Lớp cũ chỉ hiện ở danh sách khi em chuyển vào lớp trong đợt đang học; lần chuyển từ các đợt trước xem trong hồ sơ
+function getRecentTransferFrom(s, stats, cfg) {
+  const last = (stats.transferHistory || []).filter(tr => tr && tr.toClass === s.className).pop();
+  const day = String(last?.transferredAt || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return '';
+  const monthAgo = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+  const since = cfg?.startDate && cfg.startDate > monthAgo ? cfg.startDate : monthAgo;
+  return day >= since ? last.fromClass : '';
+}
+
 function getStudentStatistics(s, ctx = null) {
   const metaMap = ctx ? ctx.metaMap : getStudentMetaMap();
   const { meta } = resolveStudentMetaEntry(metaMap, s, false);
@@ -6567,14 +6609,7 @@ function getStudentStatistics(s, ctx = null) {
   // Nguồn A: Duyệt tự động tất cả các đợt đã lưu trong Lịch sử (từ cũ nhất đến mới nhất)
   // Hỗ trợ đồng bộ lịch sử khi học sinh chuyển từ lớp cũ sang lớp mới
   chronologicalHist.forEach(hist => {
-    const matchedInHist = (hist.studentsSnapshot || []).find(hs => {
-      const hsNameClean = removeVietnameseTones((hs.fullName || '').toLowerCase()).trim();
-      const sameCode = hs.studentCode && s.studentCode && hs.studentCode === s.studentCode;
-      if (sameCode) {
-        return !cleanName || !hsNameClean || hsNameClean === cleanName;
-      }
-      return cleanName && hsNameClean === cleanName;
-    });
+    const matchedInHist = (hist.studentsSnapshot || []).find(hs => isSameStudentRecord(hs, s));
     if (matchedInHist) {
       if (matchedInHist.status !== 'Đã hoàn thành') totalPaidAmount += collectedFee(matchedInHist);
       const histCls = (hist.className || matchedInHist.className || s.className || '').trim();
@@ -6630,10 +6665,7 @@ function getStudentStatistics(s, ctx = null) {
   // Nguồn B: Duyệt tự động các bản ghi học phí hiện tại của học sinh trên hệ thống có trạng thái "Đã hoàn thành"
   let currentPaidCount = 0;
   (appState.students || []).forEach(hs => {
-    const hsNameClean = removeVietnameseTones((hs.fullName || '').toLowerCase()).trim();
-    const isSameStu =
-      (hs.studentCode && s.studentCode && hs.studentCode === s.studentCode && (!cleanName || hsNameClean === cleanName)) ||
-      (cleanName && hsNameClean === cleanName && hs.className === s.className);
+    const isSameStu = isSameStudentRecord(hs, s);
     if (isSameStu && hs.status !== 'Đã hoàn thành') totalPaidAmount += collectedFee(hs);
     if (isSameStu && hs.status === 'Đã hoàn thành') {
       const clsCfg = scheduleMap[hs.className];
@@ -6738,7 +6770,6 @@ function openStudentDetailModal(studentId) {
   const stats = getStudentStatistics(s);
   const historyList = typeof getClassHistoryList === 'function' ? getClassHistoryList() : [];
   const scheduleMap = typeof getClassSchedulesMap === 'function' ? getClassSchedulesMap() : {};
-  const cleanName = removeVietnameseTones((s.fullName || '').toLowerCase()).trim();
 
   // 1. Điền Header & 3 Ô Thống Kê Chính
   document.getElementById('stu-detail-code').textContent = s.studentCode || 'HS';
@@ -6774,11 +6805,7 @@ function openStudentDetailModal(studentId) {
   const seenBatchKeys = new Set();
   const chronologicalHist = [...historyList].reverse();
   chronologicalHist.forEach(hist => {
-    const matchedInHist = (hist.studentsSnapshot || []).find(
-      hs =>
-        (hs.studentCode && hs.studentCode === s.studentCode) ||
-        (cleanName && removeVietnameseTones((hs.fullName || '').toLowerCase()).trim() === cleanName)
-    );
+    const matchedInHist = (hist.studentsSnapshot || []).find(hs => isSameStudentRecord(hs, s));
     if (matchedInHist) {
       const clsName = hist.className || matchedInHist.className || s.className;
       const bKey = `${clsName}__${hist.periodLabel || ''}__${hist.batchLabel || hist.id}`;
@@ -7185,7 +7212,7 @@ async function openTransferStudentModal(studentId) {
 
   saveStateToLocal();
   await triggerAutoSyncIfNeeded(
-    `Đã chuyển học sinh "${liveStu.fullName}" từ Lớp ${oldClass} sang Lớp ${targetClass} & đồng bộ đầy đủ lịch sử!`
+    `Đã chuyển học sinh "${liveStu.fullName}" (${liveStu.studentCode || 'chưa có mã'}) từ Lớp ${oldClass} sang Lớp ${targetClass} & đồng bộ đầy đủ lịch sử!`
   );
 }
 
@@ -7337,10 +7364,10 @@ function renderAdminStudents() {
     const classTitlePart =
       currentClassFilter === 'ALL'
         ? selectedAllStuGradeFilter === 'ALL'
-          ? 'TẤT CẢ CÁC LỚP'
-          : `KHỐI ${selectedAllStuGradeFilter}`
-        : `LỚP ${currentClassFilter}`;
-    sheetTitleEl.textContent = `SỔ THỐNG KÊ HỌC SINH & QUẢN LÝ HỌC PHÍ - ${classTitlePart} (${timeDesc})`;
+          ? 'tất cả các lớp'
+          : `khối ${selectedAllStuGradeFilter}`
+        : `lớp ${currentClassFilter}`;
+    sheetTitleEl.textContent = `Sổ thống kê học sinh và học phí: ${classTitlePart} (${timeDesc})`;
   }
 
   const metaClassEl = document.getElementById('stu-meta-classname');
@@ -7679,6 +7706,7 @@ function renderAdminStudents() {
       const isPaid = s.status === 'Đã hoàn thành';
       const isPending = s.status === 'Chờ duyệt';
       const stats = studentStatsCache.get(s.id) || getStudentStatistics(s);
+      const recentFrom = getRecentTransferFrom(s, stats, getClassSchedulesMap()[s.className]);
       const statusCellClass = isPaid
         ? 'status-cell-paid'
         : isPending
@@ -7713,10 +7741,8 @@ function renderAdminStudents() {
                 : ''
             }
             ${
-              stats.previousClasses && stats.previousClasses.length > 0
-                ? `<div class="mt-0.5"><span class="inline-flex items-center gap-0.5 px-1 py-0.2 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-[10px]" title="Lịch sử lớp học trước đây"><i data-lucide="arrow-right-left" class="w-2.5 h-2.5"></i><span>Lớp cũ: ${escapeHtml(
-                    stats.previousClasses.join(', ')
-                  )}</span></span></div>`
+              recentFrom
+                ? `<div class="mt-0.5"><span class="inline-flex items-center gap-0.5 px-1 py-0.2 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-[10px]" title="Mới chuyển lớp trong đợt này"><i data-lucide="arrow-right-left" class="w-2.5 h-2.5"></i><span>Từ lớp ${escapeHtml(recentFrom)}</span></span></div>`
                 : ''
             }
             ${s.note ? `<div class="text-[11px] text-slate-500 italic mt-0.5 line-clamp-1" title="${escapeAttr(s.note)}">${escapeHtml(s.note)}</div>` : ''}
@@ -11553,10 +11579,13 @@ function findStudentInHistorySnapshot(hist, studentOrInfo) {
     if (byCode) return byCode;
   }
   if (targetName) {
-    const byName = hist.studentsSnapshot.find(
-      hs => hs && removeVietnameseTones(String(hs.fullName || '').toLowerCase()).trim() === targetName
+    const byName = hist.studentsSnapshot.filter(
+      hs =>
+        hs &&
+        (!targetCode || !String(hs.studentCode || '').trim()) &&
+        removeVietnameseTones(String(hs.fullName || '').toLowerCase()).trim() === targetName
     );
-    if (byName) return byName;
+    if (byName.length === 1) return byName[0];
   }
   return null;
 }
@@ -14797,10 +14826,8 @@ function resolveStudentFromModalInput(rawCodeOrName = '', explicitStuId = '', st
     }
     const q = removeVietnameseTones(targetStr.toLowerCase()).replace(/\s+/g, ' ').trim();
     if (!q) return null;
-    const byExactName = students.find(
-      s => s && removeVietnameseTones(String(s.fullName || '').toLowerCase()).replace(/\s+/g, ' ').trim() === q
-    );
-    if (byExactName) return byExactName;
+    const byExactName = findStudentsByExactName(q, students);
+    if (byExactName.length > 0) return byExactName.length === 1 ? byExactName[0] : null;
     const partialMatches = students.filter(s => {
       const sName = removeVietnameseTones(String(s?.fullName || '').toLowerCase()).replace(/\s+/g, ' ').trim();
       return sName && (sName.includes(q) || q.includes(sName));
@@ -15265,6 +15292,14 @@ function saveTransactionForm(event) {
   const rawStudentInput = (document.getElementById('trans-form-student-code')?.value || '').trim();
   const explicitStuId = (document.getElementById('trans-form-student-id')?.value || '').trim();
   const matchedStu = resolveStudentFromModalInput(rawStudentInput, explicitStuId, appState);
+  const sameNameList = matchedStu ? [] : findStudentsByExactName(rawStudentInput);
+  if (sameNameList.length > 1) {
+    showToast(
+      `Có ${sameNameList.length} em trùng tên: ${sameNameList.map(x => `${x.studentCode} (${x.className})`).join(', ')}. Hãy nhập mã học sinh.`,
+      'warning'
+    );
+    return;
+  }
   const studentCode = matchedStu
     ? String(matchedStu.studentCode || '').trim().toUpperCase()
     : extractCleanStudentCodeToken(rawStudentInput) || rawStudentInput.toUpperCase();
@@ -18757,6 +18792,7 @@ function renderAdminClassbook() {
         const isPaid = s.status === 'Đã hoàn thành';
         const isPending = s.status === 'Chờ duyệt';
         const stats = getStudentStatistics(s, cbStatsCtx);
+      const recentFrom = getRecentTransferFrom(s, stats, cbStatsCtx.scheduleMap[s.className]);
         const statusCellClass = isPaid
           ? 'status-cell-paid'
           : isPending
@@ -18803,10 +18839,8 @@ function renderAdminClassbook() {
                   >+</button>
                 </div>
                 ${
-                  stats.previousClasses && stats.previousClasses.length > 0
-                    ? `<span class="inline-flex items-center gap-0.5 px-1 py-0.2 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-[10px]" title="Lịch sử lớp học trước đây"><i data-lucide="arrow-right-left" class="w-2.5 h-2.5"></i><span>Lớp cũ: ${escapeHtml(
-                        stats.previousClasses.join(', ')
-                      )}</span></span>`
+                  recentFrom
+                    ? `<span class="inline-flex items-center gap-0.5 px-1 py-0.2 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-[10px]" title="Mới chuyển lớp trong đợt này"><i data-lucide="arrow-right-left" class="w-2.5 h-2.5"></i><span>Từ lớp ${escapeHtml(recentFrom)}</span></span>`
                     : ''
                 }
               </div>
@@ -22135,7 +22169,7 @@ function setHistoryClassFilter(className) {
   const cls = String(className || 'ALL').trim() || 'ALL';
   const filterSelect = document.getElementById('history-filter-class');
   if (cls !== 'ALL') {
-    openHistoryClassGroup(cls);
+    openHistoryClassGroups.add(cls);
     const clsGrade = getGradeCategoryForClassName(cls);
     if (selectedHistoryGradeFilter !== 'ALL' && clsGrade !== selectedHistoryGradeFilter) {
       selectedHistoryGradeFilter = clsGrade;
@@ -22158,7 +22192,7 @@ function handleHistoryClassFilterChange() {
   const filterSelect = document.getElementById('history-filter-class');
   const val = String(filterSelect?.value || 'ALL').trim() || 'ALL';
   if (val !== 'ALL') {
-    openHistoryClassGroup(val);
+    openHistoryClassGroups.add(val);
   }
   saveUiViewState();
   renderAdminHistory();
@@ -22169,6 +22203,22 @@ function openHistoryClassGroup(className) {
   if (!cls) return;
   openHistoryClassGroups.add(cls);
   collapsedHistoryGrades.delete(getGradeCategoryForClassName(cls));
+  // Mở thẳng tới một đợt thì đợt đó phải hiện, kể cả khi đã thu đủ
+  historyOnlyMissing = false;
+}
+
+function toggleHistoryOnlyMissing() {
+  historyOnlyMissing = !historyOnlyMissing;
+  renderAdminHistory();
+}
+
+function historyMoneyOf(batches) {
+  const students = batches.flatMap(h => h.studentsSnapshot || []);
+  return {
+    expected: students.reduce((sum, s) => sum + (Number(s.tuitionFee) || 0), 0),
+    collected: students.reduce((sum, s) => sum + collectedFee(s), 0),
+    missing: missingFees(students)
+  };
 }
 
 // Vẽ lại nhưng giữ khối vừa bấm đứng yên trên màn hình
@@ -22821,9 +22871,30 @@ function renderAdminHistory() {
   }
 
   // 3. Lọc các đợt theo Khối + Lớp đang chọn
-  const filteredHistory = historyInGrade.filter(
+  const historyInScope = historyInGrade.filter(
     h => activeClassFilter === 'ALL' || h.className === activeClassFilter
   );
+  const batchesMissing = historyInScope.filter(h => missingFees(h.studentsSnapshot || []) > 0);
+  const filteredHistory = historyOnlyMissing ? batchesMissing : historyInScope;
+  const scopeMoney = historyMoneyOf(historyInScope);
+  const summaryHtml = `
+    <div class="ws-hist-summary">
+      <div class="tc-kpi-strip grid grid-cols-2 lg:grid-cols-4">
+        <div class="tc-kpi-cell"><span class="tc-kpi-label">Số đợt đã lưu</span><div class="tc-kpi-value">${historyInScope.length}</div></div>
+        <div class="tc-kpi-cell"><span class="tc-kpi-label">Đã thu</span><div class="tc-kpi-value text-emerald-700">${formatCurrency(scopeMoney.collected)}</div></div>
+        <div class="tc-kpi-cell"><span class="tc-kpi-label">Còn thiếu</span><div class="tc-kpi-value text-rose-600">${formatCurrency(scopeMoney.missing)}</div></div>
+        <div class="tc-kpi-cell"><span class="tc-kpi-label">Đợt chưa thu đủ</span><div class="tc-kpi-value">${batchesMissing.length}</div></div>
+      </div>
+      <div class="ws-hist-tools">
+        <span class="ws-empty">Bấm vào một lớp để xem các đợt của lớp đó.</span>
+        <button type="button" class="ws-btn ws-btn-sm" aria-pressed="${historyOnlyMissing}" onclick="toggleHistoryOnlyMissing()">Chỉ xem đợt chưa thu đủ (${batchesMissing.length})</button>
+      </div>
+    </div>`;
+
+  if (filteredHistory.length === 0 && historyInScope.length > 0) {
+    container.innerHTML = summaryHtml + '<div class="ws-card ws-empty">Tất cả các đợt ở đây đã thu đủ học phí.</div>';
+    return;
+  }
 
   if (filteredHistory.length === 0) {
     container.innerHTML = `
@@ -22873,7 +22944,7 @@ function renderAdminHistory() {
     ...Array.from(batchesByGradeMap.keys()).filter(k => !gradeOrderKeys.includes(k))
   ];
 
-  container.innerHTML = orderedGradeKeys
+  container.innerHTML = summaryHtml + orderedGradeKeys
     .map(gradeKey => {
       const gradeLabel = getGradeLabelByKey(gradeKey);
       const classMap = batchesByGradeMap.get(gradeKey);
@@ -22894,6 +22965,11 @@ function renderAdminHistory() {
           const isClassCollapsed = !openHistoryClassGroups.has(clsName);
           const allExpanded = classBatches.every(h => expandedHistoryIds.has(h.id));
           const batchSummaryTags = classBatches.map(h => h.batchLabel || 'ĐỢT CŨ').join(' • ');
+          const classMoney = historyMoneyOf(classBatches);
+          const paidPct =
+            classMoney.expected > 0
+              ? Math.min(100, Math.round((1 - classMoney.missing / classMoney.expected) * 100))
+              : 0;
           const batchRowsHtml = isClassCollapsed
             ? ''
             : classBatches
@@ -22904,29 +22980,20 @@ function renderAdminHistory() {
             <div class="tc-history-class-group${isClassCollapsed ? '' : ' is-open'}" data-history-class="${escapeAttr(clsName)}">
               <div class="tc-history-class-header">
                 <div
-                  class="flex flex-wrap items-center gap-2.5 min-w-0 flex-1 cursor-pointer"
+                  class="ws-hist-class"
                   onclick="toggleHistoryClassGroup('${escapeAttr(clsName)}')"
-                  title="Bấm để thu gọn hoặc mở danh sách các đợt cũ của lớp ${escapeAttr(clsName)}"
+                  title="Các đợt đã lưu: ${escapeAttr(batchSummaryTags)}"
                 >
-                  <div class="w-9 h-9 rounded-xl bg-[#1f3d6e] text-white flex items-center justify-center font-extrabold text-[11px] shrink-0">
-                    LỚP
-                  </div>
-                  <div class="min-w-0">
-                    <div class="flex flex-wrap items-center gap-1.5">
-                      <h4 class="font-extrabold text-slate-900 dark:text-slate-100 text-sm sm:text-base">
-                        Lớp ${escapeHtml(clsName)}
-                      </h4>
-                      <span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 border border-blue-200 text-[11px] font-extrabold">
-                        ${escapeHtml(gradeLabel)}
-                      </span>
-                      <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-extrabold">
-                        ${classBatches.length} đợt đã lưu
-                      </span>
-                    </div>
-                    <p class="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-0.5 truncate" title="${escapeAttr(batchSummaryTags)}">
-                      Danh sách đợt cũ: <strong>${escapeHtml(batchSummaryTags)}</strong>
-                    </p>
-                  </div>
+                  <h4>Lớp ${escapeHtml(clsName)}</h4>
+                  <span class="ws-meter"><span style="width: ${paidPct}%"></span></span>
+                  <p>
+                    <span>${classBatches.length} đợt, đã thu ${formatCurrency(classMoney.collected)}</span>
+                    ${
+                      classMoney.missing > 0
+                        ? `<strong class="is-red">Thiếu ${formatCurrency(classMoney.missing)}</strong>`
+                        : '<strong class="is-green">Đã thu đủ</strong>'
+                    }
+                  </p>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">
@@ -22993,9 +23060,7 @@ function renderAdminHistory() {
               <button type="button" aria-expanded="${!isGradeCollapsed}" aria-label="Mở hoặc thu gọn ${escapeAttr(gradeLabel)}" class="cursor-pointer text-slate-600 dark:text-slate-300">
                 <i data-lucide="${isGradeCollapsed ? 'chevron-right' : 'chevron-down'}" class="w-4 h-4"></i>
               </button>
-              <span class="px-2.5 py-1 rounded-lg bg-[#1f3d6e] text-white font-extrabold text-xs uppercase tracking-wide">
-                ${escapeHtml(gradeLabel)}
-              </span>
+              <span class="tc-history-grade-name">${escapeHtml(gradeLabel)}</span>
               <span class="text-xs font-bold text-slate-600 dark:text-slate-300">
                 ${sortedClasses.length} lớp • ${gradeTotalBatches} đợt đã lưu
               </span>

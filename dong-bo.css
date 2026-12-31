@@ -1,0 +1,311 @@
+/* ==========================================================================
+   Đồng bộ các trang cũ (Lớp học, Học sinh, Điểm danh, Thu chi, Tổng quan,
+   Lịch sử đợt, Cài đặt) theo kiểu của Hôm nay, Lịch dạy, Phụ huynh.
+   Nạp sau workspace.css, dùng chung bộ màu --ws-*. Gỡ file này là về kiểu cũ.
+
+   Quy ước: mực tím = nút chính, trắng viền xám = nút phụ, chữ đỏ = xóa.
+   Xanh / vàng / đỏ nhạt chỉ dùng cho trạng thái.
+   Nhãn Đợt, Danh mục, Phương thức giữ màu riêng để dễ phân biệt.
+   ========================================================================== */
+
+/* ------------------------------------------------ Chữ */
+#admin-view :is(.text-\[9px\], .text-\[10px\], .text-\[11px\], .tc-kpi-sub) {
+  font-size: 12px;
+}
+#admin-view :is(.font-black, .font-extrabold) {
+  font-weight: 700;
+}
+#admin-view .tc-kpi-value {
+  font-weight: 700;
+}
+#admin-view :is(.tc-cb-group-label, .tc-cb-batch-label) {
+  color: var(--ws-muted) !important;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* ------------------------------------------------ Thẻ và khung */
+#admin-view :is(
+  .bento-card, .modern-sheet-card, .modern-kpi-card, .tc-kpi-strip, .tc-cb-toolbar-card,
+  .tc-history-class-group, .class-selector-item:not(.is-active)
+) {
+  border-color: var(--ws-line) !important;
+  background-color: var(--ws-surface) !important;
+  box-shadow: none;
+}
+#admin-view .tc-kpi-cell {
+  border-color: var(--ws-line);
+}
+#admin-view :is(.tc-kpi-label, .tc-kpi-sub) {
+  color: var(--ws-muted);
+}
+#admin-view :is(.sheet-sub-bar, .tc-cb-batch-bar) {
+  border-color: var(--ws-line) !important;
+  background-color: var(--ws-surface) !important;
+}
+#admin-view :is(.tc-cb-action-group, .tc-cb-utility-group) {
+  padding: 0;
+  border: 0;
+  background: transparent !important;
+}
+
+/* ------------------------------------------------ Tiêu đề khung và đầu bảng: nền sáng thay dải xanh đậm.
+   Bảng Số buổi học giữ nền bảng xanh cho giống ảnh gửi phụ huynh. */
+#admin-view div.sheet-navy-header {
+  padding: 0.8rem 1rem;
+  border-bottom: 1px solid var(--ws-line);
+  background: var(--ws-surface) !important;
+  color: var(--ws-text) !important;
+}
+#admin-view div.sheet-navy-header .font-bold.text-sm {
+  font-size: 15px;
+}
+#admin-view div.sheet-navy-header :is(span, svg) {
+  color: inherit !important;
+}
+#admin-view div.sheet-navy-header svg {
+  color: var(--ws-muted) !important;
+}
+#admin-view div.sheet-navy-header span[class*='rounded'] {
+  border: 0;
+  background: var(--ws-hover) !important;
+  color: var(--ws-muted) !important;
+  font-weight: 600;
+}
+#admin-view tr.sheet-navy-header:not(:has(> th[colspan])) {
+  background: var(--ws-hover) !important;
+}
+#admin-view tr.sheet-navy-header:not(:has(> th[colspan])) > :is(th, td) {
+  border-color: var(--ws-line) !important;
+  background: var(--ws-hover) !important;
+  color: var(--ws-muted) !important;
+  font-weight: 600;
+}
+#admin-view tr.sheet-navy-header:not(:has(> th[colspan])) span {
+  background: transparent;
+  color: inherit !important;
+}
+#admin-view #att-matrix-table tr.sheet-navy-header span.text-white {
+  color: var(--ws-text) !important;
+}
+
+/* ------------------------------------------------ Nút */
+#admin-view :is(button, a, label):is(
+  .bg-emerald-600, .bg-indigo-600, .bg-slate-900, .bg-\[\#141414\], .bg-amber-500, .tc-cb-cta-btn
+):not([onclick*='Brush']):not([onclick*='setAttendanceStatus']) {
+  border-color: var(--ws-ink) !important;
+  background: var(--ws-ink) !important;
+  box-shadow: none;
+  color: var(--ws-ink-on) !important;
+}
+#admin-view :is(button, a, label):is(
+  .bg-emerald-600, .bg-indigo-600, .bg-slate-900, .bg-\[\#141414\], .bg-amber-500, .tc-cb-cta-btn
+):not([onclick*='Brush']):hover {
+  background: var(--brand-primary-hover) !important;
+}
+#admin-view :is(button, a):is(.bg-emerald-600, .bg-indigo-600, .bg-slate-900, .bg-\[\#141414\], .tc-cb-cta-btn) svg {
+  color: inherit !important;
+}
+
+/* Nút phụ: một kiểu trắng viền xám */
+#admin-view :is(button, a):is(
+  .bg-emerald-50, .bg-teal-50, .bg-blue-50, .bg-indigo-50, .bg-sky-50, .bg-violet-50, .bg-amber-50,
+  .bg-slate-50, .bg-slate-100, .tc-cb-util-btn, .tc-cb-finance-link
+):not([onclick*='Brush']):not(#att-matrix-table *):not([class*='badge']):not([onclick*='openFinanceForBatch'].rounded-full),
+#admin-view :is(button, a):is(.border-slate-200, .border-slate-300).bg-white {
+  border: 1px solid var(--ws-line);
+  background: var(--ws-surface) !important;
+  color: var(--ws-text) !important;
+  font-weight: 600;
+}
+#admin-view :is(button, a):is(
+  .bg-emerald-50, .bg-teal-50, .bg-blue-50, .bg-indigo-50, .bg-sky-50, .bg-violet-50, .bg-amber-50,
+  .bg-slate-50, .bg-slate-100, .tc-cb-util-btn, .tc-cb-finance-link
+):not([onclick*='Brush']):not(#att-matrix-table *):hover,
+#admin-view :is(button, a):is(.border-slate-200, .border-slate-300).bg-white:hover {
+  border-color: var(--ws-ink-text) !important;
+  background: var(--ws-hover) !important;
+  color: var(--ws-text) !important;
+}
+
+/* Nút xóa / từ chối: trắng, chữ đỏ */
+#admin-view :is(button, a):is(.bg-rose-50, .bg-red-50, .text-rose-600.bg-white, .text-rose-700.bg-white):not([onclick*='Brush']):not(#att-matrix-table *) {
+  border: 1px solid var(--ws-line);
+  background: var(--ws-surface) !important;
+  color: var(--ws-red) !important;
+  font-weight: 600;
+}
+#admin-view :is(button, a):is(.bg-rose-50, .bg-red-50, .text-rose-600.bg-white, .text-rose-700.bg-white):not([onclick*='Brush']):not(#att-matrix-table *):hover {
+  border-color: var(--ws-red) !important;
+  background: var(--ws-red-soft) !important;
+}
+#admin-view :is(button, a):is(.px-2\.5, .px-3, .px-3\.5, .px-4).rounded-full:not(#att-matrix-table *):not(#sepay-live-banner *) {
+  border-radius: 8px;
+}
+
+/* ------------------------------------------------ Nhãn trạng thái (không phải nút) */
+#admin-view span:is(.bg-emerald-50, .bg-emerald-100):not(#att-matrix-table *) {
+  border-color: transparent !important;
+  background: var(--ws-green-soft) !important;
+  color: var(--ws-green) !important;
+}
+#admin-view span:is(.bg-amber-50, .bg-amber-100, .bg-orange-50, .bg-orange-100):not([class*='badge']):not(#att-matrix-table *) {
+  border-color: transparent !important;
+  background: var(--ws-amber-soft) !important;
+  color: var(--ws-amber) !important;
+}
+#admin-view span:is(.bg-rose-50, .bg-rose-100, .bg-rose-600, .bg-orange-600):not(#att-matrix-table *) {
+  border-color: transparent !important;
+  background: var(--ws-red-soft) !important;
+  color: var(--ws-red) !important;
+}
+#admin-view span:is(.bg-blue-50, .bg-blue-100, .bg-indigo-50, .bg-indigo-100):not([class*='badge']):not(#att-matrix-table *) {
+  border-color: transparent !important;
+  background: var(--ws-hover) !important;
+  color: var(--ws-muted) !important;
+}
+
+/* ------------------------------------------------ Thẻ chọn lớp: hiện đủ tên lớp, thẻ đang chọn dịu hơn */
+#admin-view .class-selector-item > div:first-child {
+  align-items: flex-start;
+}
+#admin-view .class-selector-item > div:first-child > span.truncate:first-child {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal !important;
+  font-size: 14px;
+  line-height: 1.35;
+}
+#admin-view .class-selector-item.is-active {
+  border-color: var(--ws-ink-text) !important;
+  background: var(--ws-ink-soft) !important;
+  box-shadow: inset 0 0 0 1px var(--ws-ink-text);
+}
+#admin-view .class-selector-item.is-active :is(span, svg, div) {
+  color: var(--ws-text) !important;
+}
+#admin-view .class-selector-item.is-active span.rounded-full {
+  background: var(--ws-ink) !important;
+  color: var(--ws-ink-on) !important;
+}
+#admin-view .class-selector-item .class-card-progress-track {
+  height: 6px;
+  background: var(--ws-line) !important;
+}
+#admin-view .class-selector-item .class-card-progress-fill {
+  background: var(--ws-green) !important;
+}
+
+/* ------------------------------------------------ Lịch sử đợt */
+.ws-hist-summary {
+  display: grid;
+  gap: 0.75rem;
+}
+.ws-hist-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+.ws-btn[aria-pressed='true'] {
+  border-color: var(--ws-ink-text);
+  background: var(--ws-ink-soft);
+  color: var(--ws-ink-text);
+}
+#admin-view .tc-history-grade-header {
+  padding: 0.35rem 0.1rem;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+}
+#admin-view .tc-history-grade-name {
+  color: var(--ws-text);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+#admin-view .tc-history-class-header {
+  border-color: var(--ws-line) !important;
+  background: var(--ws-surface) !important;
+}
+.ws-hist-class {
+  display: grid;
+  flex: 1 1 240px;
+  gap: 0.35rem;
+  min-width: 0;
+  cursor: pointer;
+}
+.ws-hist-class h4 {
+  color: var(--ws-text);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.ws-hist-class p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+  color: var(--ws-muted);
+  font-size: 13px;
+}
+.ws-hist-class p strong {
+  font-weight: 600;
+}
+.ws-hist-class .is-red {
+  color: var(--ws-red);
+}
+.ws-hist-class .is-green {
+  color: var(--ws-green);
+}
+.is-open .ws-hist-class {
+  max-width: 420px;
+}
+#admin-view .tc-history-class-group:not(.is-open) .tc-history-class-header {
+  align-items: flex-start;
+}
+#admin-view .tc-history-batch-row.is-expanded > div {
+  border: 1px solid var(--ws-line);
+  border-radius: 12px;
+}
+#admin-view .tc-history-batch-row.is-expanded .bg-\[\#141414\] {
+  border-bottom: 1px solid var(--ws-line);
+  background: var(--ws-ink-soft) !important;
+  color: var(--ws-text) !important;
+}
+#admin-view .tc-history-batch-row.is-expanded .bg-\[\#141414\] > div:first-child > span:not(:first-child) {
+  color: var(--ws-text) !important;
+  text-transform: none;
+}
+#admin-view .tc-history-batch-row.is-expanded .bg-\[\#141414\] button:not(.bg-blue-600) {
+  border: 1px solid var(--ws-line) !important;
+  background: var(--ws-surface) !important;
+  color: var(--ws-text) !important;
+}
+#admin-view .tc-history-batch-row.is-expanded .bg-\[\#141414\] button.text-rose-200 {
+  color: var(--ws-red) !important;
+}
+
+#admin-view .tc-workspace-top-card.tc-workspace-top-card {
+  background: transparent !important;
+}
+#admin-view .tc-history-batch-row.is-expanded .sheet-table:not(.table-fixed) td:nth-child(2):not([colspan]) {
+  min-width: 170px;
+}
+
+/* Sổ thu chi: cột thao tác luôn nhìn thấy khi bảng phải cuộn ngang */
+@media (min-width: 1024px) {
+  #admin-view #finance-transactions-table > tbody > tr > td:last-child:not([colspan]) {
+    position: sticky;
+    right: 0;
+    background: var(--ws-surface);
+    box-shadow: inset 1px 0 0 var(--ws-line);
+  }
+  #admin-view #finance-transactions-table > thead > tr:first-child > :is(th, td):last-child {
+    position: sticky;
+    right: 0;
+  }
+}
