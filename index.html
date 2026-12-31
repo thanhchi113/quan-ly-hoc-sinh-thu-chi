@@ -58,9 +58,9 @@
     onerror="var s=document.createElement('script');s.src='https://unpkg.com/chart.js';s.async=true;document.head.appendChild(s);"
   ></script>
   <!-- Custom Styles -->
-  <link rel="stylesheet" href="styles.css?v=20261231_v87" />
-  <link rel="stylesheet" href="workspace.css?v=20261231_v87" />
-  <link rel="stylesheet" href="dong-bo.css?v=20261231_v87" />
+  <link rel="stylesheet" href="styles.css?v=20261231_v88" />
+  <link rel="stylesheet" href="workspace.css?v=20261231_v88" />
+  <link rel="stylesheet" href="dong-bo.css?v=20261231_v88" />
 </head>
 <body class="min-h-screen flex flex-col mobile-safe-bottom" data-ws-mode="parent" data-ws-auth="0" data-ws-tab="today">
 
@@ -179,16 +179,6 @@
         >
           <i data-lucide="smartphone" class="w-3.5 h-3.5 shrink-0"></i>
           <span>App iOS</span>
-        </button>
-
-        <button
-          id="btn-quick-sync"
-          onclick="syncAllToGoogleSheet(true)"
-          title="Đẩy toàn bộ dữ liệu từ Web lên Google Sheet (1 chiều Web → Sheet)"
-          class="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[13px] font-medium bg-[#ffffff] text-[#0a0a0a] border border-[#d5d7da] hover:bg-[#eeeeee] transition cursor-pointer whitespace-nowrap"
-        >
-          <i data-lucide="cloud-upload" class="w-3.5 h-3.5 shrink-0" id="icon-quick-sync"></i>
-          <span>Đẩy lên Sheet</span>
         </button>
 
         <!-- Notification Bell Icon -->
@@ -507,9 +497,12 @@
             </div>
 
             <div class="ws-side-foot">
-              <button type="button" id="side-nav-cloud-sync" onclick="syncAllToGoogleSheet(true)" title="Đẩy dữ liệu từ Web lên Google Sheet" class="tc-nav-item">
-                <span class="tc-nav-icon"><i data-lucide="cloud-upload" class="w-4 h-4"></i></span>
-                <span class="tc-sidebar-label">Đẩy lên Sheet</span>
+              <button type="button" id="side-nav-cloud-sync" onclick="syncAllToGoogleSheet(true)" title="Web tự lưu lên Google Sheet. Bấm để lưu ngay" data-sync="idle" class="tc-nav-item ws-sync-btn">
+                <span class="tc-nav-icon"><i data-lucide="save" class="w-4 h-4"></i></span>
+                <span class="tc-sidebar-label">
+                  <span>Lưu Sheet</span>
+                  <span id="sheet-sync-state" class="ws-sync-state" role="status">Tự lưu sau mỗi thay đổi</span>
+                </span>
               </button>
               <button type="button" data-ws="toggle-rail" title="Thu gọn hoặc mở rộng menu" class="tc-nav-item ws-rail-toggle">
                 <span class="tc-nav-icon"><i data-lucide="chevrons-left" class="w-4 h-4"></i></span>
@@ -5447,6 +5440,11 @@
       </div>
     </div>
 
+    <div id="tc-notif-device-row" class="ws-notif-device hidden">
+      <span id="tc-notif-device-text"></span>
+      <button type="button" id="tc-notif-device-btn" onclick="enableDeviceNotifications()">Bật thông báo</button>
+    </div>
+
     <div id="tc-notif-body" class="max-h-[70vh] overflow-y-auto divide-y divide-slate-100 text-xs">
       <!-- Rendered dynamically by renderTcNotificationPopover() -->
     </div>
@@ -6006,7 +6004,7 @@
   <div id="toast-container" class="fixed bottom-20 inset-x-0 sm:inset-x-auto sm:right-5 mx-auto sm:mx-0 z-50 space-y-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
   <!-- Main Application Logic -->
-  <script src="app.js?v=20261231_v87"></script>
-  <script src="workspace.js?v=20261231_v87"></script>
+  <script src="app.js?v=20261231_v88"></script>
+  <script src="workspace.js?v=20261231_v88"></script>
 </body>
 </html>

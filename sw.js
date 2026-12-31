@@ -1,4 +1,4 @@
-const CACHE_NAME = 'thanhchi-edu-shell-v87';
+const CACHE_NAME = 'thanhchi-edu-shell-v88';
 const SHELL_ASSETS = ['./', './index.html', './styles.css', './workspace.css', './dong-bo.css', './app.js', './workspace.js', './manifest.webmanifest', './apple-touch-icon.png'];
 
 self.addEventListener('install', event => {
@@ -56,5 +56,17 @@ self.addEventListener('fetch', event => {
           return isDocRequest ? caches.match('./index.html', { ignoreSearch: true }) : Response.error();
         })
       )
+  );
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+      const client = list[0];
+      if (!client) return self.clients.openWindow('./');
+      client.postMessage({ type: 'open-pending-payments' });
+      return client.focus();
+    })
   );
 });

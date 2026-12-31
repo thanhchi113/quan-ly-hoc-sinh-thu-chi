@@ -75,10 +75,8 @@ html.dark-mode {
 /* ------------------------------------------------ Ẩn điều khiển quản lý khỏi phụ huynh */
 body:not([data-ws-mode='admin']) .ws-admin-only,
 body[data-ws-auth='0'] .ws-admin-only,
-body[data-ws-auth='0'] #btn-quick-sync,
 body[data-ws-auth='0'] #btn-header-notifications,
 body[data-ws-auth='0'] #nav-pending-badge,
-body[data-ws-mode='parent'] #btn-quick-sync,
 body[data-ws-mode='parent'] #btn-mode-sandbox,
 body[data-ws-auth='1'] #btn-mode-sandbox {
   display: none !important;
@@ -101,19 +99,6 @@ body[data-ws-auth='1'] #btn-mode-sandbox {
   height: 36px;
   padding: 0;
   justify-content: center;
-}
-#btn-quick-sync {
-  height: 36px;
-}
-@media (min-width: 1024px) and (max-width: 1439px) {
-  #btn-quick-sync > span {
-    display: none;
-  }
-  #btn-quick-sync {
-    width: 36px;
-    padding: 0;
-    justify-content: center;
-  }
 }
 
 .ws-search-trigger {
@@ -275,8 +260,69 @@ kbd {
   margin-top: 0.1rem;
 }
 .ws-side-foot {
+  position: sticky;
+  bottom: 0;
+  background: var(--bg-main);
   padding-top: 0.5rem;
   border-top: 1px solid var(--ws-line);
+}
+.tc-sidebar .ws-sync-btn,
+.tc-sidebar .ws-sync-btn:hover {
+  min-height: 48px;
+}
+.ws-sync-btn .tc-sidebar-label > span {
+  display: block;
+  line-height: 1.35;
+}
+.ws-sync-btn .ws-sync-state {
+  color: var(--ws-muted);
+  font-size: 12px;
+  font-weight: 400;
+  white-space: normal;
+}
+.ws-sync-btn:disabled {
+  cursor: default;
+}
+.ws-sync-btn:is([data-sync='error'], [data-sync='offline']) .ws-sync-state {
+  color: var(--ws-red);
+}
+.tc-sidebar .ws-sync-btn:is([data-sync='error'], [data-sync='offline']) .tc-nav-icon {
+  color: var(--ws-red) !important;
+}
+.ws-notif-device {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  border-bottom: 1px solid var(--ws-line);
+  background: var(--ws-ink-soft);
+  color: var(--ws-text);
+  font-size: 13px;
+}
+.ws-notif-device.hidden {
+  display: none;
+}
+.ws-notif-device button {
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 0.75rem;
+  border-radius: 8px;
+  background: var(--ws-ink);
+  color: var(--ws-ink-on);
+  font-weight: 600;
+}
+.ws-notif-device button.hidden {
+  display: none;
+}
+.tc-toast-action {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  color: inherit;
+  font-weight: 700;
 }
 html.dark-mode .tc-sidebar .tc-nav-item.is-active {
   border-color: transparent !important;
@@ -333,6 +379,9 @@ html.dark-mode .tc-workspace-top-card.tc-workspace-top-card {
     flex: none;
     max-width: 100%;
   }
+  .ws-rail .ws-sync-state {
+    display: none !important;
+  }
   .ws-rail .tc-sidebar .tc-sidebar-badge:not(.is-alert) {
     display: none;
   }
@@ -357,6 +406,10 @@ html.dark-mode .tc-workspace-top-card.tc-workspace-top-card {
   }
 }
 @media (max-width: 1023px) {
+  .ws-side-foot {
+    position: static;
+    background: transparent;
+  }
   .ws-rail-toggle {
     display: none !important;
   }

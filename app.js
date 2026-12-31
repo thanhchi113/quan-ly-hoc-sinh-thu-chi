@@ -1664,11 +1664,35 @@ function isLocalStateEmpty() {
   return !(appState.students || []).length && !(appState.transactions || []).length && !(appState.paymentRequests || []).length;
 }
 
+// Khi ghi Sheet, máy chủ tự chép dòng SePay mới vào Sổ thu chi. Dòng chưa web nào xử lý, hoặc đang chờ duyệt,
+// phải bỏ khỏi sổ lúc nạp; nếu giữ lại, web tưởng đã ghi sổ rồi nên không tạo yêu cầu chờ duyệt và không báo.
+function dropUnprocessedSepayCopies(data) {
+  const transactions = data.transactions || [];
+  let processed = [];
+  try {
+    processed = JSON.parse(data.settings?.processedSepayTxIdsJson || '[]');
+  } catch (e) {}
+  if (!Array.isArray(processed) || !processed.length) return transactions;
+  const processedSet = new Set(processed.map(k => String(k).trim()));
+  const pendingRefs = new Set(
+    (data.paymentRequests || []).filter(r => r && r.status === 'Chờ duyệt').map(r => normalizeBankAlertMatchKey(r.id))
+  );
+  // Danh sách đã xử lý chỉ giữ các mã gần đây, nên không xét giao dịch cũ hơn 30 ngày
+  const oldest = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+  return transactions.filter(t => {
+    const id = String(t?.id || '').trim();
+    if (!/^GD_SEPAY_/.test(id) || !/SePay/.test(String(t.createdBy || ''))) return true;
+    if (String(t.date || '').replace(/^'/, '') < oldest) return true;
+    const ref = normalizeBankAlertMatchKey(id);
+    return !pendingRefs.has(ref) && (processedSet.has(id) || processedSet.has(ref));
+  });
+}
+
 function applySheetDataToWeb(data) {
   appState = repairCorruptedStatusAndPeriodV58(
     purgeDraftDataFromState({
       students: data.students || [],
-      transactions: data.transactions || [],
+      transactions: dropUnprocessedSepayCopies(data),
       paymentRequests: data.paymentRequests || [],
       settings: { ...getInitialAppState().settings, ...(data.settings || {}) }
     })
@@ -1730,7 +1754,8 @@ function prepareAdminData() {
 async function startAdminSession() {
   try {
     await prepareAdminData();
-    await pollSepayNewResults(false, true);
+    const res = await pollSepayNewResults(false, true);
+    if (!(res?.newPendingReqs || []).length) remindPendingPayments();
   } catch (err) {
     console.warn('Chưa tải được dữ liệu từ Google Sheet:', err);
     if (isAdminAuthenticated()) showToast('Chưa tải được dữ liệu từ Google Sheet: ' + err.message, 'warning');
@@ -2125,7 +2150,7 @@ function initStandaloneIosLifecycle() {
 
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && window.location?.protocol?.startsWith('http')) {
     navigator.serviceWorker
-      .register('./sw.js?v=20261231_v87', { updateViaCache: 'none' })
+      .register('./sw.js?v=20261231_v88', { updateViaCache: 'none' })
       .then(reg => {
         if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
       })
@@ -2824,6 +2849,7 @@ function saveStateToLocal() {
     try {
       localStorage.setItem(STORAGE_KEYS.DIRTY_SYNC, '1');
     } catch (e) {}
+    if (_sheetSyncState !== 'saving') setSheetSyncState('dirty');
   }
   if (
     lastCommittedStateJson &&
@@ -3830,6 +3856,10 @@ function renderHeaderNotificationState() {
   const badgeEl = document.getElementById('header-bell-badge');
   const btnEl = document.getElementById('btn-header-notifications');
 
+  const baseTitle = document.title.replace(/^\(\d+\+?\) /, '');
+  const showCount = model.badgeCount > 0 && !isSandboxDraftMode && isAdminAuthenticated();
+  document.title = showCount ? `(${model.badgeCount}) ${baseTitle}` : baseTitle;
+
   if (badgeEl) {
     if (model.badgeCount > 0) {
       badgeEl.textContent = model.badgeCount > 99 ? '99+' : String(model.badgeCount);
@@ -3893,6 +3923,7 @@ function renderTcNotificationPopover() {
   const bodyEl = document.getElementById('tc-notif-body');
   const pillEl = document.getElementById('tc-notif-unread-pill');
   if (!bodyEl) return;
+  renderDeviceNotificationRow();
 
   const model = _getHeaderNotificationsModel();
   if (pillEl) {
@@ -16082,43 +16113,140 @@ async function saveGeneralSettings(event) {
 function updateSyncStatusBanner(lastSyncTimeStr = '') {
   const dot = document.getElementById('sync-status-dot');
   const text = document.getElementById('sync-status-text');
-  const quickBtn = document.getElementById('btn-quick-sync');
+  const setBanner = (color, message) => {
+    if (dot) dot.className = `w-2 h-2 rounded-full ${color} inline-block shrink-0`;
+    if (text) text.textContent = message;
+  };
 
   if (isSandboxDraftMode) {
-    if (dot) dot.className = 'w-2 h-2 rounded-full bg-[#FF4B16] inline-block shrink-0';
-    if (text) text.textContent = 'Đang ở Tab Nháp (Dữ liệu mẫu độc lập)';
-    if (quickBtn) {
-      quickBtn.classList.add('hidden');
-      quickBtn.style.display = 'none';
-    }
-    return;
-  }
-
-  const url = getGasUrl();
-  if (url) {
-    if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500 inline-block shrink-0';
-    if (text) {
-      text.textContent = lastSyncTimeStr
-        ? `Tự động SePay • Đã lưu Sheet (${lastSyncTimeStr})`
-        : 'Tự động nhận SePay • Đẩy Web → Sheet';
-    }
-    if (quickBtn) {
-      quickBtn.classList.remove('hidden');
-      quickBtn.style.display = '';
-    }
+    setBanner('bg-[#FF4B16]', 'Đang ở Tab Nháp (Dữ liệu mẫu độc lập)');
+    setSheetSyncState('idle');
+  } else if (getGasUrl()) {
+    setBanner('bg-emerald-500', 'Tự động nhận SePay, tự lưu lên Sheet');
+    setSheetSyncState(lastSyncTimeStr ? 'saved' : _sheetSyncState, lastSyncTimeStr);
   } else {
-    if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-500 inline-block shrink-0';
-    if (text) text.textContent = 'Chế độ Local Demo (Vào Quản lý -> Cài đặt để gắn Google Sheet)';
-    if (quickBtn) {
-      quickBtn.classList.add('hidden');
-      quickBtn.style.display = 'none';
-    }
+    setBanner('bg-amber-500', 'Chế độ Local Demo (Vào Quản lý -> Cài đặt để gắn Google Sheet)');
   }
 }
 
 // Tự động lấy CHỈ giao dịch mới từ SePay trả về Web (tuyệt đối không kéo dữ liệu học sinh/lớp/đợt cũ từ Google Sheet về đè Web)
 let lastSepaySyncMs = 0;
 let _isPollingSepay = false;
+let _sepayPollFailures = 0;
+let _sheetSyncState = 'idle';
+
+// Dòng trạng thái dưới nút "Lưu lên Sheet": chỉ đổi khi thật sự ghi Sheet, không nhúc nhích mỗi lần hỏi SePay
+function setSheetSyncState(state, timeStr = '') {
+  _sheetSyncState = state;
+  const btn = document.getElementById('side-nav-cloud-sync');
+  const label = document.getElementById('sheet-sync-state');
+  if (!btn || !label) return;
+  const text = {
+    idle: 'Tự lưu sau mỗi thay đổi',
+    dirty: 'Có thay đổi chưa lưu',
+    saving: 'Đang lưu…',
+    saved: `Đã lưu lúc ${timeStr}`,
+    error: 'Lỗi lưu, bấm thử lại',
+    offline: 'Mất kết nối với Sheet'
+  };
+  btn.dataset.sync = state;
+  btn.disabled = state === 'saving';
+  label.textContent = isSandboxDraftMode ? 'Bản dùng thử không ghi Sheet' : text[state] || text.idle;
+}
+
+function pendingPaymentLine(req) {
+  const who = req.studentCode ? `${req.studentCode} ${req.studentName || ''}`.trim() : 'Chưa rõ học sinh';
+  return `${who}: +${formatCurrency(normalizeStoredVnd(req.amount) || Number(req.amount) || 0)}`;
+}
+
+// Mọi đường nhận tiền mới (hỏi định kỳ, trước và sau khi lưu Sheet) đều báo qua đây, mỗi khoản đúng một lần
+function announceNewBankResults(res) {
+  const notified = getNotifiedBankTxIds();
+  const isNew = x => x && x.id && !notified.has(String(x.id).trim());
+  const reqs = (res?.newPendingReqs || []).filter(isNew);
+  const txs = (res?.newTxs || []).filter(isNew);
+  if (!reqs.length && !txs.length) return false;
+  reqs.concat(txs).forEach(x => markBankTxAsNotified(x.id));
+
+  let title;
+  let body;
+  if (reqs.length) {
+    title = reqs.length === 1 ? 'Có tiền mới về, chờ duyệt' : `Có ${reqs.length} khoản tiền mới về, chờ duyệt`;
+    body = reqs.slice(0, 3).map(pendingPaymentLine).join('; ') + (reqs.length > 3 ? '…' : '');
+  } else {
+    const paid = (res.newlyPaid || []).map(s => `${s.studentCode} ${s.fullName}`).join(', ');
+    title = paid ? 'Có tiền mới về, đã tự động ghi đóng đủ' : 'Có giao dịch ngân hàng mới';
+    body = paid || `${txs[0].type === 'Chi' ? '-' : '+'}${formatCurrency(txs[0].amount)}${txs.length > 1 ? ` và ${txs.length - 1} giao dịch khác` : ''}`;
+  }
+  playTingSound();
+  showToast(`${title}. ${body}`, 'success', { durationMs: 15000, actionLabel: 'Xem', onAction: openFinanceFromNotifications });
+  renderHeaderNotificationState();
+  if (document.hidden || !document.hasFocus()) showDeviceNotification(title, body);
+  return true;
+}
+
+function remindPendingPayments() {
+  if (!isAdminAuthenticated()) return;
+  const { pendingReqs } = _getHeaderNotificationsModel();
+  if (!pendingReqs.length) return;
+  const total = pendingReqs.reduce((sum, r) => sum + (normalizeStoredVnd(r.amount) || 0), 0);
+  showToast(`Đang có ${pendingReqs.length} khoản chờ duyệt, tổng ${formatCurrency(total)}`, 'info', {
+    durationMs: 10000,
+    actionLabel: 'Xem',
+    onAction: openFinanceFromNotifications
+  });
+}
+
+// ---- Thông báo của máy (hiện cả khi đang ở tab hoặc ứng dụng khác, miễn là web còn mở)
+async function showDeviceNotification(title, body) {
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  const options = { body, icon: './icon-192.png', tag: 'sepay-' + Date.now() };
+  try {
+    const reg = navigator.serviceWorker && (await navigator.serviceWorker.getRegistration());
+    if (reg && reg.active) {
+      await reg.showNotification(title, options);
+      return;
+    }
+    const n = new Notification(title, options);
+    n.onclick = () => {
+      window.focus();
+      openFinanceFromNotifications();
+      n.close();
+    };
+  } catch (e) {
+    console.warn('Không hiện được thông báo của máy:', e);
+  }
+}
+
+async function enableDeviceNotifications() {
+  const result = await Notification.requestPermission();
+  renderTcNotificationPopover();
+  if (result === 'granted') {
+    showToast('Đã bật. Có tiền về, máy này sẽ hiện thông báo khi web còn mở.', 'success');
+    showDeviceNotification('Đã bật thông báo tiền về', 'Thông báo sẽ hiện như thế này.');
+  } else {
+    showToast('Trình duyệt chưa cho phép. Bấm biểu tượng cạnh địa chỉ web và cho phép Thông báo.', 'warning');
+  }
+}
+
+function renderDeviceNotificationRow() {
+  const row = document.getElementById('tc-notif-device-row');
+  if (!row) return;
+  const supported = typeof Notification !== 'undefined' && !isSandboxDraftMode;
+  row.classList.toggle('hidden', !supported || Notification.permission === 'granted');
+  if (!supported) return;
+  const denied = Notification.permission === 'denied';
+  document.getElementById('tc-notif-device-text').textContent = denied
+    ? 'Trình duyệt đang chặn thông báo. Bấm biểu tượng cạnh địa chỉ web để cho phép.'
+    : 'Báo trên máy khi có tiền về, kể cả lúc bạn đang ở tab khác.';
+  document.getElementById('tc-notif-device-btn').classList.toggle('hidden', denied);
+}
+
+if (typeof navigator !== 'undefined' && navigator.serviceWorker && typeof navigator.serviceWorker.addEventListener === 'function') {
+  navigator.serviceWorker.addEventListener('message', e => {
+    if (e.data && e.data.type === 'open-pending-payments') openFinanceFromNotifications();
+  });
+}
 
 async function pollSepayNewResults(showUserToast = false, force = false) {
   if (isSandboxDraftMode) {
@@ -16152,15 +16280,14 @@ async function pollSepayNewResults(showUserToast = false, force = false) {
   lastSepaySyncMs = now;
   _isPollingSepay = true;
 
-  const syncIcon = document.getElementById('icon-quick-sync');
-  if (syncIcon) syncIcon.classList.add('animate-spin');
-
   try {
     if (showUserToast) {
       showToast('Đang kiểm tra giao dịch chuyển khoản mới từ SePay...', 'info');
     }
     await prepareAdminData();
     const json = { data: await fetchSheetData(true) };
+    _sepayPollFailures = 0;
+    if (_sheetSyncState === 'offline') setSheetSyncState('idle');
     let resMerge = { changed: false, newlyPaid: [], newTxs: [], newPendingReqs: [] };
     if (json && json.data && inFlightSheetPushCount === 0) {
       resMerge = ingestNewSepayOnlyFromServerData(json.data);
@@ -16178,26 +16305,7 @@ async function pollSepayNewResults(showUserToast = false, force = false) {
           if (typeof renderHeaderNotificationState === 'function') renderHeaderNotificationState();
         }
 
-        const notifiedSet = getNotifiedBankTxIds();
-        const unnotifiedTxs = (resMerge.newTxs || []).filter(tx => tx && tx.id && !notifiedSet.has(String(tx.id)));
-        const unnotifiedReqs = (resMerge.newPendingReqs || []).filter(rq => rq && rq.id && !notifiedSet.has(String(rq.id)));
-        if (unnotifiedTxs.length > 0 || unnotifiedReqs.length > 0) {
-          unnotifiedTxs.forEach(tx => markBankTxAsNotified(tx.id));
-          unnotifiedReqs.forEach(rq => markBankTxAsNotified(rq.id));
-          playTingSound();
-          if (resMerge.newlyPaid && resMerge.newlyPaid.length > 0) {
-            const names = resMerge.newlyPaid.map(s => `${s.studentCode} (${s.fullName})`).join(', ');
-            showToast(`💸 SePay nhận chuyển khoản mới! Đã tự động gạch nợ cho: ${names}`, 'success');
-          } else if (unnotifiedTxs.length > 0) {
-            const firstTx = unnotifiedTxs[0];
-            showToast(
-              `💸 SePay báo giao dịch mới: ${firstTx.type === 'Chi' ? '-' : '+'}${formatCurrency(firstTx.amount)} (${unnotifiedTxs.length} GD)`,
-              'success'
-            );
-          } else if (unnotifiedReqs.length > 0) {
-            showToast(`🔔 Có ${unnotifiedReqs.length} khoản chuyển khoản SePay mới đang chờ duyệt!`, 'info');
-          }
-        } else if (showUserToast) {
+        if (!announceNewBankResults(resMerge) && showUserToast) {
           showToast('Đã cập nhật giao dịch SePay mới nhất về Web!', 'success');
         }
       } else if (showUserToast) {
@@ -16218,13 +16326,14 @@ async function pollSepayNewResults(showUserToast = false, force = false) {
     return resMerge;
   } catch (err) {
     console.warn('Lỗi kiểm tra giao dịch mới từ SePay:', err);
+    _sepayPollFailures++;
+    if (_sepayPollFailures >= 3 && isAdminAuthenticated()) setSheetSyncState('offline');
     if (showUserToast) {
       await syncAllToGoogleSheet(true);
     }
     return { changed: false, newlyPaid: [], newTxs: [] };
   } finally {
     _isPollingSepay = false;
-    if (syncIcon) syncIcon.classList.remove('animate-spin');
   }
 }
 
@@ -16267,6 +16376,7 @@ async function syncAllToGoogleSheet(showUserToast = true, opts = {}) {
 
   inFlightSheetPushCount++;
   const pushStartedAtMs = lastLocalMutationAtMs;
+  setSheetSyncState('saving');
   try {
     if (showUserToast) showToast('Đang đồng bộ dữ liệu lên Google Sheet...', 'info');
     // Pull-before-push: hợp nhất yêu cầu Chờ duyệt & giao dịch SePay mới trên Sheet trước khi đẩy để vô hiệu hóa nguy cơ clearContent() làm mất yêu cầu chưa kịp tải về
@@ -16282,6 +16392,7 @@ async function syncAllToGoogleSheet(showUserToast = true, opts = {}) {
             } finally {
               isSilentServerSync = false;
             }
+            announceNewBankResults(preMerge);
           }
         }
       } catch (preErr) {
@@ -16321,7 +16432,8 @@ async function syncAllToGoogleSheet(showUserToast = true, opts = {}) {
         } catch (e) {}
       }
       const timeStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-      updateSyncStatusBanner(timeStr);
+      if (lastLocalMutationAtMs === pushStartedAtMs) updateSyncStatusBanner(timeStr);
+      else setSheetSyncState('dirty');
       if (json.data && inFlightSheetPushCount === 1 && lastLocalMutationAtMs === pushStartedAtMs) {
         const resMerge = ingestNewSepayOnlyFromServerData(json.data);
         if (resMerge.changed) {
@@ -16333,6 +16445,7 @@ async function syncAllToGoogleSheet(showUserToast = true, opts = {}) {
           }
           if (!isAnyAdminModalOpen()) refreshAllViews();
           else renderSepayBalanceBanner();
+          announceNewBankResults(resMerge);
         }
       }
       if (showUserToast) {
@@ -16343,6 +16456,7 @@ async function syncAllToGoogleSheet(showUserToast = true, opts = {}) {
     }
   } catch (err) {
     console.error('Lỗi ghi Google Sheet:', err);
+    setSheetSyncState('error');
     if (showUserToast) {
       showToast('Lỗi khi đẩy dữ liệu lên Google Sheet: ' + err.message, 'error');
     }
@@ -16369,15 +16483,23 @@ async function triggerAutoSyncIfNeeded(toastMessage) {
 
 // Hàm gửi POST tới Google Apps Script tránh lỗi CORS Preflight (sử dụng text/plain)
 async function postToGas(gasUrl, payloadObj) {
-  const response = await fetch(gasUrl, {
-    method: 'POST',
-    redirect: 'follow',
-    headers: {
-      'Content-Type': 'text/plain;charset=utf-8'
-    },
-    body: JSON.stringify(payloadObj)
-  });
-  return await response.json();
+  // Quá 2 phút thì bỏ: một yêu cầu treo vì máy ngủ sẽ chặn mọi lần nhận tiền sau đó
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 120000);
+  try {
+    const response = await fetch(gasUrl, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8'
+      },
+      body: JSON.stringify(payloadObj),
+      signal: controller.signal
+    });
+    return await response.json();
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function normalizePeriodValue(val) {
@@ -18213,7 +18335,7 @@ function escapeAttr(str) {
   return escapeHtml(str);
 }
 
-function showToast(message, type = 'info') {
+function showToast(message, type = 'info', opts = {}) {
   const container = document.getElementById('toast-container');
   if (!container) return;
 
@@ -18250,13 +18372,25 @@ function showToast(message, type = 'info') {
     </button>
   `;
 
+  if (opts.onAction) {
+    const actionBtn = document.createElement('button');
+    actionBtn.type = 'button';
+    actionBtn.className = 'tc-toast-action';
+    actionBtn.textContent = opts.actionLabel;
+    actionBtn.onclick = () => {
+      toast.remove();
+      opts.onAction();
+    };
+    toast.insertBefore(actionBtn, toast.lastElementChild);
+  }
+
   container.appendChild(toast);
   if (typeof lucide !== 'undefined' && lucide.createIcons) {
     lucide.createIcons({ nodes: [toast] });
   }
   setTimeout(() => {
     if (toast.parentElement) toast.remove();
-  }, 4200);
+  }, opts.durationMs || 4200);
 }
 
 // ============================================================================
@@ -25033,12 +25167,9 @@ function startLiveBankPolling() {
   }
   if (!isSandboxDraftMode && getGasUrl() && isLiveBankPollingEnabled()) {
     livePollingTimer = setInterval(() => {
-      if (
-        !isSandboxDraftMode &&
-        document.visibilityState === 'visible' &&
-        getGasUrl() &&
-        isLiveBankPollingEnabled()
-      ) {
+      // Tab ẩn vẫn kiểm tra, nhưng thưa hơn, để có tiền về là báo được ngay trên máy
+      const due = document.visibilityState === 'visible' || Date.now() - lastSepaySyncMs >= 55000;
+      if (!isSandboxDraftMode && due && getGasUrl() && isLiveBankPollingEnabled()) {
         pollSepayNewResults(false, false).catch(() => {});
       }
     }, 15000);
