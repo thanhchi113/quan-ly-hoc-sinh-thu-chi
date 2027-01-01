@@ -307,6 +307,15 @@
         attrs: 'data-ws="contact" data-view="fee"'
       });
     }
+    const old = window.WS.oldDebt();
+    if (old.count) {
+      tasks.push({
+        tone: 'amber',
+        title: `${old.count} em còn thiếu học phí đợt cũ`,
+        sub: `Tổng ${formatCurrency(old.total)} của các đợt đã kết thúc`,
+        attrs: 'data-ws="bc-debt-old"'
+      });
+    }
     ending.sort((a, b) => a.left - b.left);
     if (ending.length) {
       tasks.push({
@@ -964,6 +973,7 @@ Nếu đã chuyển rồi, anh/chị bỏ qua tin này giúp lớp. Cảm ơn an
           ${s.status !== PAID && s.status !== PENDING && outstandingFee(s) > 0 ? `<button type="button" class="ws-btn ws-btn-sm" data-ws="fee-copy" data-id="${esc(s.id)}">${icon('copy')}Chép tin nhắc phí</button>` : ''}
           <button type="button" class="ws-btn ws-btn-sm" data-ws="class" data-cls="${esc(s.className)}" data-id="${esc(s.id)}">${icon('school')}Mở lớp</button>
           <button type="button" class="ws-btn ws-btn-sm" data-ws="student-tx" data-id="${esc(s.id)}">${icon('wallet')}Giao dịch</button>
+          <button type="button" class="ws-btn ws-btn-sm" data-ws="bc-student-debt" data-id="${esc(s.id)}">${icon('file-text')}Bảng kê học phí</button>
         </div>
       </div>`;
   };
@@ -978,6 +988,9 @@ Nếu đã chuyển rồi, anh/chị bỏ qua tin này giúp lớp. Cảm ơn an
     ['Nhắc học phí', 'message-circle', () => openContact('fee'), 'chua dong no'],
     ['Báo cáo học tập', 'file-text', () => openContact('report'), 'phu huynh nhan xet'],
     ['Thu chi và giao dịch', 'wallet', () => switchAdminTab('finance'), 'so quy tien duyet'],
+    ['Sổ quỹ', 'book-open', () => ACTIONS.reports({ key: 'cash' }), 'bao cao thu chi thang khoa so'],
+    ['Công nợ', 'receipt', () => ACTIONS.reports({ key: 'debt' }), 'bao cao hoc phi con thieu no cu qua han'],
+    ['Đối soát', 'list-checks', () => ACTIONS.reports({ key: 'check' }), 'bao cao kiem tra khop so trung phieu'],
     ['Tổng quan', 'chart-pie', () => switchAdminTab('dashboard'), 'bieu do doanh thu'],
     ['Lịch sử đợt', 'archive', () => switchAdminTab('history'), 'dot cu'],
     ['Cài đặt', 'settings', () => switchAdminTab('settings'), 'ngan hang sheet sepay mat khau'],
@@ -1489,6 +1502,9 @@ Nếu đã chuyển rồi, anh/chị bỏ qua tin này giúp lớp. Cảm ơn an
     }
     return out;
   };
+
+  // Dùng chung cho bao-cao.js
+  window.WS = { $, esc, icon, dm, addDays, daysBetween, readJson, copyText, openZalo, zaloPhone, ACTIONS };
 
   applyRail();
   window.addEventListener('resize', () => {

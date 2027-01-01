@@ -92,7 +92,7 @@
 }
 
 /* ------------------------------------------------ Nút */
-#admin-view :is(button, a, label):is(
+:is(#admin-view, .ws-dialog) :is(button, a, label):is(
   .bg-emerald-600, .bg-indigo-600, .bg-slate-900, .bg-\[\#141414\], .bg-amber-500, .tc-cb-cta-btn
 ):not([onclick*='Brush']):not([onclick*='setAttendanceStatus']) {
   border-color: var(--ws-ink) !important;
@@ -100,68 +100,68 @@
   box-shadow: none;
   color: var(--ws-ink-on) !important;
 }
-#admin-view :is(button, a, label):is(
+:is(#admin-view, .ws-dialog) :is(button, a, label):is(
   .bg-emerald-600, .bg-indigo-600, .bg-slate-900, .bg-\[\#141414\], .bg-amber-500, .tc-cb-cta-btn
 ):not([onclick*='Brush']):hover {
   background: var(--brand-primary-hover) !important;
 }
-#admin-view :is(button, a):is(.bg-emerald-600, .bg-indigo-600, .bg-slate-900, .bg-\[\#141414\], .tc-cb-cta-btn) svg {
+:is(#admin-view, .ws-dialog) :is(button, a):is(.bg-emerald-600, .bg-indigo-600, .bg-slate-900, .bg-\[\#141414\], .tc-cb-cta-btn) svg {
   color: inherit !important;
 }
 
 /* Nút phụ: một kiểu trắng viền xám */
-#admin-view :is(button, a):is(
+:is(#admin-view, .ws-dialog) :is(button, a):is(
   .bg-emerald-50, .bg-teal-50, .bg-blue-50, .bg-indigo-50, .bg-sky-50, .bg-violet-50, .bg-amber-50,
   .bg-slate-50, .bg-slate-100, .tc-cb-util-btn, .tc-cb-finance-link
 ):not([onclick*='Brush']):not(#att-matrix-table *):not([class*='badge']):not([onclick*='openFinanceForBatch'].rounded-full),
-#admin-view :is(button, a):is(.border-slate-200, .border-slate-300).bg-white {
+:is(#admin-view, .ws-dialog) :is(button, a):is(.border-slate-200, .border-slate-300).bg-white {
   border: 1px solid var(--ws-line);
   background: var(--ws-surface) !important;
   color: var(--ws-text) !important;
   font-weight: 600;
 }
-#admin-view :is(button, a):is(
+:is(#admin-view, .ws-dialog) :is(button, a):is(
   .bg-emerald-50, .bg-teal-50, .bg-blue-50, .bg-indigo-50, .bg-sky-50, .bg-violet-50, .bg-amber-50,
   .bg-slate-50, .bg-slate-100, .tc-cb-util-btn, .tc-cb-finance-link
 ):not([onclick*='Brush']):not(#att-matrix-table *):hover,
-#admin-view :is(button, a):is(.border-slate-200, .border-slate-300).bg-white:hover {
+:is(#admin-view, .ws-dialog) :is(button, a):is(.border-slate-200, .border-slate-300).bg-white:hover {
   border-color: var(--ws-ink-text) !important;
   background: var(--ws-hover) !important;
   color: var(--ws-text) !important;
 }
 
 /* Nút xóa / từ chối: trắng, chữ đỏ */
-#admin-view :is(button, a):is(.bg-rose-50, .bg-red-50, .text-rose-600.bg-white, .text-rose-700.bg-white):not([onclick*='Brush']):not(#att-matrix-table *) {
+:is(#admin-view, .ws-dialog) :is(button, a):is(.bg-rose-50, .bg-red-50, .text-rose-600.bg-white, .text-rose-700.bg-white):not([onclick*='Brush']):not(#att-matrix-table *) {
   border: 1px solid var(--ws-line);
   background: var(--ws-surface) !important;
   color: var(--ws-red) !important;
   font-weight: 600;
 }
-#admin-view :is(button, a):is(.bg-rose-50, .bg-red-50, .text-rose-600.bg-white, .text-rose-700.bg-white):not([onclick*='Brush']):not(#att-matrix-table *):hover {
+:is(#admin-view, .ws-dialog) :is(button, a):is(.bg-rose-50, .bg-red-50, .text-rose-600.bg-white, .text-rose-700.bg-white):not([onclick*='Brush']):not(#att-matrix-table *):hover {
   border-color: var(--ws-red) !important;
   background: var(--ws-red-soft) !important;
 }
-#admin-view :is(button, a):is(.px-2\.5, .px-3, .px-3\.5, .px-4).rounded-full:not(#att-matrix-table *):not(#sepay-live-banner *) {
+:is(#admin-view, .ws-dialog) :is(button, a):is(.px-2\.5, .px-3, .px-3\.5, .px-4).rounded-full:not(#att-matrix-table *):not(#sepay-live-banner *) {
   border-radius: 8px;
 }
 
 /* ------------------------------------------------ Nhãn trạng thái (không phải nút) */
-#admin-view span:is(.bg-emerald-50, .bg-emerald-100):not(#att-matrix-table *) {
+:is(#admin-view, .ws-dialog) span:is(.bg-emerald-50, .bg-emerald-100):not(#att-matrix-table *) {
   border-color: transparent !important;
   background: var(--ws-green-soft) !important;
   color: var(--ws-green) !important;
 }
-#admin-view span:is(.bg-amber-50, .bg-amber-100, .bg-orange-50, .bg-orange-100):not([class*='badge']):not(#att-matrix-table *) {
+:is(#admin-view, .ws-dialog) span:is(.bg-amber-50, .bg-amber-100, .bg-orange-50, .bg-orange-100):not([class*='badge']):not(#att-matrix-table *) {
   border-color: transparent !important;
   background: var(--ws-amber-soft) !important;
   color: var(--ws-amber) !important;
 }
-#admin-view span:is(.bg-rose-50, .bg-rose-100, .bg-rose-600, .bg-orange-600):not(#att-matrix-table *) {
+:is(#admin-view, .ws-dialog) span:is(.bg-rose-50, .bg-rose-100, .bg-rose-600, .bg-orange-600):not(#att-matrix-table *) {
   border-color: transparent !important;
   background: var(--ws-red-soft) !important;
   color: var(--ws-red) !important;
 }
-#admin-view span:is(.bg-blue-50, .bg-blue-100, .bg-indigo-50, .bg-indigo-100):not([class*='badge']):not(#att-matrix-table *) {
+:is(#admin-view, .ws-dialog) span:is(.bg-blue-50, .bg-blue-100, .bg-indigo-50, .bg-indigo-100):not([class*='badge']):not(#att-matrix-table *) {
   border-color: transparent !important;
   background: var(--ws-hover) !important;
   color: var(--ws-muted) !important;

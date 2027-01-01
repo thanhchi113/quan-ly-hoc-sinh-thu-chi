@@ -1,5 +1,5 @@
-const CACHE_NAME = 'thanhchi-edu-shell-v88';
-const SHELL_ASSETS = ['./', './index.html', './styles.css', './workspace.css', './dong-bo.css', './app.js', './workspace.js', './manifest.webmanifest', './apple-touch-icon.png'];
+const CACHE_NAME = 'thanhchi-edu-shell-v89';
+const SHELL_ASSETS = ['./', './index.html', './styles.css', './workspace.css', './dong-bo.css', './bao-cao.css', './app.js', './workspace.js', './bao-cao.js', './manifest.webmanifest', './apple-touch-icon.png'];
 
 self.addEventListener('install', event => {
   self.skipWaiting();

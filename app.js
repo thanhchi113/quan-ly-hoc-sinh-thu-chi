@@ -2150,7 +2150,7 @@ function initStandaloneIosLifecycle() {
 
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && window.location?.protocol?.startsWith('http')) {
     navigator.serviceWorker
-      .register('./sw.js?v=20261231_v88', { updateViaCache: 'none' })
+      .register('./sw.js?v=20270101_v89', { updateViaCache: 'none' })
       .then(reg => {
         if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
       })
@@ -2932,6 +2932,8 @@ function renderActiveAdminTab() {
     if (typeof renderCalendarTab === 'function') renderCalendarTab();
   } else if (currentAdminTab === 'contact') {
     if (typeof renderContactTab === 'function') renderContactTab();
+  } else if (currentAdminTab === 'reports') {
+    if (typeof renderReportsTab === 'function') renderReportsTab();
   } else if (currentAdminTab === 'classbook') {
     renderAdminClassbook();
   } else if (currentAdminTab === 'attendance') {
@@ -3265,6 +3267,10 @@ const WORKSPACE_PAGE_META = {
     title: 'Phụ huynh',
     subtitle: 'Nhắc học phí, gửi báo cáo học tập và theo dõi học sinh hay vắng'
   },
+  reports: {
+    title: 'Báo cáo',
+    subtitle: 'Sổ quỹ theo kỳ, học phí còn thiếu của mọi đợt và những chỗ sổ chưa khớp'
+  },
   dashboard: {
     title: 'Tổng quan',
     subtitle: 'Quản lý học sinh và tài chính • Bảng điều khiển thời gian thực'
@@ -3309,6 +3315,7 @@ function updateSidebarActiveUI(sideKey) {
     'today',
     'calendar',
     'contact',
+    'reports',
     'dashboard',
     'students',
     'classbook',
@@ -3354,6 +3361,7 @@ function navigateSidebarSection(sectionKey) {
     today: 'today',
     calendar: 'calendar',
     contact: 'contact',
+    reports: 'reports',
     dashboard: 'dashboard',
     students: 'students',
     classbook: 'classbook',
@@ -4337,7 +4345,7 @@ function openNotificationItem(itemKey) {
   }
 }
 
-const ADMIN_TABS = ['today', 'calendar', 'contact', 'classbook', 'attendance', 'history', 'dashboard', 'students', 'finance', 'settings'];
+const ADMIN_TABS = ['today', 'calendar', 'contact', 'reports', 'classbook', 'attendance', 'history', 'dashboard', 'students', 'finance', 'settings'];
 
 // Chỉ bật/tắt phần hiển thị; việc vẽ nội dung do renderActiveAdminTab đảm nhận
 function applyAdminTabVisibility(tabName, customSideKey = '') {
@@ -8154,7 +8162,7 @@ function openStudentModal(studentId = '', preferredClass = '') {
     const s = appState.students.find(item => item.id === studentId);
     if (!s) return;
     const stats = getStudentStatistics(s);
-    title.textContent = 'Chỉnh Sửa Thông Tin Học Sinh';
+    title.textContent = 'Sửa hồ sơ học sinh';
     document.getElementById('stu-form-id').value = s.id;
     document.getElementById('stu-form-code').value = s.studentCode;
     document.getElementById('stu-form-name').value = s.fullName;
@@ -8174,7 +8182,7 @@ function openStudentModal(studentId = '', preferredClass = '') {
       clsCfg?.feeMode === 'PER_SESSION' && normalizeStoredVnd(clsCfg.perSessionRate) > 0
         ? normalizeStoredVnd(clsCfg.perSessionRate) * getClassTotalSessionsCount(defaultCls, map)
         : 600000;
-    title.textContent = 'Thêm Học Sinh Mới';
+    title.textContent = 'Thêm học sinh';
     document.getElementById('stu-form-id').value = '';
     document.getElementById('stu-form-code').value = generateNextStudentCode();
     document.getElementById('stu-form-name').value = '';
@@ -8440,7 +8448,7 @@ async function deleteStudentRecord(studentId) {
   const ok = await appConfirm(
     `Bạn có chắc muốn xóa hồ sơ học sinh "${s.fullName} (${s.studentCode}) - Lớp ${s.className}"?\n• Kỳ học: ${s.period}\n• Bạn vẫn có thể bấm nút Hoàn tác (Ctrl + Z) nếu xóa nhầm.`,
     {
-      title: 'Xác Nhận Xóa Học Sinh',
+      title: 'Xóa học sinh',
       icon: 'trash-2',
       variant: 'danger',
       confirmText: 'Xóa học sinh'
@@ -12507,7 +12515,7 @@ function openTransactionDetailModal(itemKey) {
                         title="Đổi nhanh sang học sinh đúng (tự động gỡ ở HS cũ & gán sang HS mới)"
                         class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-500 text-amber-900 hover:text-white border border-amber-300 text-[11px] font-extrabold transition cursor-pointer shrink-0"
                       >
-                        Đổi HS (Gán nhầm)
+                        Đổi học sinh
                       </button>
                     </div>
                   </div>
@@ -12820,7 +12828,7 @@ function openTransactionDetailModal(itemKey) {
                         title="Đổi nhanh sang học sinh đúng (tự động gỡ ở HS cũ & gán sang HS mới)"
                         class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-500 text-amber-900 hover:text-white border border-amber-300 text-[11px] font-extrabold transition cursor-pointer shrink-0"
                       >
-                        Đổi HS (Gán nhầm)
+                        Đổi học sinh
                       </button>
                     </div>
                   </div>
@@ -12877,7 +12885,7 @@ function openTransactionDetailModal(itemKey) {
                        title="Đổi nhanh sang học sinh đúng (tự động gỡ ở HS cũ & gán sang HS mới)"
                        class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-500 text-amber-900 hover:text-white border border-amber-300 text-[11px] font-extrabold transition cursor-pointer shrink-0"
                      >
-                       Đổi HS (Gán nhầm)
+                       Đổi học sinh
                      </button>
                    </div>
                  </div>
@@ -13082,7 +13090,7 @@ function openTransactionDetailModal(itemKey) {
                class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-500 text-amber-900 hover:text-white border border-amber-300 text-xs font-extrabold transition cursor-pointer inline-flex items-center gap-1"
              >
                <i data-lucide="user-round-cog" class="w-3.5 h-3.5"></i>
-               <span>Đổi HS (Gán nhầm)</span>
+               <span>Đổi học sinh</span>
              </button>`
           : ''
       }
@@ -15220,7 +15228,7 @@ function openTransactionModal(defaultType = 'Thu', editTransId = '') {
     }
     if (excludedCb) excludedCb.checked = false;
     if (customTagInput) customTagInput.value = '';
-    if (submitBtn) submitBtn.textContent = 'Lưu Thay Đổi Card';
+    if (submitBtn) submitBtn.textContent = 'Lưu thay đổi';
   } else if (existingTx) {
     const bInfo = resolveTransactionBatchInfo(existingTx, appState);
     const linkedStu =
@@ -15248,7 +15256,7 @@ function openTransactionModal(defaultType = 'Thu', editTransId = '') {
     }
     if (excludedCb) excludedCb.checked = isTransactionExcludedFromSystem(existingTx);
     if (customTagInput) customTagInput.value = getTransactionTagLabel(existingTx);
-    if (submitBtn) submitBtn.textContent = 'Lưu Thay Đổi';
+    if (submitBtn) submitBtn.textContent = 'Lưu thay đổi';
   } else {
     if (idInput) idInput.value = '';
     if (typeSelect) typeSelect.value = type;
@@ -15264,7 +15272,7 @@ function openTransactionModal(defaultType = 'Thu', editTransId = '') {
     if (methodSelect) methodSelect.value = 'Chuyển khoản';
     if (excludedCb) excludedCb.checked = false;
     if (customTagInput) customTagInput.value = '';
-    if (submitBtn) submitBtn.textContent = 'Lưu Giao Dịch';
+    if (submitBtn) submitBtn.textContent = 'Lưu phiếu';
   }
 
   updateTransactionModalTheme(
@@ -15286,7 +15294,7 @@ function updateTransactionModalTheme(type, isEditing = false, txId = '') {
 
   if (isReqEdit) {
     header.className = 'px-6 py-4 bg-blue-600 text-white flex items-center justify-between';
-    title.textContent = `Chỉnh Sửa Card Chuyển Khoản (${formatCompactTxId(editCurrentId.replace(/^REQ::/i, ''))})`;
+    title.textContent = `Sửa khoản chuyển tiền (${formatCompactTxId(editCurrentId.replace(/^REQ::/i, ''))})`;
     if (subtitle) {
       subtitle.textContent =
         'Sửa trực tiếp số tiền, nội dung hoặc đổi sang học sinh khác (tự động đánh dấu học sinh trong mục Lớp học)';
@@ -15296,15 +15304,15 @@ function updateTransactionModalTheme(type, isEditing = false, txId = '') {
 
   if (type === 'Thu') {
     header.className = 'px-6 py-4 bg-emerald-600 text-white flex items-center justify-between';
-    title.textContent = editingMode ? `Chỉnh Sửa Phiếu Thu (${editCurrentId})` : 'Ghi Phiếu Thu Mới (+)';
+    title.textContent = editingMode ? `Sửa phiếu thu (${formatCompactTxId(editCurrentId)})` : 'Thêm phiếu thu';
   } else {
     header.className = 'px-6 py-4 bg-rose-600 text-white flex items-center justify-between';
-    title.textContent = editingMode ? `Chỉnh Sửa Phiếu Chi (${editCurrentId})` : 'Ghi Phiếu Chi Mới (-)';
+    title.textContent = editingMode ? `Sửa phiếu chi (${formatCompactTxId(editCurrentId)})` : 'Thêm phiếu chi';
   }
   if (subtitle) {
     subtitle.textContent = editingMode
-      ? 'Quản lý có toàn quyền sửa đổi ngày, loại, danh mục, số tiền, học sinh liên kết, phương thức và gắn tag'
-      : 'Nhập thông tin khoản thu/chi để cập nhật vào Sổ Quỹ & Google Sheets';
+      ? 'Lưu xong sẽ cập nhật sổ thu chi và Google Sheet'
+      : 'Lưu xong sẽ ghi vào sổ thu chi và Google Sheet';
   }
 }
 
@@ -21659,13 +21667,13 @@ function openClassScheduleModal(isNew = false) {
   document.getElementById('cs-form-grade-wrap')?.classList.remove('hidden');
   document.getElementById('cs-form-status-wrap')?.classList.remove('hidden');
   if (delBtn) delBtn.textContent = 'Xóa lớp này';
-  if (submitBtn) submitBtn.textContent = 'Lưu & Tạo Bảng Lịch';
+  if (submitBtn) submitBtn.textContent = 'Lưu lớp học';
   const map = getClassSchedulesMap();
 
   document.getElementById('cs-form-is-new').value = isNew ? 'true' : 'false';
 
   if (isNew) {
-    title.textContent = 'Tạo Lớp Học & Lịch Dạy Mới';
+    title.textContent = 'Tạo lớp học';
     delBtn.classList.add('hidden');
     document.getElementById('cs-form-old-name').value = '';
     document.getElementById('cs-form-classname').value = '';
@@ -21687,7 +21695,7 @@ function openClassScheduleModal(isNew = false) {
     });
   } else {
     const cfg = map[selectedClassbookClass] || getDefaultClassScheduleConfig(selectedClassbookClass);
-    title.textContent = `Cài Đặt Lịch Học - Lớp ${cfg.className}`;
+    title.textContent = `Cài đặt lớp ${cfg.className}`;
     delBtn.classList.remove('hidden');
     document.getElementById('cs-form-old-name').value = cfg.className;
     document.getElementById('cs-form-classname').value = cfg.className;
@@ -23479,7 +23487,7 @@ function openHistoryStudentModal(histId, studentIdx = -1) {
 
   if (isEdit) {
     if (pickWrap) pickWrap.classList.add('hidden');
-    title.textContent = `Chỉnh Sửa Học Sinh Đợt Cũ • Lớp ${hist.className} (${hist.batchLabel || 'Đợt cũ'})`;
+    title.textContent = `Sửa học sinh đợt cũ, lớp ${hist.className} (${hist.batchLabel || 'Đợt cũ'})`;
     document.getElementById('stu-form-id').value = existing.id || '';
     document.getElementById('stu-form-code').value = existing.studentCode || '';
     document.getElementById('stu-form-name').value = existing.fullName || '';
@@ -23497,7 +23505,7 @@ function openHistoryStudentModal(histId, studentIdx = -1) {
     }
     document.getElementById('stu-form-note').value = existing.note || '';
   } else {
-    title.textContent = `Thêm Học Sinh Vào Đợt Cũ • Lớp ${hist.className} (${hist.batchLabel || 'Đợt cũ'})`;
+    title.textContent = `Thêm học sinh vào đợt cũ, lớp ${hist.className} (${hist.batchLabel || 'Đợt cũ'})`;
     const snap = Array.isArray(hist.studentsSnapshot) ? hist.studentsSnapshot : [];
     const existingIds = new Set(snap.map(s => String(s?.id || '').trim()).filter(Boolean));
     const existingCodes = new Set(
@@ -23896,12 +23904,12 @@ function openHistoryBatchModal(histId = '', defaultClassName = '') {
 
   if (hist) {
     _classScheduleModalHistoryCtx = { mode: 'edit', histId: hist.id };
-    if (title) title.textContent = `Chỉnh Sửa Đợt Lịch Sử • Lớp ${hist.className} (${hist.batchLabel || 'Đợt cũ'})`;
+    if (title) title.textContent = `Sửa đợt cũ, lớp ${hist.className} (${hist.batchLabel || 'Đợt cũ'})`;
     if (delBtn) {
       delBtn.classList.remove('hidden');
       delBtn.textContent = 'Xóa bản lưu đợt này';
     }
-    if (submitBtn) submitBtn.textContent = 'Lưu Thay Đổi Đợt Cũ';
+    if (submitBtn) submitBtn.textContent = 'Lưu thay đổi';
     document.getElementById('cs-form-is-new').value = 'false';
     document.getElementById('cs-form-old-name').value = hist.className || '';
     document.getElementById('cs-form-classname').value = hist.className || '';
@@ -23931,9 +23939,9 @@ function openHistoryBatchModal(histId = '', defaultClassName = '') {
       `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const defaultDays = Array.isArray(clsCfg?.daysOfWeek) && clsCfg.daysOfWeek.length > 0 ? clsCfg.daysOfWeek : [1, 3, 5];
 
-    if (title) title.textContent = 'Bổ Sung Đợt Học Lịch Sử Cũ';
+    if (title) title.textContent = 'Thêm đợt cũ';
     if (delBtn) delBtn.classList.add('hidden');
-    if (submitBtn) submitBtn.textContent = 'Tạo Đợt Lịch Sử';
+    if (submitBtn) submitBtn.textContent = 'Tạo đợt cũ';
     document.getElementById('cs-form-is-new').value = 'true';
     document.getElementById('cs-form-old-name').value = '';
     document.getElementById('cs-form-classname').value = suggestedClass;
@@ -25137,6 +25145,7 @@ function isAnyAdminModalOpen() {
     'student-modal',
     'student-detail-modal',
     'transaction-modal',
+    'bc-paper-modal',
     'bulk-edit-transaction-modal',
     'batch-period-modal',
     'class-schedule-modal',

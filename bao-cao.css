@@ -1,0 +1,213 @@
+/* ==========================================================================
+   Trang Báo cáo, tờ phiếu in và kiểu chung cho hộp thoại. Nạp sau dong-bo.css.
+   ========================================================================== */
+.bc-body {
+  display: grid;
+  gap: 1rem;
+}
+.bc-body > .ws-toolbar { margin-bottom: 0; }
+.bc-body > * { min-width: 0; }
+.bc-range-text { color: var(--ws-muted); }
+.bc-body .is-green { color: var(--ws-green); }
+.bc-body .is-red { color: var(--ws-red); }
+.bc-body .is-amber { color: var(--ws-amber); }
+.bc-more { margin-top: 0.75rem; }
+.bc-body :is(dd, .is-num, .ws-money, .bc-buckets strong, .bc-bars strong) { font-variant-numeric: tabular-nums; }
+
+/* ------------------------------------------------ Bốn con số đầu trang */
+.bc-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.9rem 0;
+}
+.bc-figures > div { padding: 0 1.15rem; }
+.bc-figures > div:first-child { padding-left: 0; }
+.bc-figures dt { color: var(--ws-muted); font-size: 13.5px; }
+.bc-figures dd { margin: 0; font-size: 1.3rem; font-weight: 700; line-height: 1.4; }
+.bc-figures small { display: block; color: var(--ws-muted); font-size: 12.5px; line-height: 1.4; }
+@media (min-width: 900px) {
+  .bc-figures > div + div { border-left: 1px solid var(--ws-line); }
+}
+@media (max-width: 899px) {
+  .bc-figures { grid-template-columns: 1fr 1fr; }
+  .bc-figures > div { padding: 0; }
+  .bc-figures dd { font-size: 1.1rem; }
+}
+
+/* ------------------------------------------------ Nhóm theo lớp, hình thức, khoản */
+.bc-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+.bc-bars { display: grid; gap: 0.75rem; margin-top: 0.7rem; }
+.bc-bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  font-size: 14px;
+}
+.bc-bars li > span:first-child { overflow-wrap: anywhere; }
+.bc-bars strong { font-weight: 600; }
+.bc-bars small { min-width: 2.4rem; color: var(--ws-muted); font-size: 12.5px; text-align: right; }
+
+/* ------------------------------------------------ Bảng sổ quỹ */
+.bc-scroll { overflow-x: auto; }
+.bc-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.bc-table th {
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid var(--ws-line);
+  color: var(--ws-muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+.bc-table td { padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--ws-line); vertical-align: top; }
+.bc-table tbody tr:hover { background: var(--ws-hover); }
+.bc-table :is(td, th):first-child { padding-left: 0; white-space: nowrap; }
+.bc-table .is-num { text-align: right; white-space: nowrap; }
+.bc-table td small { display: block; color: var(--ws-muted); font-size: 12.5px; }
+.bc-table .ws-link { color: var(--ws-text); overflow-wrap: anywhere; }
+@media (max-width: 639px) {
+  /* Mỗi phiếu thành 2 dòng: nội dung và số tiền, rồi ngày và số còn lại */
+  .bc-table thead { display: none; }
+  .bc-table, .bc-table tbody { display: block; }
+  .bc-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.75rem; padding: 0.6rem 0; border-bottom: 1px solid var(--ws-line); }
+  .bc-table td { padding: 0; border: 0; }
+  .bc-table td:nth-child(1), .bc-table td:nth-child(5) { grid-row: 2; color: var(--ws-muted); font-size: 12.5px; }
+  .bc-table td:nth-child(2) { grid-area: 1 / 1; }
+  .bc-table td:nth-child(3), .bc-table td:nth-child(4) { grid-area: 1 / 2; font-weight: 600; }
+  .bc-table td:nth-child(5)::before { content: 'Còn '; }
+}
+
+.bc-lock { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 2rem; }
+.bc-lock > div:first-child { flex: 1 1 320px; }
+.bc-lock label { color: var(--ws-muted); font-size: 13.5px; }
+
+/* ------------------------------------------------ Công nợ */
+.bc-buckets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.4rem;
+  padding: 0.4rem;
+}
+.bc-buckets button {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+.bc-buckets button:hover { background: var(--ws-hover); }
+.bc-buckets button[aria-pressed='true'] { border-color: var(--ws-ink-text); background: var(--ws-ink-soft); }
+.bc-buckets span, .bc-buckets small { display: block; color: var(--ws-muted); font-size: 13px; }
+.bc-buckets strong { display: block; font-size: 1.1rem; font-weight: 700; }
+.ws-person .bc-debt { color: var(--ws-text); }
+.bc-debt em { font-style: normal; font-weight: 600; }
+
+/* ------------------------------------------------ Đối soát */
+.bc-checks { display: grid; gap: 1rem; }
+@media (min-width: 1100px) {
+  .bc-checks { grid-template-columns: 1fr 1fr; align-items: start; }
+}
+.bc-check h3 { display: flex; align-items: center; gap: 0.6rem; }
+.bc-check .ws-card-head { margin-bottom: 0; }
+.bc-check .ws-hint { margin-top: 0.35rem; }
+.bc-check .ws-dot { flex: none; }
+.ws-dot.is-ok { background: var(--ws-green); }
+.bc-check li + li { border-top: 1px solid var(--ws-line); }
+.bc-check li button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.5rem 0;
+  text-align: left;
+  cursor: pointer;
+}
+.bc-check li strong { display: block; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bc-check li button:hover strong { color: var(--ws-ink-text); }
+.bc-check li small { display: block; color: var(--ws-muted); font-size: 13px; }
+.bc-check li em { font-size: 13.5px; font-style: normal; font-weight: 600; white-space: nowrap; }
+.bc-check li svg { color: var(--ws-muted); }
+
+/* ------------------------------------------------ Hộp thoại: một kiểu tiêu đề, khung, nút */
+.ws-dialog > div {
+  border: 1px solid var(--ws-line) !important;
+  border-radius: 14px !important;
+  background-color: var(--ws-surface);
+  color: var(--ws-text);
+  outline: none;
+}
+.ws-dialog:not(#tc-app-dialog-modal) > div > div:first-child {
+  padding: 0.9rem 1.25rem !important;
+  border-bottom: 1px solid var(--ws-line);
+  background: var(--ws-surface) !important;
+  color: var(--ws-text) !important;
+}
+.ws-dialog:not(#tc-app-dialog-modal) > div > div:first-child :is(h3, p, svg, button, strong) {
+  color: inherit !important;
+}
+.ws-dialog > div > div:first-child :is(p, .text-xs) { color: var(--ws-muted) !important; }
+.ws-dialog h3 { font-size: 16px !important; font-weight: 700 !important; }
+.ws-dialog > div > div:first-child button { background: transparent; }
+.ws-dialog > div > div:first-child button:hover { background: var(--ws-hover); }
+/* Ô biểu tượng trong tiêu đề chỉ để trang trí */
+.ws-dialog:not(#tc-app-dialog-modal) > div > div:first-child :is(.w-9, .w-10, .w-11).rounded-2xl { display: none; }
+.ws-dialog #tc-dialog-badge,
+.ws-dialog #tx-detail-badge { display: none; }
+#trans-modal-header.bg-emerald-600 { box-shadow: inset 0 3px 0 var(--ws-green); }
+#trans-modal-header.bg-rose-600 { box-shadow: inset 0 3px 0 var(--ws-red); }
+
+.ws-dialog :is(button[type='submit'], .ws-btn, #stu-detail-btn-qr, #stu-detail-btn-transfer, #stu-detail-btn-edit),
+.ws-dialog #tx-detail-footer button {
+  min-height: 36px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.ws-dialog button:disabled { opacity: 0.45; cursor: not-allowed; }
+.ws-dialog :is(.font-black, .font-extrabold) { font-weight: 700; }
+.ws-dialog :is(.text-\[9px\], .text-\[10px\], .text-\[11px\]) { font-size: 12px; }
+
+/* Nút phụ và nút Đóng trong hộp thoại: trắng viền xám như các trang */
+.ws-dialog :is(button, a):is(.bg-slate-200, .bg-slate-800, .bg-amber-100),
+.ws-dialog.ws-dialog button[onclick^='close']:is(.bg-slate-900, .bg-\[\#141414\], .bg-slate-800) {
+  border: 1px solid var(--ws-line) !important;
+  border-radius: 8px;
+  background: var(--ws-surface) !important;
+  color: var(--ws-text) !important;
+}
+.ws-dialog :is(button, a):is(.bg-slate-200, .bg-slate-800, .bg-amber-100):hover {
+  border-color: var(--ws-ink-text) !important;
+  background: var(--ws-hover) !important;
+}
+.ws-dialog .uppercase { text-transform: none; }
+/* Lựa chọn đang bật trong hộp Mã QR chung */
+#group-qr-modal#group-qr-modal#group-qr-modal button.border-2:is(.border-blue-600, .border-emerald-600) {
+  border-color: var(--ws-ink-text) !important;
+  background: var(--ws-ink-soft) !important;
+  color: var(--ws-ink-text) !important;
+}
+
+/* ------------------------------------------------ Tờ phiếu */
+.bc-paper { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 1rem; background: rgba(16, 20, 36, 0.5); }
+.bc-paper.hidden { display: none; }
+.bc-paper > div { display: flex; flex-direction: column; width: min(640px, 100%); max-height: 92vh; overflow: hidden; }
+.bc-paper > div > div:first-child { display: flex; align-items: center; justify-content: space-between; }
+.bc-paper-view { flex: 1; min-height: 0; padding: 1rem; background: var(--ws-hover); overflow: auto; }
+.bc-paper-view img { display: block; width: 100%; height: auto; background: #fff; }
+.bc-paper footer { justify-content: flex-end; padding: 0.75rem 1.25rem; border-top: 1px solid var(--ws-line); }
+
+@media print {
+  body:has(#bc-paper-modal:not(.hidden)) > :not(#bc-paper-modal) { display: none !important; }
+  #bc-paper-modal:not(.hidden) { position: static; display: block; padding: 0; background: none; }
+  #bc-paper-modal > div { width: 100%; max-height: none; border: 0 !important; overflow: visible; }
+  #bc-paper-modal > div > div:first-child, #bc-paper-modal footer { display: none !important; }
+  .bc-paper-view { padding: 0; background: none; overflow: visible; }
+  .bc-paper-view img { max-width: 170mm; margin: 0 auto; }
+}

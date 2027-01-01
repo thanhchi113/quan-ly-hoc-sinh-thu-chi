@@ -58,9 +58,10 @@
     onerror="var s=document.createElement('script');s.src='https://unpkg.com/chart.js';s.async=true;document.head.appendChild(s);"
   ></script>
   <!-- Custom Styles -->
-  <link rel="stylesheet" href="styles.css?v=20261231_v88" />
-  <link rel="stylesheet" href="workspace.css?v=20261231_v88" />
-  <link rel="stylesheet" href="dong-bo.css?v=20261231_v88" />
+  <link rel="stylesheet" href="styles.css?v=20270101_v89" />
+  <link rel="stylesheet" href="workspace.css?v=20270101_v89" />
+  <link rel="stylesheet" href="dong-bo.css?v=20270101_v89" />
+  <link rel="stylesheet" href="bao-cao.css?v=20270101_v89" />
 </head>
 <body class="min-h-screen flex flex-col mobile-safe-bottom" data-ws-mode="parent" data-ws-auth="0" data-ws-tab="today">
 
@@ -475,6 +476,10 @@
                   <span class="tc-nav-icon"><i data-lucide="wallet" class="w-4 h-4"></i></span>
                   <span class="tc-sidebar-label">Thu chi</span>
                   <span id="sidebar-finance-pending-badge" class="tc-sidebar-badge is-alert hidden">0</span>
+                </button>
+                <button type="button" id="side-nav-reports" onclick="navigateSidebarSection('reports')" title="Báo cáo" class="tc-nav-item">
+                  <span class="tc-nav-icon"><i data-lucide="book-open" class="w-4 h-4"></i></span>
+                  <span class="tc-sidebar-label">Báo cáo</span>
                 </button>
                 <button type="button" id="side-nav-dashboard" onclick="navigateSidebarSection('dashboard')" title="Tổng quan" class="tc-nav-item">
                   <span class="tc-nav-icon"><i data-lucide="chart-pie" class="w-4 h-4"></i></span>
@@ -899,6 +904,7 @@
         <div id="admin-tab-today" class="ws-page"></div>
         <div id="admin-tab-calendar" class="ws-page hidden"></div>
         <div id="admin-tab-contact" class="ws-page hidden"></div>
+        <div id="admin-tab-reports" class="ws-page hidden"></div>
 
         <div id="admin-tab-classbook" class="hidden space-y-3.5">
           <!-- KHUNG 1: CHỌN LỚP & KHỐI ĐỂ XEM HIỆN TẠI -->
@@ -1663,7 +1669,7 @@
                   class="h-9 px-3 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
-                  <span>Về Sổ Lớp</span>
+                  <span>Về lớp học</span>
                 </button>
               </div>
             </div>
@@ -2042,7 +2048,7 @@
                   onclick="switchAdminTab('finance')"
                   class="inline-flex items-center gap-1 text-[#0f172a] hover:underline font-semibold text-xs cursor-pointer whitespace-nowrap"
                 >
-                  <span>Xem Sổ Thu Chi</span>
+                  <span>Xem sổ thu chi</span>
                   <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
                 </button>
               </div>
@@ -2621,14 +2627,14 @@
                   title="Xem &amp; Tải mã QR chuyển khoản chung để gửi vào nhóm Zalo lớp"
                 >
                   <i data-lucide="qr-code" class="w-3.5 h-3.5 text-slate-500"></i>
-                  <span>QR Nhóm Zalo</span>
+                  <span>Mã QR chung</span>
                 </button>
                 <button
                   onclick="exportTransactionsCSV()"
                   class="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 transition cursor-pointer shrink-0 whitespace-nowrap"
                 >
                   <i data-lucide="download" class="w-3.5 h-3.5 text-slate-500"></i>
-                  <span>Xuất CSV</span>
+                  <span>Xuất Excel</span>
                 </button>
 
                 <span class="hidden sm:inline-block w-px h-5 bg-slate-200 mx-0.5" aria-hidden="true"></span>
@@ -2639,14 +2645,14 @@
                   class="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer whitespace-nowrap"
                 >
                   <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
-                  <span>+ Phiếu Thu</span>
+                  <span>Phiếu thu</span>
                 </button>
                 <button
                   onclick="openTransactionModal('Chi')"
                   class="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold bg-white hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-300 transition cursor-pointer whitespace-nowrap"
                 >
                   <i data-lucide="minus-circle" class="w-3.5 h-3.5"></i>
-                  <span>− Phiếu Chi</span>
+                  <span>Phiếu chi</span>
                 </button>
               </div>
             </div>
@@ -3441,7 +3447,7 @@
                   type="submit"
                   class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition  cursor-pointer"
                 >
-                  Lưu Cài Đặt & Đồng Bộ
+                  Lưu cài đặt
                 </button>
               </form>
             </div>
@@ -3466,7 +3472,7 @@
         <div class="flex items-center gap-2.5">
           <i data-lucide="qr-code" class="w-6 h-6"></i>
           <div>
-            <h3 class="font-bold text-base sm:text-lg">Thanh Toán Học Phí & Gửi Xác Nhận</h3>
+            <h3 class="font-bold text-base sm:text-lg">Thanh toán học phí</h3>
             <p id="pay-modal-subtitle" class="text-xs text-blue-100">Quét mã VietQR bên dưới và gửi thông tin biên lai</p>
           </div>
         </div>
@@ -3709,7 +3715,7 @@
   <div id="student-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60  flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl max-w-2xl w-full  border border-slate-200 overflow-hidden animate-fade-in">
       <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
-        <h3 id="student-modal-title" class="font-bold text-base">Thêm Học Sinh Mới</h3>
+        <h3 id="student-modal-title" class="font-bold text-base">Thêm học sinh</h3>
         <button onclick="closeStudentModal()" class="text-slate-400 hover:text-white cursor-pointer">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
@@ -3870,7 +3876,7 @@
             type="submit"
             class="px-5 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 cursor-pointer"
           >
-            Lưu Học Sinh
+            Lưu học sinh
           </button>
         </div>
       </form>
@@ -4012,7 +4018,7 @@
             class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-900 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
           >
             <i data-lucide="qr-code" class="w-4 h-4"></i>
-            <span>Mã QR Học Phí</span>
+            <span>Mã QR học phí</span>
           </button>
           <button
             type="button"
@@ -4020,7 +4026,7 @@
             class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
           >
             <i data-lucide="arrow-right-left" class="w-4 h-4"></i>
-            <span>Chuyển Lớp</span>
+            <span>Chuyển lớp</span>
           </button>
           <button
             type="button"
@@ -4028,7 +4034,7 @@
             class="px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
           >
             <i data-lucide="edit-3" class="w-4 h-4"></i>
-            <span>Chỉnh Sửa Hồ Sơ</span>
+            <span>Sửa hồ sơ</span>
           </button>
         </div>
         <button
@@ -4048,7 +4054,7 @@
   <div id="batch-period-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60  flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full  border border-slate-200 overflow-hidden animate-fade-in">
       <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
-        <h3 class="font-bold text-base">Tạo Kỳ Thu Học Phí Mới Hàng Loạt</h3>
+        <h3 class="font-bold text-base">Tạo kỳ thu học phí mới</h3>
         <button onclick="closeBatchPeriodModal()" class="text-slate-200 hover:text-white cursor-pointer">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
@@ -4069,7 +4075,7 @@
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeBatchPeriodModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold cursor-pointer">Hủy</button>
-          <button type="submit" class="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-900 text-white text-sm font-semibold cursor-pointer">Tạo Kỳ Mới</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-900 text-white text-sm font-semibold cursor-pointer">Tạo kỳ mới</button>
         </div>
       </form>
     </div>
@@ -4082,7 +4088,7 @@
     <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col border border-slate-200 overflow-hidden animate-fade-in">
       <div id="trans-modal-header" class="px-5 py-3 bg-emerald-600 text-white flex items-center justify-between shrink-0">
         <div>
-          <h3 id="trans-modal-title" class="font-bold text-base">Ghi Phiếu Thu Mới</h3>
+          <h3 id="trans-modal-title" class="font-bold text-base">Thêm phiếu thu</h3>
           <p id="trans-modal-subtitle" class="text-[11px] text-white/85 mt-0.5">Nhập thông tin khoản thu/chi để cập nhật vào Sổ Quỹ &amp; Google Sheets</p>
         </div>
         <button onclick="closeTransactionModal()" class="text-white/80 hover:text-white cursor-pointer">
@@ -4285,7 +4291,7 @@
 
         <div class="flex justify-end gap-2 pt-2.5 border-t border-slate-100">
           <button type="button" onclick="closeTransactionModal()" class="px-4 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold cursor-pointer">Hủy</button>
-          <button id="trans-modal-submit-btn" type="submit" class="px-5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer">Lưu Giao Dịch</button>
+          <button id="trans-modal-submit-btn" type="submit" class="px-5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer">Lưu phiếu</button>
         </div>
       </form>
     </div>
@@ -4298,7 +4304,7 @@
     <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col border border-slate-200 overflow-hidden animate-fade-in">
       <div class="px-5 py-3 bg-blue-700 text-white flex items-center justify-between shrink-0">
         <div>
-          <h3 class="font-bold text-base">Chỉnh Sửa Hàng Loạt Giao Dịch</h3>
+          <h3 class="font-bold text-base">Sửa nhiều phiếu cùng lúc</h3>
           <p id="bulk-edit-trans-subtitle" class="text-[11px] text-blue-100 mt-0.5">Đang chọn 0 giao dịch (Chỉ cập nhật những trường bạn thay đổi)</p>
         </div>
         <button onclick="closeBulkEditTransactionsModal()" class="text-white/80 hover:text-white cursor-pointer">
@@ -4395,7 +4401,7 @@
         </div>
         <div class="flex justify-end gap-2 pt-2.5 border-t border-slate-100">
           <button type="button" onclick="closeBulkEditTransactionsModal()" class="px-4 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold cursor-pointer">Hủy</button>
-          <button type="submit" class="px-5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold cursor-pointer">Cập Nhật Hàng Loạt</button>
+          <button type="submit" class="px-5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold cursor-pointer">Lưu thay đổi</button>
         </div>
       </form>
     </div>
@@ -4427,7 +4433,7 @@
   <div id="class-schedule-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60  flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl max-w-2xl w-full  border border-slate-200 overflow-hidden animate-fade-in my-8">
       <div class="px-6 py-4 bg-[#1f3d6e] text-white flex items-center justify-between">
-        <h3 id="cs-modal-title" class="font-bold text-base">Cài Đặt Lớp Học &amp; Lịch Các Buổi Dạy</h3>
+        <h3 id="cs-modal-title" class="font-bold text-base">Cài đặt lớp học và lịch dạy</h3>
         <button onclick="closeClassScheduleModal()" class="text-white/80 hover:text-white cursor-pointer">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
@@ -4598,7 +4604,7 @@
           </button>
           <div class="flex gap-2">
             <button type="button" onclick="closeClassScheduleModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold cursor-pointer">Hủy</button>
-            <button type="submit" id="cs-form-submit-btn" class="px-5 py-2 rounded-xl bg-[#1f3d6e] hover:bg-blue-900 text-white text-sm font-semibold cursor-pointer">Lưu &amp; Tạo Bảng Lịch</button>
+            <button type="submit" id="cs-form-submit-btn" class="px-5 py-2 rounded-xl bg-[#1f3d6e] hover:bg-blue-900 text-white text-sm font-semibold cursor-pointer">Lưu lớp học</button>
           </div>
         </div>
       </form>
@@ -4824,7 +4830,7 @@
           onclick="closeSepayGuideModal()"
           class="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-bold cursor-pointer"
         >
-          Đã Hiểu &amp; Đóng
+          Đóng
         </button>
       </div>
     </div>
@@ -4842,7 +4848,7 @@
         <div class="flex items-center gap-2.5">
           <i data-lucide="calendar-plus" class="w-5 h-5 text-emerald-300"></i>
           <div>
-            <h3 class="font-extrabold text-base">Sang Đợt / Tháng Tiếp Theo &amp; Lưu Lịch Sử</h3>
+            <h3 class="font-extrabold text-base">Chuyển sang đợt tiếp theo</h3>
             <p class="text-xs text-emerald-100">Giữ nguyên danh sách học sinh &amp; mức tiền, lưu đợt cũ vào Lịch sử</p>
           </div>
         </div>
@@ -4928,7 +4934,7 @@
             class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold flex items-center gap-1.5 cursor-pointer "
           >
             <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-            <span>Lưu Đợt Cũ Vào Lịch Sử &amp; Bắt Đầu Đợt Mới</span>
+            <span>Lưu đợt cũ và bắt đầu đợt mới</span>
           </button>
         </div>
       </form>
@@ -4954,7 +4960,7 @@
             <i data-lucide="palette" class="w-5 h-5 text-amber-300"></i>
           </div>
           <div>
-            <h3 class="font-extrabold text-base sm:text-lg text-white">Cài Đặt Giao Diện &amp; Màu Sắc Web</h3>
+            <h3 class="font-extrabold text-base sm:text-lg text-white">Giao diện và màu sắc</h3>
             <p class="text-xs text-blue-100">Tùy chỉnh tông màu chủ đạo và chế độ Sáng / Tối theo sở thích</p>
           </div>
         </div>
@@ -5145,7 +5151,7 @@
             <i data-lucide="trash-2" class="w-5 h-5 text-white"></i>
           </div>
           <div>
-            <h3 class="font-extrabold text-base sm:text-lg text-white">Quản Lý &amp; Xóa Lớp Học Khỏi Hệ Thống</h3>
+            <h3 class="font-extrabold text-base sm:text-lg text-white">Xóa lớp học</h3>
             <p class="text-xs text-rose-100">Bấm "Xóa lớp" ở dòng tương ứng để xóa lớp đó (Có thể bấm "Quay lại thao tác" nếu xóa nhầm)</p>
           </div>
         </div>
@@ -5194,7 +5200,7 @@
             <i data-lucide="layers" class="w-5 h-5 text-amber-300"></i>
           </div>
           <div>
-            <h3 class="font-extrabold text-base sm:text-lg text-white">Tạo Khối Mới &amp; Xóa / Quản Lý Khối Lớp</h3>
+            <h3 class="font-extrabold text-base sm:text-lg text-white">Quản lý khối lớp</h3>
             <p class="text-xs text-slate-100">Thêm Khối mới hoặc bấm "Xóa Khối" để xóa bất kỳ Khối nào khỏi hệ thống</p>
           </div>
         </div>
@@ -5329,7 +5335,7 @@
         <div class="flex items-center gap-2.5">
           <img src="apple-touch-icon.png" alt="Thanh Chí Edu Icon" class="w-10 h-10 rounded-xl  border border-white/25 shrink-0" />
           <div>
-            <h3 class="font-extrabold text-sm sm:text-base text-white">Cài App lên iPhone cá nhân (iOS)</h3>
+            <h3 class="font-extrabold text-sm sm:text-base text-white">Cài ứng dụng lên iPhone</h3>
             <p class="text-[11px] text-slate-100">Mở thẳng Cổng Quản Lý • Bảo mật mật khẩu • Đồng bộ 1 chiều (Web → Sheet)</p>
           </div>
         </div>
@@ -5530,7 +5536,7 @@
             <i data-lucide="qr-code" class="w-5 h-5 text-amber-300"></i>
           </div>
           <div>
-            <h3 class="font-extrabold text-base sm:text-lg text-white">Mã QR Chuyển Khoản Gửi Nhóm Zalo</h3>
+            <h3 class="font-extrabold text-base sm:text-lg text-white">Mã QR chung gửi nhóm lớp</h3>
             <p class="text-xs text-blue-100">Chia 2 cột: Ảnh QR 1 bên và nội dung thông tin / soạn tin nhắn 1 bên</p>
           </div>
         </div>
@@ -5812,7 +5818,7 @@
       <div class="px-6 py-4 bg-blue-700 text-white flex items-center justify-between">
         <div class="flex items-center gap-2">
           <i data-lucide="mail" class="w-5 h-5 text-blue-200"></i>
-          <h3 class="font-bold text-base">Khôi Phục Mật Khẩu Quản Lý</h3>
+          <h3 class="font-bold text-base">Đặt lại mật khẩu quản lý</h3>
         </div>
         <button type="button" onclick="closeForgotPasswordModal()" class="text-white/80 hover:text-white cursor-pointer">
           <i data-lucide="x" class="w-5 h-5"></i>
@@ -5983,6 +5989,22 @@
     class="fixed z-[110] hidden tc-datepicker-card animate-fade-in"
   ></div>
 
+  <!-- TỜ PHIẾU: phiếu thu, phiếu chi, bảng kê học phí -->
+  <div id="bc-paper-modal" class="bc-paper hidden">
+    <div>
+      <div>
+        <h3 id="bc-paper-title">Phiếu thu</h3>
+        <button type="button" class="ws-btn ws-btn-icon" data-ws="bc-paper-close" aria-label="Đóng"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="bc-paper-view"><img id="bc-paper-img" alt="" /></div>
+      <footer class="ws-row">
+        <button type="button" class="ws-btn" data-ws="bc-paper-save"><i data-lucide="download" class="w-4 h-4"></i>Tải ảnh</button>
+        <button type="button" class="ws-btn" data-ws="bc-paper-print"><i data-lucide="printer" class="w-4 h-4"></i>In</button>
+        <button type="button" class="ws-btn ws-btn-primary" data-ws="bc-paper-copy"><i data-lucide="copy" class="w-4 h-4"></i>Chép ảnh gửi Zalo</button>
+      </footer>
+    </div>
+  </div>
+
   <!-- BUỔI HỌC: điểm danh, nội dung, bài tập -->
   <div id="ws-drawer" class="ws-drawer hidden" role="dialog" aria-modal="true" aria-labelledby="ws-drawer-title">
     <div class="ws-drawer-panel" id="ws-drawer-panel"></div>
@@ -6004,7 +6026,8 @@
   <div id="toast-container" class="fixed bottom-20 inset-x-0 sm:inset-x-auto sm:right-5 mx-auto sm:mx-0 z-50 space-y-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
   <!-- Main Application Logic -->
-  <script src="app.js?v=20261231_v88"></script>
-  <script src="workspace.js?v=20261231_v88"></script>
+  <script src="app.js?v=20270101_v89"></script>
+  <script src="workspace.js?v=20270101_v89"></script>
+  <script src="bao-cao.js?v=20270101_v89"></script>
 </body>
 </html>
